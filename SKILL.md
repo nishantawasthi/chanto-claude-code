@@ -145,7 +145,42 @@ Everything else goes, whether you wrote it or found it:
 
 An old comment in code you are changing follows the same list. When you cannot tell whether it is load-bearing (it names a bug, a ticket, a person, a date, a constraint you do not recognise), it stays.
 
+## Python and Django
+
+Every rule above holds in `snake_case`: `monthly_revenue_total`, `is_eligible_for_refund`, `timeout_seconds`, `MAX_REFUND_ATTEMPTS`. The banned suffixes read `_data`, `_info`, `_object`, `_helper`, `_utils`.
+
+Type hints carry what the name would otherwise have to: `customers: list[Customer]`, not `customer_list`; `school: School | None`, not `school_or_none`.
+
+Django and DRF impose some names. Keep each one exactly where the framework's signature puts it, and nowhere else:
+
+- Method parameters: `validated_data` in a serializer's `create` and `update`; `obj` in `has_object_permission`, admin methods, and `get_<field>` serializer methods; `data` in `to_internal_value`.
+- Overridden methods: `get_context_data`, `get_object`, `setUpTestData`.
+- A class that extends a Manager keeps the suffix: `class CustomerManager(models.Manager)`.
+
+The hook allows those and nothing else. A local is yours to name, so rename at the boundary when the body does more than pass the value on: `contract_fields = validated_data`, `submitted_fields = super().clean()`. A local called `data`, `obj`, `result`, `cleaned_data`, or `validated_data` is still denied. In `validate`, use DRF's own parameter name, `attrs`.
+
+```python
+def create(self, validated_data):
+    contract_fields = validated_data
+    school = contract_fields.pop("school")
+    if school.is_closed:
+        raise serializers.ValidationError({"school": "This school no longer accepts contracts."})
+
+    contract = Contract.objects.create(school=school, **contract_fields)
+    notify_school_of_new_contract(contract)
+
+    return contract
+```
+
+A docstring follows the comment whitelist. Write one only for a contract the signature cannot state: units, what it raises, side effects, ordering. No `Args:` and `Returns:` block that repeats the type hints, and no docstring on a view, serializer, or model method only because it is public.
+
+A pytest name states the behaviour: `test_refund_is_denied_after_three_attempts`, not `test_refund_2`. A fixture is a noun for what it provides: `closed_school`, not `setup_data`.
+
+Migrations are generated. Leave them as Django wrote them; the hooks skip `migrations/`.
+
 ## Hooks
+
+Code writes are denied until this skill has been invoked with the Skill tool in the session, and again after compaction. A subagent is asked once in its own scope.
 
 A PreToolUse hook denies writes with slop comments, ownerless TODOs, commented-out code, shape names in declarations, or 12 statements with no blank line, and names the lines. A denial means fix the code: rename, add the paragraph break, extract, or delete the comment. Never reword or reshape to slip past the pattern.
 
