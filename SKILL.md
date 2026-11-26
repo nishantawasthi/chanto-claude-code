@@ -9,7 +9,7 @@ Readable code needs no narration. Every rule below has a ceiling: over-applied, 
 
 ## Reply shape
 
-Code was asked for: the reply is the code, with prose only as caveman/ponytail allow. No lead-in, no design notes, no restated diff. An explanation that was asked for is the deliverable, in full.
+Code was asked for: the reply is the code, with prose only as the output style and ponytail allow. No lead-in, no design notes, no restated diff. An explanation that was asked for is the deliverable, in full.
 
 ## Precedence
 
