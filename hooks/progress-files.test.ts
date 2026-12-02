@@ -78,6 +78,30 @@ test('a half written file is skipped and the valid one beside it is returned', a
   expect(await readLiveEntries(host, NOW_MS)).toEqual([entry])
 })
 
+test('a file missing its steps, agents or a numeric heartbeat is skipped', async () => {
+  const files = new Map<string, string>()
+  const host = hostWithFiles(files)
+  const { steps, ...withoutSteps } = sessionEntry({ sessionId: 'no-steps' })
+  const { agents, ...withoutAgents } = sessionEntry({ sessionId: 'no-agents' })
+
+  files.set(`${FOLDER}/no-steps.json`, JSON.stringify(withoutSteps))
+  files.set(`${FOLDER}/no-agents.json`, JSON.stringify(withoutAgents))
+  files.set(`${FOLDER}/text-heartbeat.json`, JSON.stringify({ ...sessionEntry(), heartbeatAtMs: 'soon' }))
+
+  expect(await readLiveEntries(host, NOW_MS)).toEqual([])
+})
+
+test('a gone entry is deleted by its file name, whatever session id it holds', async () => {
+  const files = new Map<string, string>()
+  const host = hostWithFiles(files)
+  const goneEntry = sessionEntry({ sessionId: 'session-inside', heartbeatAtMs: NOW_MS - 11 * MINUTE_MS })
+
+  files.set(`${FOLDER}/renamed.json`, JSON.stringify(goneEntry))
+
+  expect(await readLiveEntries(host, NOW_MS)).toEqual([])
+  expect(files.has(`${FOLDER}/renamed.json`)).toBe(false)
+})
+
 test('an entry without a heartbeat for 11 minutes is deleted and not returned', async () => {
   const files = new Map<string, string>()
   const host = hostWithFiles(files)
