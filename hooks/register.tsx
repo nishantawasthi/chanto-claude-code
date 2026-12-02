@@ -11,6 +11,7 @@ import {
   formatStepLines,
   parseProgressUpdate,
   removeRunningAgent,
+  STEP_STATES,
   type SessionEntry,
 } from './progress-model'
 
@@ -20,7 +21,8 @@ const STEPS_PANE = 'session-progress-steps'
 const LIVE_PANE = 'session-progress-all'
 const ALL_SESSIONS_ARGUMENT = 'all'
 
-const STEP_STATES = ['waiting', 'active', 'review', 'fixing', 'done', 'blocked']
+// A /clear or a resume puts another conversation in this process, so the timers keep running for it.
+const CONVERSATION_REPLACED_REASONS: ReadonlySet<string> = new Set(['clear', 'resume'])
 
 const PROGRESS_TOOL = {
   name: 'progress',
@@ -71,17 +73,50 @@ async function newEntry($: EngineInterface): Promise<SessionEntry> {
   }
 }
 
+let heartbeat: Timer | undefined
+let livePaneRefresh: Timer | undefined
+let pendingWrite: Promise<void> = Promise.resolve()
+
+// A heartbeat in flight, an agent report at exit or an aborted turn can land after session.end; these ids stay unwritten.
+const endedSessionIds = new Set<string>()
+
+// One write at a time, each of the state as it is when the write starts, so an older state never lands last.
+function writeLatestEntry($: EngineInterface): Promise<void> {
+  const queuedWrite = pendingWrite.then(async () => {
+    const latestEntry = await read($, sessionEntry)
+    if (latestEntry !== null && !endedSessionIds.has(latestEntry.sessionId)) await writeSessionEntry($, latestEntry)
+  })
+  pendingWrite = queuedWrite.catch(() => undefined)
+
+  return queuedWrite
+}
+
 async function saveEntry($: EngineInterface, change: (entry: SessionEntry) => SessionEntry): Promise<void> {
   const startingEntry = (await read($, sessionEntry)) ?? (await newEntry($))
   const sessionId = await $.session.id()
   const nowMs = await $.clock.now()
 
-  const savedEntry = await update($, sessionEntry, storedEntry => ({
-    ...dropAbandonedAgents(change(storedEntry ?? startingEntry), nowMs),
-    sessionId,
-    heartbeatAtMs: nowMs,
-  }))
-  if (savedEntry !== null) await writeSessionEntry($, savedEntry)
+  await update($, sessionEntry, storedEntry => {
+    if (endedSessionIds.has(sessionId)) return storedEntry
+
+    return { ...dropAbandonedAgents(change(storedEntry ?? startingEntry), nowMs), sessionId, heartbeatAtMs: nowMs }
+  })
+  await writeLatestEntry($)
+}
+
+async function saveHeartbeat($: EngineInterface): Promise<void> {
+  const terminal = await describeTerminal($)
+  await saveEntry($, entry => ({ ...entry, ...terminal }))
+}
+
+// The new conversation's id may only be in place once the chain below has ended the old one.
+async function saveNextConversation($: EngineInterface, endedSessionId: string): Promise<void> {
+  const nextSessionId = await $.session.id()
+
+  if (nextSessionId !== endedSessionId) {
+    endedSessionIds.delete(nextSessionId)
+    await saveEntry($, entry => entry)
+  }
 }
 
 async function isPaneOpen($: EngineInterface, paneId: string): Promise<boolean> {
@@ -93,12 +128,9 @@ async function refreshLiveEntries($: EngineInterface): Promise<void> {
   await update($, liveEntries, () => entries)
 }
 
-let heartbeat: Timer | undefined
-let livePaneRefresh: Timer | undefined
-
 function startHeartbeat($: EngineInterface): void {
   heartbeat?.cancel()
-  heartbeat = $.clock.every(HEARTBEAT_MS, () => void saveEntry($, entry => entry))
+  heartbeat = $.clock.every(HEARTBEAT_MS, () => void saveHeartbeat($))
 }
 
 function startLivePaneRefresh($: EngineInterface): void {
@@ -110,6 +142,11 @@ function startLivePaneRefresh($: EngineInterface): void {
   })
 }
 
+function stopTimers(): void {
+  heartbeat?.cancel()
+  livePaneRefresh?.cancel()
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.tool.register(PROGRESS_TOOL)
@@ -118,6 +155,7 @@ export const register: Register = on => {
       description: "Show this session's steps, or every live session with all",
       argumentHint: '[all]',
     })
+    endedSessionIds.delete(await $.session.id())
     await saveEntry($, entry => entry)
     startHeartbeat($)
 
@@ -127,16 +165,19 @@ export const register: Register = on => {
   })
 
   on('session.end', async ($, e, next) => {
+    const isConversationReplaced = CONVERSATION_REPLACED_REASONS.has(e.reason)
+    if (!isConversationReplaced) stopTimers()
+    endedSessionIds.add(e.sessionId)
+
+    await pendingWrite
     await deleteSessionEntry($, e.sessionId)
+    if (!isConversationReplaced) return next(e)
 
-    if (e.reason === 'clear') {
-      await update($, sessionEntry, () => null)
-    } else {
-      heartbeat?.cancel()
-      livePaneRefresh?.cancel()
-    }
+    await update($, sessionEntry, () => null)
+    const ended = await next(e)
+    await saveNextConversation($, e.sessionId)
 
-    return next(e)
+    return ended
   })
 
   on('tool.offer', { tool: 'mcp__session-progress__progress' }, ($, e, next) =>
@@ -206,12 +247,13 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const entry = await read($, sessionEntry)
-    const band = entry === null ? undefined : formatBand(entry, await $.clock.now(), e.props.bodyColumns)
+    const { bodyColumns, isWorking } = e.props
+    const band = entry === null ? undefined : formatBand(entry, await $.clock.now(), bodyColumns, { isWorking })
     if (e.props.hasSurvey || band === undefined) return next(e)
 
     const { Text } = $.ui.resolve(e)
 
-    return <Text>{band}</Text>
+    return <Text dimColor={band.isIdle}>{band.text}</Text>
   })
 
   on('ui.render', { component: 'Pane', requestId: STEPS_PANE }, async ($, e) => {

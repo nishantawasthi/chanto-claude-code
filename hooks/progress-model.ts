@@ -15,9 +15,13 @@ const STEP_EMOJIS: Record<StepState, string> = {
   blocked: '⛔',
 }
 
+export const STEP_STATES = Object.keys(STEP_EMOJIS)
+
+const SECONDS_PER_MINUTE = 60
+const MINUTES_PER_HOUR = 60
 const SECOND_MS = 1_000
-const MINUTE_MS = 60 * SECOND_MS
-const HOUR_MS = 60 * MINUTE_MS
+const MINUTE_MS = SECONDS_PER_MINUTE * SECOND_MS
+const HOUR_MS = MINUTES_PER_HOUR * MINUTE_MS
 const FINISHED_BAND_VISIBLE_MS = MINUTE_MS
 const STALE_AFTER_MS = 2 * MINUTE_MS
 const GONE_AFTER_MS = 10 * MINUTE_MS
@@ -28,6 +32,7 @@ const COLUMN_GAP = '  '
 const ELLIPSIS = '…'
 const STEP_INDENT = '  '
 const AGENT_MARK = '·'
+const IDLE_LABEL = 'idle'
 const NO_TASK_TEXT = 'No task reported yet.'
 const WIDE_CHARACTER_COLUMNS = 2
 const EMOJI_CHARACTER = /\p{Extended_Pictographic}/u
@@ -67,22 +72,32 @@ export function formatElapsed(ms: number): string {
   const totalMinutes = Math.floor(ms / MINUTE_MS)
   const hours = Math.floor(ms / HOUR_MS)
 
-  if (totalSeconds < 60) return `${totalSeconds}s`
-  if (totalMinutes < 60) return `${totalMinutes}m`
+  if (totalSeconds < SECONDS_PER_MINUTE) return `${totalSeconds}s`
+  if (totalMinutes < MINUTES_PER_HOUR) return `${totalMinutes}m`
 
-  return `${hours}h${String(totalMinutes % 60).padStart(2, '0')}m`
+  return `${hours}h${String(totalMinutes % MINUTES_PER_HOUR).padStart(2, '0')}m`
 }
 
-export function formatBand(entry: SessionEntry, nowMs: number, widthColumns: number): string | undefined {
+export type BandText = { text: string; isIdle: boolean }
+
+/** isIdle: the step is unfinished but no turn runs and no agent works on it, so the band draws dim. */
+export function formatBand(
+  entry: SessionEntry,
+  nowMs: number,
+  widthColumns: number,
+  { isWorking }: { isWorking: boolean },
+): BandText | undefined {
   if (entry.task === undefined) return undefined
   if (entry.finishedAtMs !== undefined && nowMs - entry.finishedAtMs > FINISHED_BAND_VISIBLE_MS) return undefined
 
-  const stepLabel = currentStepLabel(entry)
+  const isIdle = !isWorking && entry.agents.length === 0 && entry.finishedAtMs === undefined
+  const currentLabel = currentStepLabel(entry)
+  const stepLabel = isIdle && currentLabel ? `${currentLabel} ${IDLE_LABEL}` : currentLabel
   const agentLabels = entry.agents.map(agent => `${agent.agentType} ${formatElapsed(nowMs - agent.startedAtMs)}`)
   const headline = [`◆ ${entry.task}`, stepCount(entry.steps), ...(stepLabel ? [stepLabel] : [])].join('  ')
   const band = [headline, ...agentLabels].join('  ·  ')
 
-  return truncateToColumns(band, widthColumns)
+  return { text: truncateToColumns(band, widthColumns), isIdle }
 }
 
 export function entryFreshness(entry: SessionEntry, nowMs: number): Freshness {

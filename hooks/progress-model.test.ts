@@ -20,6 +20,8 @@ const NOW_MS = 1_800_000_000_000
 const SECOND_MS = 1_000
 const MINUTE_MS = 60 * SECOND_MS
 const HOUR_MS = 60 * MINUTE_MS
+const WORKING = { isWorking: true }
+const NOT_WORKING = { isWorking: false }
 
 const REVIEW_STEPS: ProgressStep[] = [
   { title: 'Research options', state: 'done' },
@@ -60,13 +62,32 @@ test('the band shows the task, the count, the current step and each running agen
     agents: [reviewerAgent(NOW_MS - 4 * MINUTE_MS)],
   })
 
-  expect(formatBand(entry, NOW_MS, 200)).toBe(
-    '◆ Keyboard-first Mac  2/5  🔍 Code review  ·  code-reviewer 4m',
-  )
+  expect(formatBand(entry, NOW_MS, 200, NOT_WORKING)).toEqual({
+    text: '◆ Keyboard-first Mac  2/5  🔍 Code review  ·  code-reviewer 4m',
+    isIdle: false,
+  })
+})
+
+test('the band shows the step as running while a turn runs', () => {
+  const entry = sessionEntry({ task: 'Keyboard-first Mac', steps: REVIEW_STEPS })
+
+  expect(formatBand(entry, NOW_MS, 200, WORKING)).toEqual({
+    text: '◆ Keyboard-first Mac  2/5  🔍 Code review',
+    isIdle: false,
+  })
+})
+
+test('the band marks the step idle once the turn ends with no agent running', () => {
+  const entry = sessionEntry({ task: 'Keyboard-first Mac', steps: REVIEW_STEPS })
+
+  expect(formatBand(entry, NOW_MS, 200, NOT_WORKING)).toEqual({
+    text: '◆ Keyboard-first Mac  2/5  🔍 Code review idle',
+    isIdle: true,
+  })
 })
 
 test('the band hides with no task open', () => {
-  expect(formatBand(sessionEntry(), NOW_MS, 200)).toBeUndefined()
+  expect(formatBand(sessionEntry(), NOW_MS, 200, WORKING)).toBeUndefined()
 })
 
 test('the band shows the finished task for a minute, then hides', () => {
@@ -77,10 +98,11 @@ test('the band shows the finished task for a minute, then hides', () => {
     NOW_MS,
   )
 
-  const bandAfterHalfMinute = formatBand(finished, NOW_MS + 30 * SECOND_MS, 200)
-  expect(bandAfterHalfMinute).toContain('✅')
-  expect(bandAfterHalfMinute).toContain('5/5')
-  expect(formatBand(finished, NOW_MS + 61 * SECOND_MS, 200)).toBeUndefined()
+  const bandAfterHalfMinute = formatBand(finished, NOW_MS + 30 * SECOND_MS, 200, NOT_WORKING)
+  expect(bandAfterHalfMinute?.text).toContain('✅')
+  expect(bandAfterHalfMinute?.text).toContain('5/5')
+  expect(bandAfterHalfMinute?.isIdle).toBe(false)
+  expect(formatBand(finished, NOW_MS + 61 * SECOND_MS, 200, NOT_WORKING)).toBeUndefined()
 })
 
 test('a step reopened after finishing clears the finish time', () => {
@@ -98,7 +120,7 @@ test('a long band is cut to the width with an ellipsis', () => {
     agents: [reviewerAgent(NOW_MS - 4 * MINUTE_MS)],
   })
 
-  const band = formatBand(entry, NOW_MS, 30) ?? ''
+  const band = formatBand(entry, NOW_MS, 30, WORKING)?.text ?? ''
 
   expect(displayColumns(band)).toBeLessThanOrEqual(30)
   expect(band.endsWith('…')).toBe(true)
@@ -165,8 +187,8 @@ test('East Asian wide characters count as two columns, half-width kana as one', 
   expect(displayColumns('ＡＢ')).toBe(4)
   expect(displayColumns('ｱ')).toBe(1)
 
-  const japaneseBand = formatBand(sessionEntry({ task: '請求書の書き出しを出荷する', steps: REVIEW_STEPS }), NOW_MS, 20)
-  expect(displayColumns(japaneseBand ?? '')).toBeLessThanOrEqual(20)
+  const japaneseBand = formatBand(sessionEntry({ task: '請求書の書き出しを出荷する', steps: REVIEW_STEPS }), NOW_MS, 20, WORKING)
+  expect(displayColumns(japaneseBand?.text ?? '')).toBeLessThanOrEqual(20)
 })
 
 test('the steps pane lists the task, each step with its emoji, then each running agent', () => {
