@@ -86,7 +86,6 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
 
   on('tool.register', () => ({ value: { tool: PROGRESS_TOOL } }))
   on('command.register', () => ({ value: { command: 'progress' } }))
-  on('ui.panes', () => ({ value: [] }))
 
   on('fs.write', async (_, e) => {
     await writeGate.pass()

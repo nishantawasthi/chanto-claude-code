@@ -4,8 +4,6 @@ export type { ProgressStep, RunningAgent, SessionEntry, StepState }
 
 export type ProgressUpdate = { task: string; steps: ProgressStep[] }
 
-export type Freshness = 'fresh' | 'stale' | 'gone'
-
 const STEP_EMOJIS: Record<StepState, string> = {
   waiting: '⏳',
   active: '🔨',
@@ -23,12 +21,8 @@ const SECOND_MS = 1_000
 const MINUTE_MS = SECONDS_PER_MINUTE * SECOND_MS
 const HOUR_MS = MINUTES_PER_HOUR * MINUTE_MS
 const FINISHED_BAND_VISIBLE_MS = MINUTE_MS
-const STALE_AFTER_MS = 2 * MINUTE_MS
-const GONE_AFTER_MS = 10 * MINUTE_MS
 const ABANDONED_AGENT_AFTER_MS = 6 * HOUR_MS
 
-const NOW_COLUMN_MIN_COLUMNS = 24
-const COLUMN_GAP = '  '
 const ELLIPSIS = '…'
 const STEP_INDENT = '  '
 const AGENT_MARK = '·'
@@ -100,42 +94,6 @@ export function formatBand(
   return { text: truncateToColumns(band, widthColumns), isIdle }
 }
 
-export function entryFreshness(entry: SessionEntry, nowMs: number): Freshness {
-  const heartbeatAgeMs = nowMs - entry.heartbeatAtMs
-
-  if (heartbeatAgeMs > GONE_AFTER_MS) return 'gone'
-  if (heartbeatAgeMs > STALE_AFTER_MS) return 'stale'
-
-  return 'fresh'
-}
-
-export function buildSessionRows(entries: SessionEntry[], nowMs: number, widthColumns: number): string[] {
-  const header: SessionCells = { name: 'Session', state: 'State', step: 'Step', now: 'Now' }
-  const sessionCells = entries
-    .filter(entry => entryFreshness(entry, nowMs) !== 'gone')
-    .map(entry => describeSession(entry, nowMs))
-    .sort(busyFirstThenByName)
-  const allCells = [header, ...sessionCells]
-
-  const stateColumns = widestColumns(allCells.map(cells => cells.state))
-  const stepColumns = widestColumns(allCells.map(cells => cells.step))
-  const fixedColumns = stateColumns + stepColumns + 2 * COLUMN_GAP.length
-  const nameColumns = Math.min(widestColumns(allCells.map(cells => cells.name)), widthColumns - fixedColumns)
-  const nowColumns = widthColumns - fixedColumns - nameColumns - COLUMN_GAP.length
-  const isNowColumnShown = nowColumns >= NOW_COLUMN_MIN_COLUMNS
-
-  return allCells.map(cells => {
-    const rowCells = [
-      padToColumns(truncateToColumns(cells.name, nameColumns), nameColumns),
-      padToColumns(cells.state, stateColumns),
-      padToColumns(cells.step, stepColumns),
-      ...(isNowColumnShown ? [cells.now] : []),
-    ]
-
-    return truncateToColumns(rowCells.join(COLUMN_GAP).trimEnd(), widthColumns)
-  })
-}
-
 export function formatStepLines(entry: SessionEntry | null, nowMs: number, widthColumns: number): string[] {
   if (entry === null) return [NO_TASK_TEXT]
 
@@ -158,28 +116,6 @@ export function displayColumns(text: string): number {
   return Array.from(text).reduce((columns, character) => columns + characterColumns(character), 0)
 }
 
-type SessionCells = { name: string; state: string; step: string; now: string }
-
-function describeSession(entry: SessionEntry, nowMs: number): SessionCells {
-  const isStale = entryFreshness(entry, nowMs) === 'stale'
-  const busyState = entry.isBusy ? 'busy' : 'idle'
-
-  return {
-    name: entry.sessionName,
-    state: isStale ? 'stale' : busyState,
-    step: entry.task === undefined ? '' : stepCount(entry.steps),
-    now: describeCurrentWork(entry, nowMs),
-  }
-}
-
-function describeCurrentWork(entry: SessionEntry, nowMs: number): string {
-  const [firstAgent] = entry.agents
-
-  if (firstAgent) return describeAgent(firstAgent, nowMs)
-
-  return currentStepLabel(entry) ?? ''
-}
-
 function describeAgent(agent: RunningAgent, nowMs: number): string {
   const agentLabel = agent.description ? `${agent.agentType}: ${agent.description}` : agent.agentType
 
@@ -192,12 +128,6 @@ export function isProgressStep(candidate: unknown): candidate is ProgressStep {
   const { title, state } = candidate as { title?: unknown; state?: unknown }
 
   return typeof title === 'string' && typeof state === 'string' && Object.hasOwn(STEP_EMOJIS, state)
-}
-
-function busyFirstThenByName(left: SessionCells, right: SessionCells): number {
-  const busyOrder = Number(right.state === 'busy') - Number(left.state === 'busy')
-
-  return busyOrder || left.name.localeCompare(right.name)
 }
 
 function currentStepLabel(entry: SessionEntry): string | undefined {
@@ -226,14 +156,6 @@ function characterColumns(character: string): number {
   if (EMOJI_CHARACTER.test(character) || EAST_ASIAN_WIDE_CHARACTER.test(character)) return WIDE_CHARACTER_COLUMNS
 
   return 1
-}
-
-function widestColumns(cells: string[]): number {
-  return Math.max(...cells.map(displayColumns))
-}
-
-function padToColumns(text: string, widthColumns: number): string {
-  return text + ' '.repeat(Math.max(0, widthColumns - displayColumns(text)))
 }
 
 function truncateToColumns(text: string, widthColumns: number): string {

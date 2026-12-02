@@ -18,6 +18,6 @@ export type SessionEntry = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'session-progress': { entry: Shaped<SessionEntry | null>; liveEntries: Shaped<SessionEntry[]> }
+    'session-progress': { entry: Shaped<SessionEntry | null> }
   }
 }

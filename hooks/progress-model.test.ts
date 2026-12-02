@@ -3,10 +3,8 @@ import { expect, test } from 'claude-code/testing'
 import {
   addRunningAgent,
   applyProgressUpdate,
-  buildSessionRows,
   displayColumns,
   dropAbandonedAgents,
-  entryFreshness,
   formatBand,
   formatElapsed,
   formatStepLines,
@@ -126,14 +124,6 @@ test('a long band is cut to the width with an ellipsis', () => {
   expect(band.endsWith('…')).toBe(true)
 })
 
-test('freshness follows the heartbeat age', () => {
-  const heartbeatAgo = (ageMs: number) => sessionEntry({ heartbeatAtMs: NOW_MS - ageMs })
-
-  expect(entryFreshness(heartbeatAgo(1 * MINUTE_MS), NOW_MS)).toBe('fresh')
-  expect(entryFreshness(heartbeatAgo(3 * MINUTE_MS), NOW_MS)).toBe('stale')
-  expect(entryFreshness(heartbeatAgo(11 * MINUTE_MS), NOW_MS)).toBe('gone')
-})
-
 test('running agents are added, removed and dropped when abandoned', () => {
   const recentAgent = { ...reviewerAgent(NOW_MS - 1 * HOUR_MS), id: 'recent' }
   const abandonedAgent = { ...reviewerAgent(NOW_MS - 7 * HOUR_MS), id: 'abandoned' }
@@ -141,44 +131,6 @@ test('running agents are added, removed and dropped when abandoned', () => {
 
   expect(dropAbandonedAgents(withBoth, NOW_MS).agents.map(agent => agent.id)).toEqual(['recent'])
   expect(removeRunningAgent(withBoth, 'recent').agents.map(agent => agent.id)).toEqual(['abandoned'])
-})
-
-test('session rows keep duplicate names, drop gone sessions and mark stale ones', () => {
-  const entries = [
-    sessionEntry({ sessionId: 'a', sessionName: 'homepage', isBusy: true, task: 'Task', steps: REVIEW_STEPS }),
-    sessionEntry({ sessionId: 'b', sessionName: 'homepage' }),
-    sessionEntry({ sessionId: 'c', sessionName: 'crashed', heartbeatAtMs: NOW_MS - 11 * MINUTE_MS }),
-    sessionEntry({ sessionId: 'd', sessionName: 'quiet', heartbeatAtMs: NOW_MS - 3 * MINUTE_MS }),
-  ]
-
-  const [header, ...rows] = buildSessionRows(entries, NOW_MS, 120)
-
-  expect(header).toContain('Session')
-  expect(rows.length).toBe(3)
-  expect(rows.filter(row => row.startsWith('homepage')).length).toBe(2)
-  expect(rows[0]).toContain('busy')
-  expect(rows.some(row => row.includes('crashed'))).toBe(false)
-  expect(rows.find(row => row.startsWith('quiet'))).toContain('stale')
-})
-
-test('a narrow pane drops the Now column and never exceeds the width', () => {
-  const entries = [
-    sessionEntry({
-      sessionName: 'acme-lane-a-with-a-long-window-name',
-      isBusy: true,
-      task: 'Task',
-      steps: REVIEW_STEPS,
-      agents: [reviewerAgent(NOW_MS - 4 * MINUTE_MS)],
-    }),
-  ]
-
-  const wideRows = buildSessionRows(entries, NOW_MS, 120)
-  const narrowRows = buildSessionRows(entries, NOW_MS, 50)
-
-  expect(wideRows[0]).toContain('Now')
-  expect(narrowRows[0]).not.toContain('Now')
-  for (const row of wideRows) expect(displayColumns(row)).toBeLessThanOrEqual(120)
-  for (const row of narrowRows) expect(displayColumns(row)).toBeLessThanOrEqual(50)
 })
 
 test('East Asian wide characters count as two columns, half-width kana as one', () => {

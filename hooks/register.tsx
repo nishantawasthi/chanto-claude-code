@@ -1,11 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
-import { deleteSessionEntry, readLiveEntries, writeSessionEntry } from './progress-files'
+import { deleteSessionEntry, writeSessionEntry } from './progress-files'
 import {
   addRunningAgent,
   applyProgressUpdate,
-  buildSessionRows,
   dropAbandonedAgents,
   formatBand,
   formatStepLines,
@@ -16,10 +15,7 @@ import {
 } from './progress-model'
 
 const HEARTBEAT_MS = 30_000
-const LIVE_PANE_REFRESH_MS = 3_000
 const STEPS_PANE = 'session-progress-steps'
-const LIVE_PANE = 'session-progress-all'
-const ALL_SESSIONS_ARGUMENT = 'all'
 
 // A /clear or a resume puts another conversation in this process, so the timers keep running for it.
 const CONVERSATION_REPLACED_REASONS: ReadonlySet<string> = new Set(['clear', 'resume'])
@@ -47,7 +43,6 @@ const PROGRESS_TOOL = {
 
 // Values in $.state outlive a hot reload; the shape tags let a later version decline an older entry.
 const sessionEntry = atom({ plugin: 'session-progress', key: 'entry' } as const, null, { shape: 'entry-1' })
-const liveEntries = atom({ plugin: 'session-progress', key: 'liveEntries' } as const, [], { shape: 'live-entries-1' })
 
 async function describeTerminal($: EngineInterface): Promise<Pick<SessionEntry, 'sessionName' | 'tmuxTarget'>> {
   const folderName = (await $.session.cwd()).split('/').filter(Boolean).at(-1) ?? 'session'
@@ -74,7 +69,6 @@ async function newEntry($: EngineInterface): Promise<SessionEntry> {
 }
 
 let heartbeat: Timer | undefined
-let livePaneRefresh: Timer | undefined
 let pendingWrite: Promise<void> = Promise.resolve()
 
 // A heartbeat in flight, an agent report at exit or an aborted turn can land after session.end; these ids stay unwritten.
@@ -120,32 +114,9 @@ async function saveNextConversation($: EngineInterface, endedSessionId: string):
   }
 }
 
-async function isPaneOpen($: EngineInterface, paneId: string): Promise<boolean> {
-  return (await $.ui.panes()).some(pane => pane.id === paneId)
-}
-
-async function refreshLiveEntries($: EngineInterface): Promise<void> {
-  const entries = await readLiveEntries($, await $.clock.now())
-  await update($, liveEntries, () => entries)
-}
-
 function startHeartbeat($: EngineInterface): void {
   heartbeat?.cancel()
   heartbeat = $.clock.every(HEARTBEAT_MS, () => void saveHeartbeat($))
-}
-
-function startLivePaneRefresh($: EngineInterface): void {
-  livePaneRefresh?.cancel()
-  livePaneRefresh = $.clock.every(LIVE_PANE_REFRESH_MS, async () => {
-    if (await isPaneOpen($, LIVE_PANE)) return refreshLiveEntries($)
-
-    livePaneRefresh?.cancel()
-  })
-}
-
-function stopTimers(): void {
-  heartbeat?.cancel()
-  livePaneRefresh?.cancel()
 }
 
 export const register: Register = on => {
@@ -153,21 +124,18 @@ export const register: Register = on => {
     await $.tool.register(PROGRESS_TOOL)
     await $.command.register({
       name: 'progress',
-      description: "Show this session's steps, or every live session with all",
-      argumentHint: '[all]',
+      description: "Show this session's steps",
     })
     endedSessionIds.delete(await $.session.id())
     await saveEntry($, entry => entry)
     startHeartbeat($)
-
-    if (await isPaneOpen($, LIVE_PANE)) startLivePaneRefresh($)
 
     return next(e)
   })
 
   on('session.end', async ($, e, next) => {
     const isConversationReplaced = CONVERSATION_REPLACED_REASONS.has(e.reason)
-    if (!isConversationReplaced) stopTimers()
+    if (!isConversationReplaced) heartbeat?.cancel()
     endedSessionIds.add(e.sessionId)
 
     await pendingWrite
@@ -228,22 +196,10 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('command.run', { command: 'progress' }, async ($, e) => {
-    const scope = e.args.trim()
+  on('command.run', { command: 'progress' }, async $ => {
+    await $.ui.open({ id: STEPS_PANE, title: 'Progress' })
 
-    if (scope === '') {
-      await $.ui.open({ id: STEPS_PANE, title: 'Progress' })
-      return { text: 'Progress pane opened.' }
-    }
-
-    if (scope === ALL_SESSIONS_ARGUMENT) {
-      await refreshLiveEntries($)
-      await $.ui.open({ id: LIVE_PANE, title: 'All sessions' })
-      startLivePaneRefresh($)
-      return { text: 'All sessions pane opened.' }
-    }
-
-    return { text: 'Use /progress for this session, or /progress all for every live session.' }
+    return { text: 'Progress pane opened.' }
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -270,16 +226,4 @@ export const register: Register = on => {
     )
   })
 
-  on('ui.render', { component: 'Pane', requestId: LIVE_PANE }, async ($, e) => {
-    const rows = buildSessionRows(await read($, liveEntries), await $.clock.now(), e.props.bodyColumns)
-    const { Box, Text } = $.ui.resolve(e)
-
-    return (
-      <Box flexDirection="column">
-        {rows.map(row => (
-          <Text>{row}</Text>
-        ))}
-      </Box>
-    )
-  })
 }
