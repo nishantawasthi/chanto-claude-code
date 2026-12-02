@@ -44,12 +44,31 @@ type AnsweredEngine = {
   holdNextSessionId: () => () => void
 }
 
+type OneShotGate = { holdNext: () => () => void; pass: () => Promise<void> }
+
+function oneShotGate(): OneShotGate {
+  let heldUntil: Promise<void> | undefined
+
+  const holdNext = () => {
+    let release = () => {}
+    heldUntil = new Promise(resolve => (release = resolve))
+    return release
+  }
+  const pass = async () => {
+    const holdToWaitFor = heldUntil
+    heldUntil = undefined
+    await holdToWaitFor
+  }
+
+  return { holdNext, pass }
+}
+
 function answerEngine(on: On, environment: Record<string, string> = {}): AnsweredEngine {
   const files = new Map<string, string>()
   const terminal = { windowName: 'acme' }
   const session = { id: SESSION_ID }
-  let heldWrite: Promise<void> | undefined
-  let heldSessionId: Promise<void> | undefined
+  const writeGate = oneShotGate()
+  const sessionIdGate = oneShotGate()
 
   const clock = mock.clock(on, { now: START_MS })
   mock.env(on, { HOME: '/home/tester', ...environment })
@@ -57,9 +76,7 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.id', async () => {
     const answeredId = session.id
-    const answerToWaitFor = heldSessionId
-    heldSessionId = undefined
-    await answerToWaitFor
+    await sessionIdGate.pass()
     return { value: answeredId }
   })
   on('session.cwd', () => ({ value: '/work/acme' }))
@@ -69,9 +86,7 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
   on('ui.panes', () => ({ value: [] }))
 
   on('fs.write', async (_, e) => {
-    const writeToWaitFor = heldWrite
-    heldWrite = undefined
-    await writeToWaitFor
+    await writeGate.pass()
     files.set(e.path, e.text)
     return { value: undefined }
   })
@@ -82,18 +97,14 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
     return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
 
-  const holdNextWrite = () => {
-    let releaseWrite = () => {}
-    heldWrite = new Promise(resolve => (releaseWrite = resolve))
-    return releaseWrite
+  return {
+    files,
+    clock,
+    terminal,
+    session,
+    holdNextWrite: writeGate.holdNext,
+    holdNextSessionId: sessionIdGate.holdNext,
   }
-  const holdNextSessionId = () => {
-    let releaseSessionId = () => {}
-    heldSessionId = new Promise(resolve => (releaseSessionId = resolve))
-    return releaseSessionId
-  }
-
-  return { files, clock, terminal, session, holdNextWrite, holdNextSessionId }
 }
 
 function storedEntry(files: Map<string, string>, path = PROGRESS_FILE): Record<string, unknown> | undefined {
@@ -214,6 +225,7 @@ test('a later save never lands before an earlier one', async ($, on) => {
   await clock.settle()
   const secondCall = $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE, task: 'Ship the invoice import' })
   await clock.settle()
+
   releaseFirstWrite()
   await Promise.all([firstCall, secondCall])
 
