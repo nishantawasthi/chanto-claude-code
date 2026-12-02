@@ -1,5 +1,6 @@
 {
   "name": "session-progress",
   "version": "0.1.0",
-  "description": "Shows the session task steps above the prompt and every live session in a pane."
+  "description": "Shows the session task steps above the prompt and every live session in a pane.",
+  "types": "./types/index.d.ts"
 }

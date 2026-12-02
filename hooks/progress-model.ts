@@ -1,20 +1,8 @@
-export type StepState = 'waiting' | 'active' | 'review' | 'fixing' | 'done' | 'blocked'
+import type { ProgressStep, RunningAgent, SessionEntry, StepState } from '../types'
 
-export type ProgressStep = { title: string; state: StepState }
+export type { ProgressStep, RunningAgent, SessionEntry, StepState }
 
-export type RunningAgent = { id: string; agentType: string; description: string; startedAtMs: number }
-
-export type SessionEntry = {
-  sessionId: string
-  sessionName: string
-  tmuxTarget?: string
-  isBusy: boolean
-  task?: string
-  steps: ProgressStep[]
-  agents: RunningAgent[]
-  finishedAtMs?: number
-  heartbeatAtMs: number
-}
+export type ProgressUpdate = { task: string; steps: ProgressStep[] }
 
 export type Freshness = 'fresh' | 'stale' | 'gone'
 
@@ -38,13 +26,18 @@ const ABANDONED_AGENT_AFTER_MS = 6 * HOUR_MS
 const NOW_COLUMN_MIN_COLUMNS = 24
 const COLUMN_GAP = '  '
 const ELLIPSIS = '…'
-const EMOJI_COLUMNS = 2
-const WIDE_CHARACTER = /\p{Extended_Pictographic}/u
+const STEP_INDENT = '  '
+const AGENT_MARK = '·'
+const NO_TASK_TEXT = 'No task reported yet.'
+const WIDE_CHARACTER_COLUMNS = 2
+const EMOJI_CHARACTER = /\p{Extended_Pictographic}/u
+const EAST_ASIAN_WIDE_CHARACTER =
+  /[\u{1100}-\u{115f}\u{2e80}-\u{303e}\u{3041}-\u{33ff}\u{3400}-\u{4dbf}\u{4e00}-\u{9fff}\u{a000}-\u{a4cf}\u{ac00}-\u{d7a3}\u{f900}-\u{faff}\u{fe30}-\u{fe4f}\u{ff00}-\u{ff60}\u{ffe0}-\u{ffe6}\u{20000}-\u{3fffd}]/u
 const ZERO_WIDTH_CHARACTER = /[\u{200d}\u{fe0e}\u{fe0f}]/u
 
 export function applyProgressUpdate(
   entry: SessionEntry,
-  update: { task: string; steps: ProgressStep[] },
+  update: ProgressUpdate,
   nowMs: number,
 ): SessionEntry {
   const { finishedAtMs, ...unfinishedEntry } = entry
@@ -128,6 +121,24 @@ export function buildSessionRows(entries: SessionEntry[], nowMs: number, widthCo
   })
 }
 
+export function formatStepLines(entry: SessionEntry | null, nowMs: number, widthColumns: number): string[] {
+  if (entry === null) return [NO_TASK_TEXT]
+
+  const stepLines = entry.steps.map(step => `${STEP_INDENT}${STEP_EMOJIS[step.state]} ${step.title}`)
+  const agentLines = entry.agents.map(agent => `${STEP_INDENT}${AGENT_MARK} ${describeAgent(agent, nowMs)}`)
+  const lines = [entry.task ?? NO_TASK_TEXT, ...stepLines, ...agentLines]
+
+  return lines.map(line => truncateToColumns(line, widthColumns))
+}
+
+export function parseProgressUpdate(input: Readonly<Record<string, unknown>>): ProgressUpdate | undefined {
+  const { task, steps } = input
+  if (typeof task !== 'string' || task.trim() === '') return undefined
+  if (!Array.isArray(steps) || !steps.every(isProgressStep)) return undefined
+
+  return { task, steps: steps.map(({ title, state }) => ({ title, state })) }
+}
+
 export function displayColumns(text: string): number {
   return Array.from(text).reduce((columns, character) => columns + characterColumns(character), 0)
 }
@@ -149,13 +160,23 @@ function describeSession(entry: SessionEntry, nowMs: number): SessionCells {
 function describeCurrentWork(entry: SessionEntry, nowMs: number): string {
   const [firstAgent] = entry.agents
 
-  if (firstAgent) {
-    const agentLabel = firstAgent.description ? `${firstAgent.agentType}: ${firstAgent.description}` : firstAgent.agentType
-
-    return `${agentLabel} (${formatElapsed(nowMs - firstAgent.startedAtMs)})`
-  }
+  if (firstAgent) return describeAgent(firstAgent, nowMs)
 
   return currentStepLabel(entry) ?? ''
+}
+
+function describeAgent(agent: RunningAgent, nowMs: number): string {
+  const agentLabel = agent.description ? `${agent.agentType}: ${agent.description}` : agent.agentType
+
+  return `${agentLabel} (${formatElapsed(nowMs - agent.startedAtMs)})`
+}
+
+function isProgressStep(candidate: unknown): candidate is ProgressStep {
+  if (typeof candidate !== 'object' || candidate === null) return false
+
+  const { title, state } = candidate as { title?: unknown; state?: unknown }
+
+  return typeof title === 'string' && typeof state === 'string' && Object.hasOwn(STEP_EMOJIS, state)
 }
 
 function busyFirstThenByName(left: SessionCells, right: SessionCells): number {
@@ -187,7 +208,7 @@ function isEveryStepDone(steps: ProgressStep[]): boolean {
 
 function characterColumns(character: string): number {
   if (ZERO_WIDTH_CHARACTER.test(character)) return 0
-  if (WIDE_CHARACTER.test(character)) return EMOJI_COLUMNS
+  if (EMOJI_CHARACTER.test(character) || EAST_ASIAN_WIDE_CHARACTER.test(character)) return WIDE_CHARACTER_COLUMNS
 
   return 1
 }

@@ -9,6 +9,8 @@ import {
   entryFreshness,
   formatBand,
   formatElapsed,
+  formatStepLines,
+  parseProgressUpdate,
   removeRunningAgent,
   type ProgressStep,
   type SessionEntry,
@@ -155,4 +157,43 @@ test('a narrow pane drops the Now column and never exceeds the width', () => {
   expect(narrowRows[0]).not.toContain('Now')
   for (const row of wideRows) expect(displayColumns(row)).toBeLessThanOrEqual(120)
   for (const row of narrowRows) expect(displayColumns(row)).toBeLessThanOrEqual(50)
+})
+
+test('East Asian wide characters count as two columns, half-width kana as one', () => {
+  expect(displayColumns('日本語')).toBe(6)
+  expect(displayColumns('カタカナ')).toBe(8)
+  expect(displayColumns('ＡＢ')).toBe(4)
+  expect(displayColumns('ｱ')).toBe(1)
+
+  const japaneseBand = formatBand(sessionEntry({ task: '請求書の書き出しを出荷する', steps: REVIEW_STEPS }), NOW_MS, 20)
+  expect(displayColumns(japaneseBand ?? '')).toBeLessThanOrEqual(20)
+})
+
+test('the steps pane lists the task, each step with its emoji, then each running agent', () => {
+  const entry = sessionEntry({
+    task: 'Keyboard-first Mac',
+    steps: REVIEW_STEPS.slice(1, 3),
+    agents: [reviewerAgent(NOW_MS - 4 * MINUTE_MS)],
+  })
+
+  expect(formatStepLines(entry, NOW_MS, 80)).toEqual([
+    'Keyboard-first Mac',
+    '  ✅ Plan approved',
+    '  🔍 Code review',
+    '  · code-reviewer: Review the diff (4m)',
+  ])
+  expect(formatStepLines(sessionEntry(), NOW_MS, 80)).toEqual(['No task reported yet.'])
+  expect(formatStepLines(null, NOW_MS, 80)).toEqual(['No task reported yet.'])
+})
+
+test('a progress update needs a task and steps with known states', () => {
+  const steps = [{ title: 'Plan approved', state: 'done', extra: true }]
+
+  expect(parseProgressUpdate({ task: 'Ship it', steps })).toEqual({
+    task: 'Ship it',
+    steps: [{ title: 'Plan approved', state: 'done' }],
+  })
+  expect(parseProgressUpdate({ task: ' ', steps })).toBeUndefined()
+  expect(parseProgressUpdate({ task: 'Ship it', steps: [{ title: 'Plan', state: 'finished' }] })).toBeUndefined()
+  expect(parseProgressUpdate({ task: 'Ship it' })).toBeUndefined()
 })
