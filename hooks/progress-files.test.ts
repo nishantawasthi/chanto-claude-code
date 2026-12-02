@@ -91,6 +91,16 @@ test('a file missing its steps, agents or a numeric heartbeat is skipped', async
   expect(await readLiveEntries(host, NOW_MS)).toEqual([])
 })
 
+test('a file with a malformed step or agent is skipped', async () => {
+  const files = new Map<string, string>()
+  const host = hostWithFiles(files)
+
+  files.set(`${FOLDER}/number-step.json`, JSON.stringify({ ...sessionEntry({ sessionId: 'number-step' }), steps: [1] }))
+  files.set(`${FOLDER}/null-agent.json`, JSON.stringify({ ...sessionEntry({ sessionId: 'null-agent' }), agents: [null] }))
+
+  expect(await readLiveEntries(host, NOW_MS)).toEqual([])
+})
+
 test('a gone entry is deleted by its file name, whatever session id it holds', async () => {
   const files = new Map<string, string>()
   const host = hostWithFiles(files)

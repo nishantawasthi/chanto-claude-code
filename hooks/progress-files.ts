@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
-import { entryFreshness, type SessionEntry } from './progress-model'
+import { entryFreshness, isProgressStep, type RunningAgent, type SessionEntry } from './progress-model'
 
 const PROGRESS_FILE_SUFFIX = '.json'
 
@@ -15,6 +15,14 @@ async function progressFolder($: ProgressFilesHost): Promise<string> {
   return `${home}/.claude/session-progress`
 }
 
+function isRunningAgent(candidate: unknown): candidate is RunningAgent {
+  if (typeof candidate !== 'object' || candidate === null) return false
+
+  const { id, agentType, startedAtMs } = candidate as Partial<Record<keyof RunningAgent, unknown>>
+
+  return typeof id === 'string' && typeof agentType === 'string' && typeof startedAtMs === 'number' && Number.isFinite(startedAtMs)
+}
+
 function isSessionEntry(candidate: unknown): candidate is SessionEntry {
   if (typeof candidate !== 'object' || candidate === null) return false
 
@@ -23,7 +31,9 @@ function isSessionEntry(candidate: unknown): candidate is SessionEntry {
   return (
     typeof sessionId === 'string' &&
     Array.isArray(steps) &&
+    steps.every(isProgressStep) &&
     Array.isArray(agents) &&
+    agents.every(isRunningAgent) &&
     typeof heartbeatAtMs === 'number' &&
     Number.isFinite(heartbeatAtMs)
   )
@@ -65,8 +75,8 @@ export async function readLiveEntries($: ProgressFilesHost, nowMs: number): Prom
   if (!(await $.fs.exists(folder))) return []
 
   const progressFileNames = (await $.fs.list(folder))
-    .filter(fsEntry => fsEntry.kind === 'file' && fsEntry.name.endsWith(PROGRESS_FILE_SUFFIX))
-    .map(fsEntry => fsEntry.name)
+    .filter(listedFile => listedFile.kind === 'file' && listedFile.name.endsWith(PROGRESS_FILE_SUFFIX))
+    .map(listedFile => listedFile.name)
   const progressFiles = (await Promise.all(progressFileNames.map(fileName => readProgressFile($, folder, fileName)))).filter(
     progressFile => progressFile !== undefined,
   )

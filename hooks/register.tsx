@@ -92,8 +92,9 @@ function writeLatestEntry($: EngineInterface): Promise<void> {
 }
 
 async function saveEntry($: EngineInterface, change: (entry: SessionEntry) => SessionEntry): Promise<void> {
-  const startingEntry = (await read($, sessionEntry)) ?? (await newEntry($))
   const sessionId = await $.session.id()
+  const heldEntry = await read($, sessionEntry)
+  const startingEntry = heldEntry?.sessionId === sessionId ? heldEntry : await newEntry($)
   const nowMs = await $.clock.now()
 
   await update($, sessionEntry, storedEntry => {

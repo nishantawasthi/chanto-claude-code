@@ -42,6 +42,7 @@ type AnsweredEngine = {
   session: { id: string }
   holdNextWrite: () => () => void
   holdNextSessionId: () => () => void
+  holdNextSessionIdLookup: () => () => void
 }
 
 type OneShotGate = { holdNext: () => () => void; pass: () => Promise<void> }
@@ -69,12 +70,14 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
   const session = { id: SESSION_ID }
   const writeGate = oneShotGate()
   const sessionIdGate = oneShotGate()
+  const sessionIdLookupGate = oneShotGate()
 
   const clock = mock.clock(on, { now: START_MS })
   mock.env(on, { HOME: '/home/tester', ...environment })
 
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.id', async () => {
+    await sessionIdLookupGate.pass()
     const answeredId = session.id
     await sessionIdGate.pass()
     return { value: answeredId }
@@ -104,6 +107,7 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
     session,
     holdNextWrite: writeGate.holdNext,
     holdNextSessionId: sessionIdGate.holdNext,
+    holdNextSessionIdLookup: sessionIdLookupGate.holdNext,
   }
 }
 
@@ -292,5 +296,22 @@ test('a heartbeat in flight across a clear does not carry the old task into the 
   await clock.advance(HEARTBEAT_MS)
 
   expect(files.has(PROGRESS_FILE)).toBe(false)
+  expect(storedEntry(files, NEXT_PROGRESS_FILE)?.task).toBeUndefined()
+})
+
+test('a heartbeat whose session id answer arrives after a clear saves no old task under the new id', async ($, on) => {
+  const { files, clock, session, holdNextSessionIdLookup } = answerEngine(on)
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  await startSession($)
+  await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+
+  const releaseSessionIdLookup = holdNextSessionIdLookup()
+  await clock.advance(HEARTBEAT_MS)
+  await $.session.end({ reason: 'clear', sessionId: SESSION_ID, resume: { id: SESSION_ID } })
+  session.id = NEXT_SESSION_ID
+  releaseSessionIdLookup()
+  await clock.settle()
+
+  expect(storedEntry(files, NEXT_PROGRESS_FILE)).toMatchObject({ sessionId: NEXT_SESSION_ID, steps: [] })
   expect(storedEntry(files, NEXT_PROGRESS_FILE)?.task).toBeUndefined()
 })
