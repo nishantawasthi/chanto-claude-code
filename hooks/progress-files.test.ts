@@ -1,9 +1,10 @@
 import { expect, test } from 'claude-code/testing'
 
-import { deleteSessionEntry, writeSessionEntry, type ProgressFilesHost } from './progress-files'
+import { deleteGoneEntries, deleteSessionEntry, writeSessionEntry, type ProgressFilesHost } from './progress-files'
 import type { SessionEntry } from './progress-model'
 
 const NOW_MS = 1_800_000_000_000
+const MINUTE_MS = 60_000
 const HOME = '/home/tester'
 const FOLDER = `${HOME}/.claude/session-progress`
 
@@ -20,10 +21,19 @@ function sessionEntry(overrides: Partial<SessionEntry> = {}): SessionEntry {
 }
 
 // A test's own $ may not call $.env.get (the host allows only what the plugin's scanned module calls), so the files live in memory.
-function hostWithFiles(files: Map<string, string>): ProgressFilesHost {
+function nameOf(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1)
+}
+
+function hostWithFiles(files: Map<string, string>, modifiedAtMs = NOW_MS): ProgressFilesHost {
   const host = {
     env: { get: async (name: string) => (name === 'HOME' ? HOME : undefined) },
-    fs: { write: async (path: string, text: string) => void files.set(path, text) },
+    fs: {
+      write: async (path: string, text: string) => void files.set(path, text),
+      read: async (path: string) => files.get(path) ?? Promise.reject(new Error(`read ${path} failed: ENOENT`)),
+      list: async () =>
+        [...files.keys()].map(path => ({ name: nameOf(path), kind: 'file', size: 0, mtimeMs: modifiedAtMs, isLink: false })),
+    },
     process: {
       run: async ([command, flag, path]: readonly string[]) => {
         const isForcedRemove = command === 'rm' && flag === '-f' && path !== undefined
@@ -60,6 +70,45 @@ test('deleting a missing file does not throw', async () => {
   const files = new Map<string, string>()
 
   await deleteSessionEntry(hostWithFiles(files), 'never-written')
+
+  expect(files.size).toBe(0)
+})
+
+test('an entry without a heartbeat for 11 minutes is deleted and a fresh one is kept', async () => {
+  const files = new Map<string, string>()
+  const host = hostWithFiles(files)
+
+  await writeSessionEntry(host, sessionEntry({ sessionId: 'session-gone', heartbeatAtMs: NOW_MS - 11 * MINUTE_MS }))
+  await writeSessionEntry(host, sessionEntry({ sessionId: 'session-fresh', heartbeatAtMs: NOW_MS - 1 * MINUTE_MS }))
+  await deleteGoneEntries(host, 'session-1', NOW_MS)
+
+  expect([...files.keys()]).toEqual([`${FOLDER}/session-fresh.json`])
+})
+
+test("this session's own file is kept even with an old heartbeat", async () => {
+  const files = new Map<string, string>()
+  const host = hostWithFiles(files)
+
+  await writeSessionEntry(host, sessionEntry({ heartbeatAtMs: NOW_MS - 11 * MINUTE_MS }))
+  await deleteGoneEntries(host, 'session-1', NOW_MS)
+
+  expect(files.has(`${FOLDER}/session-1.json`)).toBe(true)
+})
+
+test('an unparsable file is kept while young and deleted once its modification time is old', async () => {
+  const files = new Map([[`${FOLDER}/half-written.json`, '{"sessionId":']])
+
+  await deleteGoneEntries(hostWithFiles(files, NOW_MS - 1 * MINUTE_MS), 'session-1', NOW_MS)
+  expect(files.size).toBe(1)
+
+  await deleteGoneEntries(hostWithFiles(files, NOW_MS - 11 * MINUTE_MS), 'session-1', NOW_MS)
+  expect(files.size).toBe(0)
+})
+
+test('a gone file is deleted by its listed name, whatever session id it holds', async () => {
+  const files = new Map([[`${FOLDER}/renamed.json`, JSON.stringify(sessionEntry({ sessionId: '../elsewhere', heartbeatAtMs: 0 }))]])
+
+  await deleteGoneEntries(hostWithFiles(files), 'session-1', NOW_MS)
 
   expect(files.size).toBe(0)
 })

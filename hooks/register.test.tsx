@@ -87,6 +87,10 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
   on('tool.register', () => ({ value: { tool: PROGRESS_TOOL } }))
   on('command.register', () => ({ value: { command: 'progress' } }))
 
+  on('fs.list', () => ({
+    value: [...files.keys()].map(path => ({ name: path.slice(PROGRESS_FOLDER.length + 1), kind: 'file', size: 0, mtimeMs: START_MS, isLink: false })),
+  }))
+  on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }))
   on('fs.write', async (_, e) => {
     await writeGate.pass()
     files.set(e.path, e.text)
@@ -233,6 +237,19 @@ test('a later save never lands before an earlier one', async ($, on) => {
   await Promise.all([firstCall, secondCall])
 
   expect(storedEntry(files)?.task).toBe('Ship the invoice import')
+})
+
+test('session start deletes a crashed session file and keeps its own and a fresh one', async ($, on) => {
+  const { files } = answerEngine(on)
+  const crashedFile = `${PROGRESS_FOLDER}/crashed.json`
+  files.set(crashedFile, JSON.stringify({ sessionId: 'crashed', heartbeatAtMs: START_MS - 11 * 60_000 }))
+  files.set(NEXT_PROGRESS_FILE, JSON.stringify({ sessionId: NEXT_SESSION_ID, heartbeatAtMs: START_MS }))
+
+  await startSession($)
+
+  expect(files.has(crashedFile)).toBe(false)
+  expect(files.has(NEXT_PROGRESS_FILE)).toBe(true)
+  expect(files.has(PROGRESS_FILE)).toBe(true)
 })
 
 test('ending the session removes its progress file', async ($, on) => {

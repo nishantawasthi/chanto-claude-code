@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
-import { deleteSessionEntry, writeSessionEntry } from './progress-files'
+import { deleteGoneEntries, deleteSessionEntry, writeSessionEntry } from './progress-files'
 import {
   addRunningAgent,
   applyProgressUpdate,
@@ -126,9 +126,11 @@ export const register: Register = on => {
       name: 'progress',
       description: "Show this session's steps",
     })
-    endedSessionIds.delete(await $.session.id())
+    const sessionId = await $.session.id()
+    endedSessionIds.delete(sessionId)
     await saveEntry($, entry => entry)
     startHeartbeat($)
+    await deleteGoneEntries($, sessionId, await $.clock.now())
 
     return next(e)
   })
