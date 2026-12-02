@@ -20,11 +20,11 @@ function sessionEntry(overrides: Partial<SessionEntry> = {}): SessionEntry {
   }
 }
 
-// A test's own $ may not call $.env.get (the host allows only what the plugin's scanned module calls), so the files live in memory.
 function nameOf(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1)
 }
 
+// A test's own $ may not call $.env.get (the host allows only what the plugin's scanned module calls), so the files live in memory.
 function hostWithFiles(files: Map<string, string>, modifiedAtMs = NOW_MS): ProgressFilesHost {
   const host = {
     env: { get: async (name: string) => (name === 'HOME' ? HOME : undefined) },

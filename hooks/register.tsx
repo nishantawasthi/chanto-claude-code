@@ -130,9 +130,11 @@ export const register: Register = on => {
     endedSessionIds.delete(sessionId)
     await saveEntry($, entry => entry)
     startHeartbeat($)
-    await deleteGoneEntries($, sessionId, await $.clock.now())
 
-    return next(e)
+    const started = await next(e)
+    void deleteGoneEntries($, sessionId, await $.clock.now()).catch(() => undefined)
+
+    return started
   })
 
   on('session.end', async ($, e, next) => {

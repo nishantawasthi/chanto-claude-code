@@ -240,12 +240,13 @@ test('a later save never lands before an earlier one', async ($, on) => {
 })
 
 test('session start deletes a crashed session file and keeps its own and a fresh one', async ($, on) => {
-  const { files } = answerEngine(on)
+  const { files, clock } = answerEngine(on)
   const crashedFile = `${PROGRESS_FOLDER}/crashed.json`
   files.set(crashedFile, JSON.stringify({ sessionId: 'crashed', heartbeatAtMs: START_MS - 11 * 60_000 }))
   files.set(NEXT_PROGRESS_FILE, JSON.stringify({ sessionId: NEXT_SESSION_ID, heartbeatAtMs: START_MS }))
 
   await startSession($)
+  await clock.advance(1)
 
   expect(files.has(crashedFile)).toBe(false)
   expect(files.has(NEXT_PROGRESS_FILE)).toBe(true)

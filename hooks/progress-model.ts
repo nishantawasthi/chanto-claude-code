@@ -122,7 +122,7 @@ function describeAgent(agent: RunningAgent, nowMs: number): string {
   return `${agentLabel} (${formatElapsed(nowMs - agent.startedAtMs)})`
 }
 
-export function isProgressStep(candidate: unknown): candidate is ProgressStep {
+function isProgressStep(candidate: unknown): candidate is ProgressStep {
   if (typeof candidate !== 'object' || candidate === null) return false
 
   const { title, state } = candidate as { title?: unknown; state?: unknown }
