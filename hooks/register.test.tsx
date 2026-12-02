@@ -35,12 +35,15 @@ function answerEngine(on: On): Map<string, string> {
 
   mock.clock(on, { now: 1_800_000_000_000 })
   mock.env(on, { HOME: '/home/tester' })
+
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.id', () => ({ value: SESSION_ID }))
   on('session.cwd', () => ({ value: '/work/acme' }))
+
   on('tool.register', () => ({ value: { tool: PROGRESS_TOOL } }))
   on('command.register', () => ({ value: { command: 'progress' } }))
   on('ui.panes', () => ({ value: [] }))
+
   on('fs.write', (_, e) => {
     files.set(e.path, e.text)
     return { value: undefined }
