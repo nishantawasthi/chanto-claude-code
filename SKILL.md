@@ -180,13 +180,11 @@ Migrations are generated. Leave them as Django wrote them; the hooks skip `migra
 
 ## Hooks
 
-Code writes are denied until this skill has been invoked with the Skill tool in the session, and again after compaction. A subagent is asked once in its own scope.
+In the main session, code writes are denied until this skill has been invoked with the Skill tool, and again after compaction. A subagent that received the brief at its start is activated by it. Any other subagent is asked once in its own scope.
 
 A PreToolUse hook denies writes with slop comments, ownerless TODOs, commented-out code, shape names in declarations, or 12 statements with no blank line, and names the lines. A denial means fix the code: rename, add the paragraph break, extract, or delete the comment. Never reword or reshape to slip past the pattern.
 
 After 40 or more new code lines, the first stop is blocked once and asks for a scan: `node ~/.claude/hooks/clean-code-guard.js --scan <files>` runs the same checks as the write guard. Fix the lines it names, then stop.
-
-When you dispatch a subagent to write code, its prompt starts with: invoke the clean-code skill first.
 
 ## Red flags, stop and fix
 
