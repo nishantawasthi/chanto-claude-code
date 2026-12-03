@@ -1,6 +1,6 @@
 ---
 name: clean-code
-description: Use when writing, editing, or reviewing code in any language, before the first line. Also when names are generic or cryptic (data, res, result, item, tmp, *Data, *Helper), code arrives as a wall with no blank lines, comments narrate what the code already says, if-blocks nest deeply, expressions are dense, or a Write/Edit was rejected by the clean-code hook or a clean-code self-review was requested.
+description: Use when writing, editing, or reviewing code in any language, before the first line. Also when names are generic or cryptic (data, res, result, item, tmp, *Data, *Helper), code arrives as a wall with no blank lines, comments narrate what the code already says, if-blocks nest deeply, expressions are dense, or a Write/Edit was rejected by the clean-code hook or a clean-code scan was requested.
 ---
 
 # Clean Code
@@ -184,7 +184,7 @@ Code writes are denied until this skill has been invoked with the Skill tool in 
 
 A PreToolUse hook denies writes with slop comments, ownerless TODOs, commented-out code, shape names in declarations, or 12 statements with no blank line, and names the lines. A denial means fix the code: rename, add the paragraph break, extract, or delete the comment. Never reword or reshape to slip past the pattern.
 
-After 40 or more new code lines, the first stop is blocked once with a self-review checklist. Re-read every changed region, fix what fails, then stop. `node ~/.claude/hooks/clean-code-guard.js --scan <files>` runs the same checks by hand.
+After 40 or more new code lines, the first stop is blocked once and asks for a scan: `node ~/.claude/hooks/clean-code-guard.js --scan <files>` runs the same checks as the write guard. Fix the lines it names, then stop.
 
 When you dispatch a subagent to write code, its prompt starts with: invoke the clean-code skill first.
 
