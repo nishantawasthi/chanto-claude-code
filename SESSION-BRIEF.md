@@ -1,6 +1,6 @@
 # Clean Code (brief)
 
-Full rules, examples, and the rationalizations table: invoke the `clean-code` skill. This brief is the enforceable core.
+Full rules, examples, and the rationalizations table are in the `clean-code` skill, which the main session invokes. A subagent works from this brief, the enforceable core, and does not invoke the skill.
 
 **Precedence.** Correctness beats style. The file's existing convention wins on names and structure. Apply naming and structure rules only to code you write or already change; never refactor untouched code. Comments are the exception: every comment inside a block you change is in scope, and banners, changelog notes, step markers, placeholders, and commented-out code are in scope anywhere in a file you edit. Ponytail governs scope (what gets built), not how code reads: blank lines, exact names, named conditions, and extracted functions are never "more code".
 
