@@ -8,6 +8,7 @@ export type SessionEntry = {
   sessionId: string
   sessionName: string
   tmuxTarget?: string
+  rexBlock?: string
   isBusy: boolean
   task?: string
   steps: ProgressStep[]

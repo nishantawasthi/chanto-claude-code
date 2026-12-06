@@ -44,17 +44,19 @@ const PROGRESS_TOOL = {
 // Values in $.state outlive a hot reload; the shape tags let a later version decline an older entry.
 const sessionEntry = atom({ plugin: 'session-progress', key: 'entry' } as const, null, { shape: 'entry-1' })
 
-async function describeTerminal($: EngineInterface): Promise<Pick<SessionEntry, 'sessionName' | 'tmuxTarget'>> {
+async function describeTerminal($: EngineInterface): Promise<Pick<SessionEntry, 'sessionName' | 'tmuxTarget' | 'rexBlock'>> {
   const folderName = (await $.session.cwd()).split('/').filter(Boolean).at(-1) ?? 'session'
+  const rexBlock = await $.env.get('REX_BLOCK')
+  const rexFields = rexBlock === undefined ? {} : { rexBlock }
   const tmuxPane = await $.env.get('TMUX_PANE')
-  if ((await $.env.get('TMUX')) === undefined || tmuxPane === undefined) return { sessionName: folderName }
+  if ((await $.env.get('TMUX')) === undefined || tmuxPane === undefined) return { sessionName: folderName, ...rexFields }
 
   const tmuxFormat = '#{window_name}\t#{session_name}:#{window_index}'
   const { exitCode, stdout } = await $.process.run(['tmux', 'display-message', '-p', '-t', tmuxPane, tmuxFormat])
   const [windowName, tmuxTarget] = stdout.trim().split('\t')
-  if (exitCode !== 0 || !windowName) return { sessionName: folderName }
+  if (exitCode !== 0 || !windowName) return { sessionName: folderName, ...rexFields }
 
-  return { sessionName: windowName, tmuxTarget }
+  return { sessionName: windowName, tmuxTarget, ...rexFields }
 }
 
 async function newEntry($: EngineInterface): Promise<SessionEntry> {

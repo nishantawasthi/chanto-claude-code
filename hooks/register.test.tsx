@@ -202,6 +202,20 @@ test('the heartbeat picks up a renamed tmux window', async ($, on) => {
   expect(storedEntry(files)?.sessionName).toBe('invoices')
 })
 
+test('the entry records the terminal pane the session runs in', async ($, on) => {
+  const { files } = answerEngine(on, { REX_BLOCK: 'block:01a2' })
+  await startSession($)
+
+  expect(storedEntry(files)?.rexBlock).toBe('block:01a2')
+})
+
+test('a session outside the terminal has no terminal pane', async ($, on) => {
+  const { files } = answerEngine(on)
+  await startSession($)
+
+  expect(storedEntry(files)).not.toHaveProperty('rexBlock')
+})
+
 test('a subagent is not offered the progress tool', async ($, on) => {
   answerEngine(on)
   on('tool.offer', () => ({ isOffered: true }))
