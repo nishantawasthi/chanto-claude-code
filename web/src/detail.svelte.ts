@@ -31,8 +31,10 @@ export function closeDetail() {
   rowOf(sessionId)?.focus()
 }
 
+/** The pane the user was in is gone, so focus goes to the first filter instead of falling to the page. */
 export function closeGoneDetail(session: BoardSession) {
   detail.sessionId = null
+  document.querySelector<HTMLElement>('.filter')?.focus()
   detail.goneNotice = `${nameOf(session)} left the board, so its details closed.`
 
   clearTimeout(goneNoticeTimer)
