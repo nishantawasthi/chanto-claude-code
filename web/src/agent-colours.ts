@@ -1,12 +1,12 @@
 // Table order matters: an agent type without its own colour picks one of these by a hash of its name.
 // The band in the session-progress mod keeps a copy of this table, so change both together.
 const AGENT_TYPES_WITH_OWN_COLOUR = ['coder', 'ui-designer', 'ui-reviewer', 'code-reviewer', 'researcher']
-const SHADE_TOWARD_TEXT_PERCENT = 35
+const SHADE_TOWARD_TEXT_PERCENT = 55
 
 function colourTypeOf(agentType: string): string {
   if (AGENT_TYPES_WITH_OWN_COLOUR.includes(agentType)) return agentType
 
-  const charCodeSum = [...agentType].reduce((sum, character) => sum + character.charCodeAt(0), 0)
+  const charCodeSum = [...agentType].reduce((sum, character) => sum + (character.codePointAt(0) ?? 0), 0)
   return AGENT_TYPES_WITH_OWN_COLOUR[charCodeSum % AGENT_TYPES_WITH_OWN_COLOUR.length]
 }
 
