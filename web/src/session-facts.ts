@@ -40,6 +40,11 @@ export const needsYou = (session: BoardSession) => session.group === 'stale' || 
 
 export const alertKindOf = (session: BoardSession): AlertKind => (session.group === 'stale' ? 'quiet' : 'blocked')
 
+const isBlockedAlert = (session: BoardSession) => needsYou(session) && alertKindOf(session) === 'blocked'
+
+/** Sessions that wait on a blocked step come first; everything else keeps its order. */
+export const blockedFirst = (sessions: BoardSession[]) => sessions.toSorted((a, b) => Number(isBlockedAlert(b)) - Number(isBlockedAlert(a)))
+
 /** The step started and not done, or else the first one still waiting. */
 export function currentStepOf(session: BoardSession): ProgressStep | undefined {
   const startedStep = session.steps.find(({ state }) => state !== 'done' && state !== 'waiting')

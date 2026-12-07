@@ -8,7 +8,7 @@
   import NeedsYou from './components/NeedsYou.svelte'
   import WorkingTable from './components/WorkingTable.svelte'
   import { closeDetail, closeGoneDetail, detail, openDetail } from './detail.svelte.ts'
-  import { alertKindOf, type Filter, needsYou } from './session-facts.ts'
+  import { alertKindOf, blockedFirst, type Filter, needsYou } from './session-facts.ts'
   import { showAlertsOnTab } from './tab-identity.ts'
 
   const LOWER_GROUPS: SessionGroup[] = ['idle', 'done', 'stale']
@@ -19,7 +19,7 @@
 
   const isShown = (group: SessionGroup) => activeFilter === 'all' || activeFilter === group
   const shownLowerGroups = $derived(LOWER_GROUPS.filter(isShown))
-  const alertSessions = $derived(board.sessions.filter(needsYou))
+  const alertSessions = $derived(blockedFirst(board.sessions.filter(needsYou)))
   const isServerMissing = $derived(board.connection === 'lost' && !board.hasSessionList)
 
   const liveDetailSession = $derived(board.sessions.find(({ sessionId }) => sessionId === detail.sessionId))
