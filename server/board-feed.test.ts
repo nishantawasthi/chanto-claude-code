@@ -18,9 +18,17 @@ const idleSession: BoardSession = {
 
 function recordingClient() {
   const messages: BoardMessage[] = []
-  const write = (chunk: string) => messages.push(JSON.parse(chunk.replace(/^data: /, '')))
+  const client = { messages, pingCount: 0, hasEnded: false, write: (_chunk: string) => {}, end: () => {} }
 
-  return { messages, write }
+  client.write = (chunk: string) => {
+    if (chunk.startsWith('event: ping')) client.pingCount += 1
+    else messages.push(JSON.parse(chunk.replace(/^data: /, '')))
+  }
+  client.end = () => {
+    client.hasEnded = true
+  }
+
+  return client
 }
 
 function feedOver(sessionsByRead: BoardSession[][]) {
@@ -76,7 +84,19 @@ test('a client that left gets no more messages', async () => {
   assert.equal(client.messages.length, 1)
 })
 
-test('a failed read is logged and the next read still runs', async t => {
+test('a ping goes out on every read, changed or not', async () => {
+  const feed = feedOver([[idleSession], [idleSession]])
+  const client = recordingClient()
+  feed.addClient(client)
+
+  await feed.refresh()
+  await feed.refresh()
+
+  assert.equal(client.messages.length, 1)
+  assert.equal(client.pingCount, 2)
+})
+
+test('a failed read is logged, ends every client stream, and the next read serves a client that came back', async t => {
   t.mock.method(console, 'error', () => {})
   let hasFailed = false
   const readSessions = async () => {
@@ -85,11 +105,15 @@ test('a failed read is logged and the next read still runs', async t => {
     throw new Error('disk gone')
   }
   const feed = createBoardFeed({ readSessions, nowMs: () => SENT_AT_MS })
-  const client = recordingClient()
-  feed.addClient(client)
+  const lostClient = recordingClient()
+  feed.addClient(lostClient)
 
   await feed.refresh()
+  const returnedClient = recordingClient()
+  feed.addClient(returnedClient)
   await feed.refresh()
 
-  assert.deepEqual(client.messages.map(message => message.sessions), [[idleSession]])
+  assert.equal(lostClient.hasEnded, true)
+  assert.deepEqual(lostClient.messages, [])
+  assert.deepEqual(returnedClient.messages.map(message => message.sessions), [[idleSession]])
 })
