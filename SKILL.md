@@ -17,7 +17,7 @@ Correctness beats style. The file's existing convention beats these rules for na
 
 Comments are the exception. Every comment inside a function, class, or block you change is in scope, old or new. Banners, changelog notes, step markers, placeholders, and commented-out code are in scope anywhere in a file you edit. They are never load-bearing, and "it sits between functions" does not protect them. Other comments in code you do not touch stay.
 
-Scope rules (the smallest complete change in the global CLAUDE.md) govern what gets built: scope, abstractions, dependencies, files. It does not govern how the code reads. Blank lines between paragraphs, exact names, named conditions, named rule literals, and a function extracted because a paragraph had a name are never "more code". Shortest diff is counted in statements and concepts, not in lines.
+Scope rules (the smallest complete change in the global CLAUDE.md) govern what gets built: scope, abstractions, dependencies, files. They do not govern how the code reads. Blank lines between paragraphs, exact names, named conditions, named rule literals, and a function extracted because a paragraph had a name are never "more code". Shortest diff is counted in statements and concepts, not in lines.
 
 ## Names state what the value is
 
