@@ -18,6 +18,7 @@
   },
   "include": [
     "server",
-    "shared"
+    "shared",
+    "web/src/**/*.test.ts"
   ]
 }

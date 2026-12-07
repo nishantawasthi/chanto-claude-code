@@ -1,0 +1,53 @@
+:root {
+  --bg: #121419;
+  --surface: #191C23;
+  --surface-hi: #232731;
+  --rule: #2A2F3A;
+  --grid: #1F232B;
+  --track: #69738A;
+  --text: #E4E8EF;
+  --dim: #9AA2B3;
+  --green: #8FD39A;
+  --yellow: #E8C56F;
+  --amber: #F2A05A;
+  --cyan: #74CADA;
+  --magenta: #D2A3EC;
+  --red: #F48C8C;
+  --blue: #93B8F4;
+  --warn-bg: #3A2A14;
+  --now: var(--yellow);
+  --hole: var(--bg);
+
+  --agent-coder: #74CADA;
+  --agent-ui-designer: #F0A6CA;
+  --agent-ui-reviewer: #C8B8F8;
+  --agent-code-reviewer: #D9C8A0;
+  --agent-researcher: #7DD3C0;
+
+  --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+  --step-1: 12px;
+  --step-2: 13px;
+  --step-3: 15px;
+  --step-4: 20px;
+  --step-5: 26px;
+
+  --radius-small: 3px;
+  --radius-control: 6px;
+  --radius-pane: 10px;
+  --radius-pill: 999px;
+
+  --frame-max: 1880px;
+  --gutter: clamp(20px, 3vw, 56px);
+  --col-gap: 16px;
+  --cols: minmax(180px, 1fr) minmax(300px, 3.4fr) 140px 196px minmax(240px, 1.3fr) 56px;
+  --cols-list: minmax(150px, 1fr) minmax(220px, 3fr) minmax(150px, 1.4fr) minmax(150px, 1.6fr);
+  --pane-top: 132px;
+  --ease-out: cubic-bezier(.2, .7, .2, 1);
+}
+
+@media (max-width: 1439px) {
+  :root {
+    --col-gap: 12px;
+    --cols: 168px minmax(180px, 2fr) 118px 190px minmax(140px, 1fr) 56px;
+  }
+}
