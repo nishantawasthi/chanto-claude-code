@@ -54,7 +54,7 @@ const AGENT_COLORS: Record<string, string> = {
 }
 const AGENT_PALETTE = Object.values(AGENT_COLORS)
 const TEXT_COLOR = '#E4E8EF'
-const SECOND_SHADE_TOWARD_TEXT = 0.35
+const SECOND_SHADE_TOWARD_TEXT = 0.55
 
 const FINISHED_BAND_VISIBLE_MS = 60_000
 const LANE_WINDOW_MS = 60 * 60_000

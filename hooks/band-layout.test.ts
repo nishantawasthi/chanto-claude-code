@@ -86,7 +86,7 @@ test('each agent type keeps its colour, a second of the same type takes the ligh
   expect(agentColor('ui-reviewer', 0)).toBe('#C8B8F8')
   expect(agentColor('code-reviewer', 0)).toBe('#D9C8A0')
   expect(agentColor('researcher', 0)).toBe('#7DD3C0')
-  expect(agentColor('coder', 1)).toBe('#9BD5E1')
+  expect(agentColor('coder', 1)).toBe('#B2DBE6')
   expect(agentColor('coder', 2)).toBe('#74CADA')
 })
 

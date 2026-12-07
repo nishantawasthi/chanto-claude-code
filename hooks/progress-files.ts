@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
-import type { SessionEntry } from './progress-model'
+import { STEP_STATES, type SessionEntry } from './progress-model'
 
 const PROGRESS_FILE_SUFFIX = '.json'
 const GONE_AFTER_MS = 10 * 60_000
@@ -61,7 +61,25 @@ export async function deleteGoneEntries($: ProgressFilesHost, keptSessionId: str
   await Promise.all(goneFiles.map(goneFile => deleteProgressFile($, folder, goneFile.name)))
 }
 
-// A half written file does not parse and is left out until the next read.
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isProgressStep(step: unknown): boolean {
+  return isRecord(step) && typeof step.title === 'string' && typeof step.state === 'string' && STEP_STATES.includes(step.state)
+}
+
+function isRunningAgent(agent: unknown): boolean {
+  return (
+    isRecord(agent) &&
+    typeof agent.id === 'string' &&
+    typeof agent.agentType === 'string' &&
+    typeof agent.description === 'string' &&
+    typeof agent.startedAtMs === 'number'
+  )
+}
+
+// A half written or malformed file is left out until the next read.
 function parseSessionEntry(text: string): SessionEntry | undefined {
   try {
     const candidate = JSON.parse(text) as Partial<SessionEntry> | null
@@ -70,7 +88,9 @@ function parseSessionEntry(text: string): SessionEntry | undefined {
       typeof candidate.sessionName === 'string' &&
       typeof candidate.heartbeatAtMs === 'number' &&
       Array.isArray(candidate.steps) &&
-      Array.isArray(candidate.agents)
+      candidate.steps.every(isProgressStep) &&
+      Array.isArray(candidate.agents) &&
+      candidate.agents.every(isRunningAgent)
     return isSessionEntry ? (candidate as SessionEntry) : undefined
   } catch {
     return undefined

@@ -119,6 +119,17 @@ test('a gone file is deleted by its listed name, whatever session id it holds', 
   expect(files.size).toBe(0)
 })
 
+test('reading the entries skips a file whose step or agent is not an object of the right shape', async () => {
+  const badSteps = [null, { title: 'Plan' }, { title: 'Plan', state: 'later' }, { title: 5, state: 'done' }]
+  const files = new Map([
+    ...badSteps.map((step, index) => [`${FOLDER}/step-${index}.json`, JSON.stringify({ ...sessionEntry(), steps: [step] })] as const),
+    [`${FOLDER}/agent.json`, JSON.stringify({ ...sessionEntry(), agents: [null] })],
+    [`${FOLDER}/agent-partial.json`, JSON.stringify({ ...sessionEntry(), agents: [{ id: 'a1' }] })],
+  ])
+
+  expect(await readSessionEntries(hostWithFiles(files))).toEqual([])
+})
+
 test('reading the entries skips a half written file and a file that is not JSON', async () => {
   const files = new Map([
     [`${FOLDER}/half-written.json`, '{"sessionId":'],
