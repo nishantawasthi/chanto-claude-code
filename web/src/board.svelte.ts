@@ -5,6 +5,8 @@ import { timelineEndMs } from './timeline.ts'
 
 const EVENTS_PATH = '/events'
 const RECONNECT_AFTER_MS = 3_000
+// The server pings on every reread, 5 seconds apart, so 15 seconds of nothing means the stream is dead.
+const SILENT_AFTER_MS = 15_000
 const CLOCK_TICK_MS = 1_000
 const SPINNER_FRAME_MS = 120
 // Long enough for the row to move, light up and fade, as set in board.css.
@@ -26,6 +28,9 @@ export const board = $state({
 })
 
 const changeClearTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+let source: EventSource | undefined
+let lastHeardAtMs = Date.now()
 
 export const isFrozen = () => board.connection !== 'live'
 
@@ -55,14 +60,23 @@ function markChanges(nextSessions: BoardSession[]) {
   }
 }
 
+function hearServer() {
+  lastHeardAtMs = Date.now()
+  board.connection = 'live'
+  board.nowMs = lastHeardAtMs
+}
+
 function receiveMessage({ sessions }: BoardMessage) {
   if (board.hasSessionList) markChanges(sessions)
 
   board.sessions = sessions
   board.hasSessionList = true
   board.messageCount += 1
-  board.connection = 'live'
-  board.nowMs = Date.now()
+  hearServer()
+}
+
+function receivePing() {
+  if (board.hasSessionList) hearServer()
 }
 
 function loseServer() {
@@ -73,20 +87,31 @@ function loseServer() {
 }
 
 export function connectBoardFeed() {
-  const source = new EventSource(EVENTS_PATH)
+  source?.close()
+  const thisSource = new EventSource(EVENTS_PATH)
+  source = thisSource
 
-  source.onmessage = event => receiveMessage(JSON.parse(event.data) as BoardMessage)
-  source.onerror = () => {
+  thisSource.onmessage = event => receiveMessage(JSON.parse(event.data) as BoardMessage)
+  thisSource.addEventListener('ping', receivePing)
+  thisSource.onerror = () => {
     loseServer()
     // EventSource retries a dropped stream by itself, but gives up when the first answer is an error, as from the Vite proxy.
-    if (source.readyState === EventSource.CLOSED) setTimeout(connectBoardFeed, RECONNECT_AFTER_MS)
+    if (thisSource.readyState === EventSource.CLOSED) setTimeout(connectBoardFeed, RECONNECT_AFTER_MS)
   }
+}
+
+function reconnectWhenSilent() {
+  if (board.connection !== 'live' || Date.now() - lastHeardAtMs <= SILENT_AFTER_MS) return
+
+  loseServer()
+  connectBoardFeed()
 }
 
 /** Timers and the "now" line move every second while live, and stand still at the moment the server was lost. */
 export function startBoardClock() {
   setInterval(() => {
     if (!isFrozen()) board.nowMs = Date.now()
+    reconnectWhenSilent()
   }, CLOCK_TICK_MS)
 
   setInterval(() => {

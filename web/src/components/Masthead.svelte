@@ -15,7 +15,7 @@
   const statusText = $derived.by(() => {
     if (board.connection === 'live') return 'Live'
     if (board.connection === 'connecting') return 'Connecting'
-    return board.hasSessionList ? `Lost the server. As of ${formatClock(board.nowMs)}` : 'No server'
+    return board.hasSessionList ? `Lost the server. As of ${formatClock(board.nowMs)}. Reconnecting` : 'No server'
   })
 
   // A count drawn again because it changed bumps; the counts of the first message stay still.
