@@ -31,7 +31,6 @@ export function createBoardFeed({ readSessions, nowMs }: BoardFeedSources) {
     for (const client of clients) client.write(PING_CHUNK)
   }
 
-  // Ending the streams makes each page show it lost the server, and read the list again when it reconnects.
   function endAllClients() {
     sessionsJson = undefined
     for (const client of clients) client.end()
