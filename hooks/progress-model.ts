@@ -4,7 +4,7 @@ export type { ProgressStep, RunningAgent, SessionEntry, StepState }
 
 export type ProgressUpdate = { task: string; steps: ProgressStep[] }
 
-const STEP_EMOJIS: Record<StepState, string> = {
+export const STEP_EMOJIS: Record<StepState, string> = {
   waiting: '⏳',
   active: '🔨',
   review: '🔍',
@@ -20,13 +20,11 @@ const MINUTES_PER_HOUR = 60
 const SECOND_MS = 1_000
 const MINUTE_MS = SECONDS_PER_MINUTE * SECOND_MS
 const HOUR_MS = MINUTES_PER_HOUR * MINUTE_MS
-const FINISHED_BAND_VISIBLE_MS = MINUTE_MS
 const ABANDONED_AGENT_AFTER_MS = 6 * HOUR_MS
 
 const ELLIPSIS = '…'
 const STEP_INDENT = '  '
 const AGENT_MARK = '·'
-const IDLE_LABEL = 'idle'
 const NO_TASK_TEXT = 'No task reported yet.'
 const WIDE_CHARACTER_COLUMNS = 2
 const EMOJI_CHARACTER = /\p{Extended_Pictographic}/u
@@ -72,28 +70,6 @@ export function formatElapsed(ms: number): string {
   return `${hours}h${String(totalMinutes % MINUTES_PER_HOUR).padStart(2, '0')}m`
 }
 
-export type BandText = { text: string; isIdle: boolean }
-
-/** isIdle: the step is unfinished but no turn runs and no agent works on it, so the band draws dim. */
-export function formatBand(
-  entry: SessionEntry,
-  nowMs: number,
-  widthColumns: number,
-  { isWorking }: { isWorking: boolean },
-): BandText | undefined {
-  if (entry.task === undefined) return undefined
-  if (entry.finishedAtMs !== undefined && nowMs - entry.finishedAtMs > FINISHED_BAND_VISIBLE_MS) return undefined
-
-  const isIdle = !isWorking && entry.agents.length === 0 && entry.finishedAtMs === undefined
-  const currentLabel = currentStepLabel(entry)
-  const stepLabel = isIdle && currentLabel ? `${currentLabel} ${IDLE_LABEL}` : currentLabel
-  const agentLabels = entry.agents.map(agent => `${agent.agentType} ${formatElapsed(nowMs - agent.startedAtMs)}`)
-  const headline = [`◆ ${entry.task}`, stepCount(entry.steps), ...(stepLabel ? [stepLabel] : [])].join('  ')
-  const band = [headline, ...agentLabels].join('  ·  ')
-
-  return { text: truncateToColumns(band, widthColumns), isIdle }
-}
-
 export function formatStepLines(entry: SessionEntry | null, nowMs: number, widthColumns: number): string[] {
   if (entry === null) return [NO_TASK_TEXT]
 
@@ -130,24 +106,14 @@ function isProgressStep(candidate: unknown): candidate is ProgressStep {
   return typeof title === 'string' && typeof state === 'string' && Object.hasOwn(STEP_EMOJIS, state)
 }
 
-function currentStepLabel(entry: SessionEntry): string | undefined {
-  if (entry.steps.length === 0) return undefined
-  if (isEveryStepDone(entry.steps)) return `${STEP_EMOJIS.done} Done`
-
-  const currentStep =
-    entry.steps.find(step => step.state !== 'done' && step.state !== 'waiting') ??
-    entry.steps.find(step => step.state === 'waiting')
-
-  return currentStep && `${STEP_EMOJIS[currentStep.state]} ${currentStep.title}`
+/** The first step being worked on, review or fixing or blocked included, else the first one waiting. */
+export function findCurrentStep(steps: ProgressStep[]): ProgressStep | undefined {
+  return (
+    steps.find(step => step.state !== 'done' && step.state !== 'waiting') ?? steps.find(step => step.state === 'waiting')
+  )
 }
 
-function stepCount(steps: ProgressStep[]): string {
-  const doneCount = steps.filter(step => step.state === 'done').length
-
-  return `${doneCount}/${steps.length}`
-}
-
-function isEveryStepDone(steps: ProgressStep[]): boolean {
+export function isEveryStepDone(steps: ProgressStep[]): boolean {
   return steps.length > 0 && steps.every(step => step.state === 'done')
 }
 
@@ -158,7 +124,7 @@ function characterColumns(character: string): number {
   return 1
 }
 
-function truncateToColumns(text: string, widthColumns: number): string {
+export function truncateToColumns(text: string, widthColumns: number): string {
   if (displayColumns(text) <= widthColumns) return text
   if (widthColumns < 1) return ''
 

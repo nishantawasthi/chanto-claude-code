@@ -124,12 +124,18 @@ async function startSession($: Engine): Promise<void> {
   await $.session.start({ cwd: '/work/acme', surface: 'terminal', isInteractive: true })
 }
 
-async function bandText($: Engine, props: { isWorking?: boolean } = {}): Promise<string | undefined> {
+async function bandRows($: Engine, props: { isWorking?: boolean } = {}): Promise<string[]> {
   const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, ...props } })
-  const shownText = (await band.find({ type: 'Text' }))?.text
+  const rowTexts = (await band.findAll({ type: 'Text' }))
+    .filter(element => element.props.wrap === 'truncate-end')
+    .map(element => element.text)
   await band.unmount()
 
-  return shownText
+  return rowTexts
+}
+
+async function bandText($: Engine, props: { isWorking?: boolean } = {}): Promise<string | undefined> {
+  return (await bandRows($, props))[0]
 }
 
 test('a progress call shows the task in the band', async ($, on) => {
@@ -139,7 +145,7 @@ test('a progress call shows the task in the band', async ($, on) => {
   const answer = await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
 
   expect(answer.result).toBe('Shown: Ship the invoice export, 2 steps.')
-  expect(await bandText($)).toMatch(/Ship the invoice export {2}1\/2 {2}🔍 Review the query/)
+  expect(await bandText($)).toMatch(/Ship the invoice export {2}●─◎ 1\/2 {2}🔍 Review the query/)
 })
 
 test('a subagent progress call is refused and leaves the band as it was', async ($, on) => {
@@ -345,4 +351,44 @@ test('a heartbeat whose session id answer arrives after a clear saves no old tas
 
   expect(storedEntry(files, NEXT_PROGRESS_FILE)).toMatchObject({ sessionId: NEXT_SESSION_ID, steps: [] })
   expect(storedEntry(files, NEXT_PROGRESS_FILE)?.task).toBeUndefined()
+})
+
+test('the band sits on a tinted background of its own', async ($, on) => {
+  answerEngine(on)
+  await startSession($)
+  await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+
+  const band = await $.ui.mount(BAND)
+  const panel = await band.find({ type: 'Box' })
+  await band.unmount()
+
+  expect(panel?.props.backgroundColor).toBe('#282C37')
+})
+
+test('another session with a blocked step shows in the Needs you line, read every 10 seconds', async ($, on) => {
+  const { files, clock } = answerEngine(on)
+  await startSession($)
+  await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+  await clock.settle()
+  expect(await bandRows($)).toHaveLength(1)
+
+  const blockedSteps = [{ title: 'Your call on rounding', state: 'blocked' }]
+  const otherEntry = { sessionId: 'other', sessionName: 'acme-open-work', isBusy: false, task: 'Batch 12', steps: blockedSteps, agents: [] }
+  files.set(`${PROGRESS_FOLDER}/other.json`, JSON.stringify({ ...otherEntry, heartbeatAtMs: START_MS }))
+  await clock.advance(9_000)
+  expect(await bandRows($)).toHaveLength(1)
+
+  await clock.advance(1_000)
+  expect((await bandRows($)).at(-1)).toBe('▲ Needs you  ■ acme-open-work blocked')
+})
+
+test('its own blocked step never puts its session in the Needs you line', async ($, on) => {
+  const { files, clock } = answerEngine(on)
+  await startSession($)
+  await $.tool.call({ tool: PROGRESS_TOOL, task: 'Ship it', steps: [{ title: 'Your call', state: 'blocked' }] })
+
+  await clock.advance(10_000)
+
+  expect(storedEntry(files)?.steps).toEqual([{ title: 'Your call', state: 'blocked' }])
+  expect((await bandRows($)).some(row => row.includes('Needs you'))).toBe(false)
 })

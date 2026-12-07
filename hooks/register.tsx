@@ -1,12 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
-import { deleteGoneEntries, deleteSessionEntry, writeSessionEntry } from './progress-files'
+import { formatBand } from './band-layout'
+import { sessionsNeedingYou, type NeedsYouSession } from './needs-you'
+import { deleteGoneEntries, deleteSessionEntry, readSessionEntries, writeSessionEntry } from './progress-files'
 import {
   addRunningAgent,
   applyProgressUpdate,
   dropAbandonedAgents,
-  formatBand,
   formatStepLines,
   parseProgressUpdate,
   removeRunningAgent,
@@ -15,6 +16,9 @@ import {
 } from './progress-model'
 
 const HEARTBEAT_MS = 30_000
+const NEEDS_YOU_REFRESH_MS = 10_000
+// The tint from the approved mockup, so the band reads as a panel apart from the chat.
+const BAND_BACKGROUND = '#282C37'
 const STEPS_PANE = 'session-progress-steps'
 
 // A /clear or a resume puts another conversation in this process, so the timers keep running for it.
@@ -43,6 +47,9 @@ const PROGRESS_TOOL = {
 
 // Values in $.state outlive a hot reload; the shape tags let a later version decline an older entry.
 const sessionEntry = atom({ plugin: 'session-progress', key: 'entry' } as const, null, { shape: 'entry-1' })
+const needsYouSessions = atom({ plugin: 'session-progress', key: 'needsYou' } as const, [] as NeedsYouSession[], {
+  shape: 'needs-you-1',
+})
 
 async function describeTerminal($: EngineInterface): Promise<Pick<SessionEntry, 'sessionName' | 'tmuxTarget' | 'rexBlock'>> {
   const folderName = (await $.session.cwd()).split('/').filter(Boolean).at(-1) ?? 'session'
@@ -71,6 +78,7 @@ async function newEntry($: EngineInterface): Promise<SessionEntry> {
 }
 
 let heartbeat: Timer | undefined
+let needsYouRefresh: Timer | undefined
 let pendingWrite: Promise<void> = Promise.resolve()
 
 // A heartbeat in flight, an agent report at exit or an aborted turn can land after session.end; these ids stay unwritten.
@@ -121,6 +129,18 @@ function startHeartbeat($: EngineInterface): void {
   heartbeat = $.clock.every(HEARTBEAT_MS, () => void saveHeartbeat($))
 }
 
+async function refreshNeedsYou($: EngineInterface): Promise<void> {
+  const ownSessionId = (await read($, sessionEntry))?.sessionId
+  const needing = sessionsNeedingYou(await readSessionEntries($), ownSessionId, await $.clock.now())
+  const shown = await read($, needsYouSessions)
+  if (JSON.stringify(shown) !== JSON.stringify(needing)) await update($, needsYouSessions, () => needing)
+}
+
+function startNeedsYouRefresh($: EngineInterface): void {
+  needsYouRefresh?.cancel()
+  needsYouRefresh = $.clock.every(NEEDS_YOU_REFRESH_MS, () => void refreshNeedsYou($).catch(() => undefined))
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.tool.register(PROGRESS_TOOL)
@@ -132,16 +152,21 @@ export const register: Register = on => {
     endedSessionIds.delete(sessionId)
     await saveEntry($, entry => entry)
     startHeartbeat($)
+    startNeedsYouRefresh($)
 
     const started = await next(e)
     void deleteGoneEntries($, sessionId, await $.clock.now()).catch(() => undefined)
+    void refreshNeedsYou($).catch(() => undefined)
 
     return started
   })
 
   on('session.end', async ($, e, next) => {
     const isConversationReplaced = CONVERSATION_REPLACED_REASONS.has(e.reason)
-    if (!isConversationReplaced) heartbeat?.cancel()
+    if (!isConversationReplaced) {
+      heartbeat?.cancel()
+      needsYouRefresh?.cancel()
+    }
     endedSessionIds.add(e.sessionId)
 
     await pendingWrite
@@ -210,13 +235,29 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const entry = await read($, sessionEntry)
-    const { bodyColumns, isWorking } = e.props
-    const band = entry === null ? undefined : formatBand(entry, await $.clock.now(), bodyColumns, { isWorking })
+    const { bodyColumns, isWorking, maxRows } = e.props
+    const needsYou = await read($, needsYouSessions)
+    const band =
+      entry === null
+        ? undefined
+        : formatBand(entry, await $.clock.now(), { widthColumns: bodyColumns, maxRows }, { isWorking, needsYou })
     if (e.props.hasSurvey || band === undefined) return next(e)
 
-    const { Text } = $.ui.resolve(e)
+    const { Box, Text } = $.ui.resolve(e)
 
-    return <Text dimColor={band.isIdle}>{band.text}</Text>
+    return (
+      <Box flexDirection="column" backgroundColor={BAND_BACKGROUND}>
+        {band.rows.map(row => (
+          <Text wrap="truncate-end">
+            {row.map(segment => (
+              <Text color={segment.color} dimColor={segment.isDim} bold={segment.isBold}>
+                {segment.text}
+              </Text>
+            ))}
+          </Text>
+        ))}
+      </Box>
+    )
   })
 
   on('ui.render', { component: 'Pane', requestId: STEPS_PANE }, async ($, e) => {

@@ -1,6 +1,12 @@
 import { expect, test } from 'claude-code/testing'
 
-import { deleteGoneEntries, deleteSessionEntry, writeSessionEntry, type ProgressFilesHost } from './progress-files'
+import {
+  deleteGoneEntries,
+  deleteSessionEntry,
+  readSessionEntries,
+  writeSessionEntry,
+  type ProgressFilesHost,
+} from './progress-files'
 import type { SessionEntry } from './progress-model'
 
 const NOW_MS = 1_800_000_000_000
@@ -111,4 +117,15 @@ test('a gone file is deleted by its listed name, whatever session id it holds', 
   await deleteGoneEntries(hostWithFiles(files), 'session-1', NOW_MS)
 
   expect(files.size).toBe(0)
+})
+
+test('reading the entries skips a half written file and a file that is not JSON', async () => {
+  const files = new Map([
+    [`${FOLDER}/half-written.json`, '{"sessionId":'],
+    [`${FOLDER}/notes.txt`, JSON.stringify(sessionEntry({ sessionId: 'notes' }))],
+  ])
+  const host = hostWithFiles(files)
+  await writeSessionEntry(host, sessionEntry({ sessionId: 'session-2', task: 'Batch 12' }))
+
+  expect(await readSessionEntries(host)).toEqual([sessionEntry({ sessionId: 'session-2', task: 'Batch 12' })])
 })

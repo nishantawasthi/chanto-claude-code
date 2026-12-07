@@ -17,8 +17,10 @@ export type SessionEntry = {
   heartbeatAtMs: number
 }
 
+export type NeedsYouSession = { sessionName: string; kind: 'blocked' | 'quiet' }
+
 declare module 'claude-code' {
   interface PluginState {
-    'session-progress': { entry: Shaped<SessionEntry | null> }
+    'session-progress': { entry: Shaped<SessionEntry | null>; needsYou: Shaped<NeedsYouSession[]> }
   }
 }

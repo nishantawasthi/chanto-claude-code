@@ -7,7 +7,11 @@ const GONE_AFTER_MS = 10 * 60_000
 
 export type ProgressFilesHost = Pick<EngineInterface, 'env' | 'fs' | 'process'>
 
-type ListedProgressFile = { name: string; mtimeMs: number }
+type ListedProgressFile = { name: string; kind: string; mtimeMs: number }
+
+function isProgressFile(listedFile: ListedProgressFile): boolean {
+  return listedFile.kind === 'file' && listedFile.name.endsWith(PROGRESS_FILE_SUFFIX)
+}
 
 async function progressFolder($: ProgressFilesHost): Promise<string> {
   const home = await $.env.get('HOME')
@@ -46,7 +50,7 @@ export async function deleteGoneEntries($: ProgressFilesHost, keptSessionId: str
   const folder = await progressFolder($)
   const keptFileName = `${keptSessionId}${PROGRESS_FILE_SUFFIX}`
   const otherProgressFiles = (await $.fs.list(folder).catch(() => [])).filter(
-    listedFile => listedFile.kind === 'file' && listedFile.name.endsWith(PROGRESS_FILE_SUFFIX) && listedFile.name !== keptFileName,
+    listedFile => isProgressFile(listedFile) && listedFile.name !== keptFileName,
   )
 
   const goneFlags = await Promise.all(
@@ -55,6 +59,30 @@ export async function deleteGoneEntries($: ProgressFilesHost, keptSessionId: str
   const goneFiles = otherProgressFiles.filter((_, index) => goneFlags[index])
 
   await Promise.all(goneFiles.map(goneFile => deleteProgressFile($, folder, goneFile.name)))
+}
+
+// A half written file does not parse and is left out until the next read.
+function parseSessionEntry(text: string): SessionEntry | undefined {
+  try {
+    const candidate = JSON.parse(text) as Partial<SessionEntry> | null
+    const isSessionEntry =
+      typeof candidate?.sessionId === 'string' &&
+      typeof candidate.sessionName === 'string' &&
+      typeof candidate.heartbeatAtMs === 'number' &&
+      Array.isArray(candidate.steps) &&
+      Array.isArray(candidate.agents)
+    return isSessionEntry ? (candidate as SessionEntry) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export async function readSessionEntries($: ProgressFilesHost): Promise<SessionEntry[]> {
+  const folder = await progressFolder($)
+  const progressFiles = (await $.fs.list(folder).catch(() => [])).filter(isProgressFile)
+  const texts = await Promise.all(progressFiles.map(listedFile => $.fs.read(`${folder}/${listedFile.name}`).catch(() => '')))
+
+  return texts.map(parseSessionEntry).filter(entry => entry !== undefined)
 }
 
 export async function deleteSessionEntry($: ProgressFilesHost, sessionId: string): Promise<void> {
