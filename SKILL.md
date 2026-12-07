@@ -9,7 +9,7 @@ Readable code needs no narration. Every rule below has a ceiling: over-applied, 
 
 ## Reply shape
 
-Code was asked for: the reply is the code, with prose only as the output style and ponytail allow. No lead-in, no design notes, no restated diff. An explanation that was asked for is the deliverable, in full.
+Code was asked for: the reply is the code, with prose only as the output style allows. No lead-in, no design notes, no restated diff. An explanation that was asked for is the deliverable, in full.
 
 ## Precedence
 
@@ -17,7 +17,7 @@ Correctness beats style. The file's existing convention beats these rules for na
 
 Comments are the exception. Every comment inside a function, class, or block you change is in scope, old or new. Banners, changelog notes, step markers, placeholders, and commented-out code are in scope anywhere in a file you edit. They are never load-bearing, and "it sits between functions" does not protect them. Other comments in code you do not touch stay.
 
-Ponytail governs what gets built: scope, abstractions, dependencies, files. It does not govern how the code reads. Blank lines between paragraphs, exact names, named conditions, named rule literals, and a function extracted because a paragraph had a name are never "more code". Shortest diff is counted in statements and concepts, not in lines.
+Scope rules (the smallest complete change in the global CLAUDE.md) govern what gets built: scope, abstractions, dependencies, files. It does not govern how the code reads. Blank lines between paragraphs, exact names, named conditions, named rule literals, and a function extracted because a paragraph had a name are never "more code". Shortest diff is counted in statements and concepts, not in lines.
 
 ## Names state what the value is
 
@@ -118,7 +118,7 @@ if (order.priorRefundAttempts >= MAX_REFUND_ATTEMPTS) return denied('too_many_at
 
 Extract meaning, not lines. Ten single-use constants in a row is the wall this rule exists to prevent. If the expression is already obvious (`user.email`, `items.length > 0`), inline it. If the best name you have is `isValid`, `check`, or `flag`, you do not understand it yet.
 
-## A comment is one of six things
+## A comment is one of five things
 
 Every comment in code you write or touch is exactly one of these, or it is deleted:
 
@@ -126,8 +126,7 @@ Every comment in code you write or touch is exactly one of these, or it is delet
 2. **Workaround** for a named external bug, with the link. `// Safari 17 drops the Set-Cookie header on 302, see webkit.org/b/12345`
 3. **Reference** to a spec, RFC, ticket, or design doc that the code implements.
 4. **Tool directive**: `eslint-disable`, `@ts-expect-error`, `noqa`, `type: ignore`, `pragma`, shebang, license header.
-5. **`ponytail:` marker** naming a deliberate shortcut, its ceiling, and the upgrade path.
-6. **Contract docstring** on a public symbol, stating only what the signature cannot: units, invariants, what it throws, side effects, ordering guarantees, one example for a non-obvious input. A docstring that restates the name and parameters is not a contract; delete it.
+5. **Contract docstring** on a public symbol, stating only what the signature cannot: units, invariants, what it throws, side effects, ordering guarantees, one example for a non-obvious input. A docstring that restates the name and parameters is not a contract; delete it.
 
 The test for a surviving comment: would a competent reader be wrong or surprised without it? If they would merely be slower, the fix is a better name or a smaller function, not a comment.
 
@@ -208,13 +207,13 @@ After 40 or more new code lines, the first stop is blocked once and asks for a s
 
 | Excuse | Reality |
 |---|---|
-| "Blank lines make the diff longer" / "Ponytail says one line" | Ponytail governs scope, not layout. A paragraph break costs nothing and saves the reader a parse. |
+| "Blank lines make the diff longer" / "The smallest change means fewer lines" | Scope rules govern what gets built, not layout. A paragraph break costs nothing and saves the reader a parse. |
 | "`result` is obvious, it is what the function returns" | The caller reads `result` and learns nothing. Name what it holds. |
 | "`item` is fine inside a `.map`" | The array has a name; the element is its singular. `invoices.map(invoice => ...)`. |
 | "I will clean up names once it works" | The hook denies the write now, and the review pass costs more later. Name it now. |
 | "The comment adds useful context" | If it states what the code does, the code should have stated it. |
 | "A junior dev needs this explained" | Name it: `backoffDelayMs(attempt)`. Names never go stale the way a comment does. |
-| "There is a comment budget for non-obvious decisions" | There is no budget. Each comment passes the six-kinds test alone or is deleted. |
+| "There is a comment budget for non-obvious decisions" | There is no budget. Each comment passes the five-kinds test alone or is deleted. |
 | "A short docstring is standard practice" | A docstring restating the signature is noise with a convention behind it. Keep the contract, drop the echo. |
 | "I'll leave a TODO so nobody forgets" | Without an owner or ticket nobody will see it again. File the ticket, reference it, or do the work. |
 | "Commented-out code might be needed later" | Git keeps it. Delete it. |
