@@ -13,7 +13,7 @@ Code was asked for: the reply is the code, with prose only as the output style a
 
 ## Precedence
 
-Correctness beats style. The file's existing convention beats these rules for names and structure; a module that already says `res` in twelve handlers stays consistent. Apply naming and structure rules only to code you are writing or already changing; never refactor untouched code to satisfy this skill.
+Correctness beats style. The file's existing convention beats these rules for names and structure; a module that already says `res` in twelve handlers stays consistent, so rename all twelve or none. Apply these rules to code you write or change, and improve nearby code the task leads you through when a better name or shape is clear. Those improvements go in a commit of their own, apart from the task's change.
 
 Comments are the exception. Every comment inside a function, class, or block you change is in scope, old or new. Banners, changelog notes, step markers, placeholders, and commented-out code are in scope anywhere in a file you edit. They are never load-bearing, and "it sits between functions" does not protect them. Other comments in code you do not touch stay.
 
