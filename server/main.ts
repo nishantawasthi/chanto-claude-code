@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { isAllowedHost } from './allowed-host.ts'
 import { createBoardFeed } from './board-feed.ts'
 import { readBoardSessions } from './board-sessions.ts'
 
@@ -70,6 +71,12 @@ async function serveDistFile(pathname: string, response: ServerResponse) {
 }
 
 const server = createServer((request, response) => {
+  if (!isAllowedHost(request.headers.host, PORT)) {
+    response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
+    response.end('Forbidden host.')
+    return
+  }
+
   const { pathname } = new URL(request.url ?? '/', `http://${HOST}`)
 
   if (pathname === '/events') streamBoardEvents(request, response)
