@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { BoardSession } from '../../../shared/board-session.ts'
   import { board } from '../board.svelte.ts'
+  import { detail } from '../detail.svelte.ts'
   import { ALERT_ICONS, alertKindOf, nameOf, needsYou } from '../session-facts.ts'
   import Icon from './Icon.svelte'
   import StepLine from './StepLine.svelte'
@@ -11,7 +12,12 @@
   const alertKind = $derived(needsYou(session) ? alertKindOf(session) : undefined)
 </script>
 
-<button class="entry" class:is-changed={board.changes[session.sessionId] !== undefined} onclick={() => onopen(session.sessionId)}>
+<button
+  class="entry"
+  class:is-changed={board.changes[session.sessionId] !== undefined}
+  class:is-selected={detail.sessionId === session.sessionId}
+  data-session={session.sessionId}
+  onclick={() => onopen(session.sessionId)}>
   <span class="session-name">
     {#if alertKind}
       <Icon symbol={ALERT_ICONS[alertKind]} className="icon--{alertKind}" />

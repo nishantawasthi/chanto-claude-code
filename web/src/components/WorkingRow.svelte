@@ -4,6 +4,7 @@
   import type { BoardSession } from '../../../shared/board-session.ts'
   import { agentColours } from '../agent-colours.ts'
   import { board, currentTimelineEndMs } from '../board.svelte.ts'
+  import { detail } from '../detail.svelte.ts'
   import { agentIconOf, formatElapsed, formatElapsedShort, nameOf } from '../session-facts.ts'
   import { timelineShare } from '../timeline.ts'
   import Icon from './Icon.svelte'
@@ -23,7 +24,12 @@
   const spinner = $derived(prefersReducedMotion.current ? STILL_SPINNER : SPINNER_FRAMES[board.spinnerFrame % SPINNER_FRAMES.length])
 </script>
 
-<button class="row" class:is-changed={board.changes[session.sessionId] !== undefined} onclick={() => onopen(session.sessionId)}>
+<button
+  class="row"
+  class:is-changed={board.changes[session.sessionId] !== undefined}
+  class:is-selected={detail.sessionId === session.sessionId}
+  data-session={session.sessionId}
+  onclick={() => onopen(session.sessionId)}>
   <span class="cell cell-session">
     <span class="session-name"><span class="spinner" aria-hidden="true">{spinner}</span>{nameOf(session)}</span>
   </span>

@@ -4,6 +4,7 @@
 
   import type { BoardSession } from '../../../shared/board-session.ts'
   import { board } from '../board.svelte.ts'
+  import { detail } from '../detail.svelte.ts'
   import { fadeMs, moveMs } from '../motion.ts'
   import { ALERT_ICONS, alertKindOf, blockedStepOf, currentStepOf, formatElapsed, GROUP_TITLES, nameOf } from '../session-facts.ts'
   import Icon from './Icon.svelte'
@@ -27,7 +28,12 @@
         {@const kind = alertKindOf(session)}
         {@const lastStep = currentStepOf(session)}
         <li animate:flip={{ duration: moveMs() }} transition:fade={{ duration: fadeMs() }}>
-          <button class="alert alert--{kind}" class:is-changed={board.changes[session.sessionId] !== undefined} onclick={() => onopen(session.sessionId)}>
+          <button
+            class="alert alert--{kind}"
+            class:is-changed={board.changes[session.sessionId] !== undefined}
+            class:is-selected={detail.sessionId === session.sessionId}
+            data-session={session.sessionId}
+            onclick={() => onopen(session.sessionId)}>
             <Icon symbol={ALERT_ICONS[kind]} />
             <span class="alert-name">{nameOf(session)}</span>
             <span class="alert-when">{GROUP_TITLES[session.group]}</span>
