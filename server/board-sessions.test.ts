@@ -71,6 +71,10 @@ describe('readBoardSessions', () => {
     await writeFile(join(folder, 'gone.json'), JSON.stringify(sessionEntry({ sessionId: 'gone', heartbeatAtMs: NOW_MS - HIDDEN_AFTER_MS - 1 })))
     await writeFile(join(folder, 'half-written.json'), JSON.stringify(sessionEntry({ sessionId: 'half-written' })).slice(0, 40))
     await writeFile(join(folder, 'not-an-entry.json'), JSON.stringify({ sessionId: 'not-an-entry' }))
+    await writeFile(join(folder, 'null-step.json'), JSON.stringify({ ...sessionEntry({ sessionId: 'null-step' }), steps: [null] }))
+    await writeFile(join(folder, 'unknown-state.json'), JSON.stringify({ ...sessionEntry({ sessionId: 'unknown-state' }), steps: [{ title: 'Scaffold', state: 'paused' }] }))
+    await writeFile(join(folder, 'untitled-step.json'), JSON.stringify({ ...sessionEntry({ sessionId: 'untitled-step' }), steps: [{ state: 'done' }] }))
+    await writeFile(join(folder, 'null-agent.json'), JSON.stringify({ ...sessionEntry({ sessionId: 'null-agent' }), agents: [null] }))
     await writeFile(join(folder, 'notes.txt'), JSON.stringify(sessionEntry({ sessionId: 'notes' })))
   })
 
@@ -94,6 +98,11 @@ describe('readBoardSessions', () => {
     assert.ok(!sessionIds.includes('half-written'))
     assert.ok(!sessionIds.includes('not-an-entry'))
     assert.ok(!sessionIds.includes('notes'))
+  })
+
+  test('a step or an agent that is not shaped like one skips the whole file', async () => {
+    const sessionIds = (await readBoardSessions(folder, NOW_MS)).map(session => session.sessionId)
+    for (const skippedId of ['null-step', 'unknown-state', 'untitled-step', 'null-agent']) assert.ok(!sessionIds.includes(skippedId), skippedId)
   })
 
   test('a missing folder reads as no sessions', async () => {

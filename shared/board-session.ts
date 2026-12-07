@@ -1,5 +1,10 @@
 // Copied from SessionEntry in types/index.d.ts in the session-progress mod; the mod lives in another repo.
-export type StepState = 'waiting' | 'active' | 'review' | 'fixing' | 'done' | 'blocked'
+export const STEP_STATES = ['waiting', 'active', 'review', 'fixing', 'done', 'blocked'] as const
+
+export type StepState = (typeof STEP_STATES)[number]
+
+export const STALE_AFTER_MS = 120_000
+export const HIDDEN_AFTER_MS = 600_000
 
 export type ProgressStep = { title: string; state: StepState }
 

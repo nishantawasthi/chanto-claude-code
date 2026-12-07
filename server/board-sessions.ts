@@ -1,10 +1,9 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import type { BoardSession, SessionEntry, SessionGroup } from '../shared/board-session.ts'
+import { type BoardSession, HIDDEN_AFTER_MS, type SessionEntry, type SessionGroup, STALE_AFTER_MS, STEP_STATES } from '../shared/board-session.ts'
 
-export const STALE_AFTER_MS = 120_000
-export const HIDDEN_AFTER_MS = 600_000
+export { HIDDEN_AFTER_MS, STALE_AFTER_MS }
 
 const PROGRESS_FILE_SUFFIX = '.json'
 
@@ -19,11 +18,24 @@ export function groupOf(entry: SessionEntry, nowMs: number): SessionGroup {
   return 'idle'
 }
 
-function isSessionEntry(parsed: unknown): parsed is SessionEntry {
-  if (typeof parsed !== 'object' || parsed === null) return false
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
-  const { sessionId, heartbeatAtMs, steps, agents } = parsed as Record<string, unknown>
-  return typeof sessionId === 'string' && typeof heartbeatAtMs === 'number' && Array.isArray(steps) && Array.isArray(agents)
+function isProgressStep(step: unknown): boolean {
+  return isRecord(step) && typeof step.title === 'string' && STEP_STATES.includes(step.state as never)
+}
+
+function isRunningAgent(agent: unknown): boolean {
+  return isRecord(agent) && typeof agent.id === 'string' && typeof agent.agentType === 'string' && typeof agent.description === 'string' && typeof agent.startedAtMs === 'number'
+}
+
+function isSessionEntry(parsed: unknown): parsed is SessionEntry {
+  if (!isRecord(parsed)) return false
+
+  const { sessionId, heartbeatAtMs, steps, agents } = parsed
+  const hasSteps = Array.isArray(steps) && steps.every(isProgressStep)
+  const hasAgents = Array.isArray(agents) && agents.every(isRunningAgent)
+
+  return typeof sessionId === 'string' && typeof heartbeatAtMs === 'number' && hasSteps && hasAgents
 }
 
 // The mod writes without a rename, so a half written file is normal: it is skipped and read again next time.
