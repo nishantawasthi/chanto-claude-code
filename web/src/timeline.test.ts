@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { lastGridlineOffset, quarterHoursOn, timelineEndMs, timelineShare } from './timeline.ts'
+import { labelledQuarterHoursOn, lastGridlineOffset, quarterHoursOn, startsBeforeTimeline, timelineEndMs, timelineShare } from './timeline.ts'
 
 const MINUTE_MS = 60_000
 const at = (hours: number, minutes: number) => Date.UTC(2026, 11, 7, hours, minutes)
@@ -26,4 +26,16 @@ test('on a quarter hour the axis shows five marks and the gridline sits on the e
 
 test('a moment before the timeline starts sits at its left edge', () => {
   assert.equal(timelineShare(at(16, 15) - 90 * MINUTE_MS, at(16, 15)), 0)
+})
+
+test('no quarter hour after now gets a label, though its gridline stays', () => {
+  const endMs = timelineEndMs(at(16, 7), false)
+
+  assert.deepEqual(quarterHoursOn(endMs).at(-1), at(16, 15))
+  assert.deepEqual(labelledQuarterHoursOn(endMs, at(16, 7)), [at(15, 15), at(15, 30), at(15, 45), at(16, 0)])
+})
+
+test('a moment before the timeline starts is told apart from one on its edge', () => {
+  assert.equal(startsBeforeTimeline(at(15, 14), at(16, 15)), true)
+  assert.equal(startsBeforeTimeline(at(15, 15), at(16, 15)), false)
 })

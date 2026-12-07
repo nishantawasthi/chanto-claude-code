@@ -21,6 +21,12 @@ export function quarterHoursOn(endMs: number): number[] {
   return Array.from({ length: quarterCount }, (_, index) => lastQuarterMs - (quarterCount - 1 - index) * QUARTER_MS)
 }
 
+/** The quarter hours that get a label: the ones after "now" keep their gridline but say nothing. */
+export const labelledQuarterHoursOn = (endMs: number, nowMs: number): number[] => quarterHoursOn(endMs).filter(quarterMs => quarterMs <= nowMs)
+
+/** A moment that falls before the timeline starts is drawn clamped at its left edge. */
+export const startsBeforeTimeline = (atMs: number, endMs: number): boolean => atMs < endMs - TIMELINE_SPAN_MS
+
 /** How far the last quarter-hour gridline sits from the right edge, as a share of the timeline. */
 export function lastGridlineOffset(endMs: number): number {
   return (endMs % QUARTER_MS) / TIMELINE_SPAN_MS

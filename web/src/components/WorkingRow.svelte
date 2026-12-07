@@ -1,12 +1,12 @@
 <script lang="ts">
   import { prefersReducedMotion } from 'svelte/motion'
 
-  import type { BoardSession } from '../../../shared/board-session.ts'
+  import { type BoardSession, STALE_AFTER_MS } from '../../../shared/board-session.ts'
   import { agentColours } from '../agent-colours.ts'
   import { board, currentTimelineEndMs } from '../board.svelte.ts'
   import { detail } from '../detail.svelte.ts'
   import { agentIconOf, formatElapsed, formatElapsedShort, nameOf } from '../session-facts.ts'
-  import { timelineShare } from '../timeline.ts'
+  import { startsBeforeTimeline, timelineShare } from '../timeline.ts'
   import Icon from './Icon.svelte'
   import StepLine from './StepLine.svelte'
   import StepNow from './StepNow.svelte'
@@ -31,7 +31,7 @@
   data-session={session.sessionId}
   onclick={() => onopen(session.sessionId)}>
   <span class="cell cell-session">
-    <span class="session-name"><span class="spinner" aria-hidden="true">{spinner}</span>{nameOf(session)}</span>
+    <span class="session-name"><span class="spinner" aria-hidden="true">{spinner}</span><span class="session-label" title={nameOf(session)}>{nameOf(session)}</span></span>
   </span>
   <span class="cell cell-task">
     <span class="task" class:task--none={!session.task}>{session.task || 'No task'}</span>
@@ -57,10 +57,10 @@
     <span class="lanes">
       {#each session.agents as agent, index (agent.id)}
         <span class="lane">
-          <span class="bar" style:--agent={colours[index]} style:--from={timelineShare(agent.startedAtMs, endMs)} style:--to={timelineShare(board.nowMs, endMs)}></span>
+          <span class="bar" class:is-cut={startsBeforeTimeline(agent.startedAtMs, endMs)} style:--agent={colours[index]} style:--from={timelineShare(agent.startedAtMs, endMs)} style:--to={timelineShare(board.nowMs, endMs)}></span>
         </span>
       {/each}
     </span>
   </span>
-  <span class="cell cell-heard">{silenceMs > HEARD_SHOWN_AFTER_MS ? formatElapsed(silenceMs) : ''}</span>
+  <span class="cell cell-heard" class:is-quiet={silenceMs > STALE_AFTER_MS}>{silenceMs > HEARD_SHOWN_AFTER_MS ? formatElapsed(silenceMs) : ''}</span>
 </button>

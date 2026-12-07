@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { BoardSession } from '../../../shared/board-session.ts'
-  import { currentStepOf, STATE_WORDS } from '../session-facts.ts'
+  import { blockedStepOf, currentStepOf, STATE_WORDS } from '../session-facts.ts'
   import Icon from './Icon.svelte'
 
   let { session }: { session: BoardSession } = $props()
 
-  const step = $derived(currentStepOf(session))
+  const step = $derived(blockedStepOf(session) ?? currentStepOf(session))
 </script>
 
 {#if !session.task}
