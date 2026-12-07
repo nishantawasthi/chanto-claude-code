@@ -1,0 +1,21 @@
+{
+  "name": "session-board",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One page showing every Claude Code session, fed by the session-progress files.",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "node --watch server/main.ts",
+    "build": "echo 'The page build comes with task 2'",
+    "start": "node server/main.ts",
+    "test": "node --test 'server/**/*.test.ts'",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
