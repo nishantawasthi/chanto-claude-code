@@ -71,7 +71,7 @@ Nesting ceiling: two levels inside a function body. A third means extract a func
 
 ## One function, one job
 
-A function does one thing, at one level of abstraction. It is doing more than one when you need the word "and" to describe it, when it contains paragraphs you could give names to, when it runs past roughly thirty lines, or when its parameter list passes four. Split it.
+A function does one thing, at one level of abstraction. It is doing more than one when you need the word "and" to describe it, when it contains paragraphs you could give names to, or when its parameter list passes four. Split it.
 
 Count lines that are neither blank nor comments, because the paragraph rule adds blank lines on purpose. At about 30 such lines, check whether the function does two jobs. Past 50 it must be split, and the scan names it.
 
@@ -166,7 +166,7 @@ Each repo's CLAUDE.md keeps a short layout map. When you add or move a folder, u
 
 A file does one job. At about 300 lines that are neither blank nor comments, check whether it does two. Past 500 it must be split by job, never into `part1` and `part2`. A test file follows the file it tests and has no size limits of its own.
 
-Split what you made grow past a limit. A file or function that was already past it goes on the project's open-work doc, unless the split is small.
+Split what you made grow past a limit. A file or function that was already past it goes on the project's open-work doc.
 
 ## Reuse before writing
 
@@ -251,7 +251,7 @@ In the main session, code writes are denied until this skill has been invoked wi
 
 A PreToolUse hook denies writes with slop comments, ownerless TODOs, commented-out code, shape names in declarations, 12 statements with no blank line, or an empty `catch` or `except` with no why comment, and names the lines. A denial means fix the code: rename, add the paragraph break, extract, or delete the comment. Never reword or reshape to slip past the pattern.
 
-After 40 or more new code lines, the first stop is blocked once and asks for a scan: `node ~/.claude/hooks/clean-code-guard.js --scan <files>` runs the same checks as the write guard, plus the size limits: a function past 50 lines and a file past 500. Fix the lines it names, then stop. A size hit on code you did not make grow goes to the open-work doc instead.
+After 40 or more new code lines, the first stop is blocked once and asks for a scan: `node ~/.claude/hooks/clean-code-guard.js --scan <files>` runs the same checks as the write guard, plus the size limits: a function past 50 lines and a file past 500. Functions are measured in JS, TS and Python; other languages get only the file limit. Fix the lines it names, then stop. A size hit on code you did not make grow goes to the open-work doc instead.
 
 ## Red flags, stop and fix
 
