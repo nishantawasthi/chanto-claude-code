@@ -1,9 +1,11 @@
 ---
 name: clean-code
-description: Use when writing, editing, or reviewing code in any language, before the first line. Also when names are generic or cryptic (data, res, result, item, tmp, *Data, *Helper), code arrives as a wall with no blank lines, comments narrate what the code already says, if-blocks nest deeply, expressions are dense, or a Write/Edit was rejected by the clean-code hook or a clean-code scan was requested.
+description: Use when writing, editing, or reviewing code in any language, before the first line. Holds every coding rule for any repo: names, structure, sizes, layout, reuse, errors, tests (tests.md) and queries (data.md). Also when names are generic or cryptic (data, res, result, item, tmp, *Data, *Helper), code arrives as a wall with no blank lines, comments narrate what the code already says, if-blocks nest deeply, expressions are dense, or a Write/Edit was rejected by the clean-code hook or a clean-code scan was requested.
 ---
 
 # Clean Code
+
+This skill is the one home for every coding rule that holds in any repo. A repo's CLAUDE.md adds only its stack, its layout map, its commands and the choices that are its own.
 
 Readable code needs no narration. Every rule below has a ceiling: over-applied, each one produces the unreadable code it was meant to prevent.
 
@@ -17,7 +19,13 @@ Correctness beats style. The file's existing convention beats these rules for na
 
 Comments are the exception. Every comment inside a function, class, or block you change is in scope, old or new. Banners, changelog notes, step markers, placeholders, and commented-out code are in scope anywhere in a file you edit. They are never load-bearing, and "it sits between functions" does not protect them. Other comments in code you do not touch stay.
 
-Scope rules (the smallest complete change in the global CLAUDE.md) govern what gets built: scope, abstractions, dependencies, files. They do not govern how the code reads. Blank lines between paragraphs, exact names, named conditions, named rule literals, and a function extracted because a paragraph had a name are never "more code". Shortest diff is counted in statements and concepts, not in lines.
+Scope rules (the smallest complete change, under Own the code) govern what gets built: scope, abstractions, dependencies, files. They do not govern how the code reads. Blank lines between paragraphs, exact names, named conditions, named rule literals, and a function extracted because a paragraph had a name are never "more code". Shortest diff is counted in statements and concepts, not in lines.
+
+## Business first
+
+Before you name something, split it, place a file or make a folder, say in one sentence which business use case it serves. The name, the folder and the boundary come from that sentence. If you cannot say it, you do not understand the task yet: read the plan, or ask.
+
+Formatting is not such a choice. The repo's formatter does it.
 
 ## Names state what the value is
 
@@ -47,6 +55,10 @@ Every literal that encodes a rule gets a name: `MAX_REFUND_ATTEMPTS`, `MILLISECO
 
 One concept, one word. If it is `fetchUser` here it is not `getUser` there and `retrieveUser` in the third place.
 
+Name each table, column, type and function after the business use case it serves, such as `refund_approvers` for who may approve which refunds. Not after the team or tool that uses it today (`finance_team_members`), and not so broadly that the name says nothing (`teams`, `items`). Groups and kinds inside a use case are rows or settings, so a new one needs no code change. Add none that nobody asked for.
+
+Rename a name once it no longer says what the code does today, and rename every use with it: callers, tests, fixtures and docs. A stored or public name, such as a database column, an API field, a URL, an environment variable or a settings key, needs a migration, so it becomes a task of its own.
+
 ## Guard, then work
 
 Order every function the same way: reject bad input, gather what you need, do the one thing, return.
@@ -60,6 +72,8 @@ Nesting ceiling: two levels inside a function body. A third means extract a func
 ## One function, one job
 
 A function does one thing, at one level of abstraction. It is doing more than one when you need the word "and" to describe it, when it contains paragraphs you could give names to, when it runs past roughly thirty lines, or when its parameter list passes four. Split it.
+
+Count lines that are neither blank nor comments, because the paragraph rule adds blank lines on purpose. At about 30 such lines, check whether the function does two jobs. Past 50 it must be split, and the scan names it.
 
 No boolean parameter that selects behaviour. `renderInvoice(order, true, false)` is unreadable at the call site: two functions, or one named options object.
 
@@ -144,6 +158,60 @@ Everything else goes, whether you wrote it or found it:
 
 An old comment in code you are changing follows the same list. When you cannot tell whether it is load-bearing (it names a bug, a ticket, a person, a date, a constraint you do not recognise), it stays.
 
+## Files and folders
+
+Group code by business area first, then by kind of code, so a file's path says which area it serves and what kind of code it is. No flat folders: a new file goes into the folder of its business area, and a folder that collects unrelated files is split. Dependencies point one way. A business area imports the areas below it and the shared code, never one above it.
+
+Each repo's CLAUDE.md keeps a short layout map. When you add or move a folder, update the map in the same commit, so the next reader finds code from the map instead of searching the tree.
+
+A file does one job. At about 300 lines that are neither blank nor comments, check whether it does two. Past 500 it must be split by job, never into `part1` and `part2`. A test file follows the file it tests and has no limit of its own.
+
+Split what you made grow past a limit. A file or function that was already past it goes on the project's open-work doc, unless the split is small.
+
+## Reuse before writing
+
+Before you write a function, component, type, constant or query, search the repo for one that does the job, and use it or extend it. The standard library and the dependencies we already have come next. When you are about to copy a block a second time, extract it instead.
+
+A new package needs a stated reason. When a well maintained library fully solves the problem, prefer it over code we would maintain by hand, after checking its releases, its maintainers and its support for our versions.
+
+## Own the code
+
+You maintain this code for the long term, so leave nothing you would not want to inherit.
+
+- Make the smallest complete change. Weigh complexity against benefit and say so.
+- A shortcut taken on purpose goes in the project's open-work doc, never in a code comment.
+- Fix what the task leads you through: unclear names, tangled structure, dead code, copies, tests that add nothing.
+- When you rename, replace or delete something, delete what it leaves behind: files, exports, types, tests, fixtures and docs.
+- Commit these improvements apart from the task's change, so the real change stays readable in the diff.
+
+Schema changes in a diff are intentional. No `.optional()` and no compatibility shim unless asked.
+
+Store each fact once, and build derived text or values when they are read. Two exceptions: a value that must stay as it was at one moment, such as a price at purchase, and imported text with no structured source, which is stored and never edited.
+
+## Errors and logs
+
+Never swallow an error. Each failure path throws a typed error, or logs the operation, the record ids and the cause, so the failure can be debugged from the logs alone. Catch an error only where you can act on it, and let the rest travel up.
+
+An empty `catch` or `except` is allowed only with a why comment in it saying why ignoring the error is correct. The hook denies it otherwise.
+
+Logs and error messages never carry personal data or secrets. Log ids, never names, email addresses, tokens or message text.
+
+## Input and types
+
+Check outside input once, where it enters: a request, a file, an import, a third party's answer. Inside that edge, trust the types.
+
+No `any`, no unchecked cast, and no `type: ignore` or `@ts-expect-error` without its reason on the same line.
+
+## Tests and data
+
+Read `tests.md` beside this file before you write or change a test, and `data.md` before you write a query, a list endpoint or a migration. They hold what gets tested and how the suite stays small, and how to avoid N+1 queries and slow lists.
+
+## TypeScript and React
+
+Separate `{cond && (...)}` blocks over nested ternaries in JSX.
+
+Named or destructured parameters over index access such as `args[0]`.
+
 ## Python and Django
 
 Every rule above holds in `snake_case`: `monthly_revenue_total`, `is_eligible_for_refund`, `timeout_seconds`, `MAX_REFUND_ATTEMPTS`. The banned suffixes read `_data`, `_info`, `_object`, `_helper`, `_utils`.
@@ -181,9 +249,9 @@ Migrations are generated. Leave them as Django wrote them; the hooks skip `migra
 
 In the main session, code writes are denied until this skill has been invoked with the Skill tool, and again after compaction. A subagent that received the brief at its start is activated by it. Any other subagent is asked once in its own scope.
 
-A PreToolUse hook denies writes with slop comments, ownerless TODOs, commented-out code, shape names in declarations, or 12 statements with no blank line, and names the lines. A denial means fix the code: rename, add the paragraph break, extract, or delete the comment. Never reword or reshape to slip past the pattern.
+A PreToolUse hook denies writes with slop comments, ownerless TODOs, commented-out code, shape names in declarations, 12 statements with no blank line, or an empty `catch` or `except` with no why comment, and names the lines. A denial means fix the code: rename, add the paragraph break, extract, or delete the comment. Never reword or reshape to slip past the pattern.
 
-After 40 or more new code lines, the first stop is blocked once and asks for a scan: `node ~/.claude/hooks/clean-code-guard.js --scan <files>` runs the same checks as the write guard. Fix the lines it names, then stop.
+After 40 or more new code lines, the first stop is blocked once and asks for a scan: `node ~/.claude/hooks/clean-code-guard.js --scan <files>` runs the same checks as the write guard, plus the size limits: a function past 50 lines and a file past 500. Fix the lines it names, then stop. A size hit on code you did not make grow goes to the open-work doc instead.
 
 ## Red flags, stop and fix
 
@@ -201,7 +269,10 @@ After 40 or more new code lines, the first stop is blocked once and asks for a s
 - A blank line after every statement: collapse to paragraphs
 - The hook denied a write and you are rephrasing to pass: fix the code instead
 - Deleting an old comment that names a bug, ticket, or person: leave it
-- Renaming things in a file you were not asked to touch: stop
+- A name, a folder or a split you cannot tie to a business use case: say the sentence first
+- About to write something the repo may already have: search first
+- An empty `catch` or `except`: throw, log with context, or say why in a comment
+- Deleting or renaming something: find what it leaves behind
 
 ## Rationalizations
 
@@ -221,7 +292,7 @@ After 40 or more new code lines, the first stop is blocked once and asks for a s
 | "`data` is clear from the surrounding context" | Context is the reader's memory, and it is empty. Name it. |
 | "This failure is close enough to that one" | Close-enough reasons produce wrong messages and undebuggable logs. Add the case. |
 | "The name is getting long, I'll abbreviate" | Long and exact beats short and ambiguous. Cut redundant words, not meaning. |
-| "The repo uses bad names, I'll fix them here" | Half-renamed is worse than consistently bad. All, or none, and only when asked. |
+| "The repo uses bad names, I'll fix them here" | Half-renamed is worse than consistently bad. Rename every use, in a commit of its own. |
 
 ## Not applicable
 
