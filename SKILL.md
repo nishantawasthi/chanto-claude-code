@@ -164,7 +164,7 @@ Group code by business area first, then by kind of code, so a file's path says w
 
 Each repo's CLAUDE.md keeps a short layout map. When you add or move a folder, update the map in the same commit, so the next reader finds code from the map instead of searching the tree.
 
-A file does one job. At about 300 lines that are neither blank nor comments, check whether it does two. Past 500 it must be split by job, never into `part1` and `part2`. A test file follows the file it tests and has no limit of its own.
+A file does one job. At about 300 lines that are neither blank nor comments, check whether it does two. Past 500 it must be split by job, never into `part1` and `part2`. A test file follows the file it tests and has no size limits of its own.
 
 Split what you made grow past a limit. A file or function that was already past it goes on the project's open-work doc, unless the split is small.
 
