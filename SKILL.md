@@ -9,10 +9,6 @@ This skill is the one home for every coding rule that holds in any repo. A repo'
 
 Readable code needs no narration. Every rule below has a ceiling: over-applied, each one produces the unreadable code it was meant to prevent.
 
-## Reply shape
-
-When code was asked for, the code is the deliverable and the output style sets the prose around it. An explanation that was asked for is the deliverable, in full.
-
 ## Precedence
 
 Correctness beats style. The file's existing convention beats these rules for names and structure; a module that already says `res` in twelve handlers stays consistent, so rename all twelve or none. Apply these rules to code you write or change, and improve nearby code the task leads you through when a better name or shape is clear. Those improvements go in a commit of their own, apart from the task's change.
@@ -252,27 +248,6 @@ In the main session, code writes are denied until this skill has been invoked wi
 A PreToolUse hook denies writes with slop comments, ownerless TODOs, commented-out code, shape names in declarations, 12 statements with no blank line, or an empty `catch` or `except` with no why comment, and names the lines. A denial means fix the code: rename, add the paragraph break, extract, or delete the comment. Never reword or reshape to slip past the pattern.
 
 After 40 or more new code lines, the first stop is blocked once and asks for a scan: `node ~/.claude/hooks/clean-code-guard.js --scan <files>` runs the same checks as the write guard, plus the size limits: a function past 50 lines and a file past 500. Functions are measured in JS, TS and Python; other languages get only the file limit. Fix the lines it names, then stop. A size hit on code you did not make grow goes to the open-work doc instead.
-
-## Red flags, stop and fix
-
-- More than six statements with no blank line: find the paragraph break
-- A name you could reuse for any other value (`data`, `result`, `item`): say what it holds
-- About to write a comment explaining how something works: extract and name instead
-- A name that would need a comment: rename it
-- A third level of nesting: extract a function
-- A guard with a bare `return`: decide what the caller gets
-- Reusing an existing error reason for a new failure mode: add the case
-- A literal encoding a business rule: name it
-- A function you would describe using "and": split it
-- A boolean parameter that selects behaviour: split the function
-- A constant used only by the next line: inline it
-- A blank line after every statement: collapse to paragraphs
-- The hook denied a write and you are rephrasing to pass: fix the code instead
-- Deleting an old comment that names a bug, ticket, or person: leave it
-- A name, a folder or a split you cannot tie to a business use case: say the sentence first
-- About to write something the repo may already have: search first
-- An empty `catch` or `except`: throw, log with context, or say why in a comment
-- Deleting or renaming something: find what it leaves behind
 
 ## Not applicable
 
