@@ -11,7 +11,7 @@ Readable code needs no narration. Every rule below has a ceiling: over-applied, 
 
 ## Reply shape
 
-Code was asked for: the reply is the code, with prose only as the output style allows. No lead-in, no design notes, no restated diff. An explanation that was asked for is the deliverable, in full.
+When code was asked for, the code is the deliverable and the output style sets the prose around it. An explanation that was asked for is the deliverable, in full.
 
 ## Precedence
 
@@ -273,26 +273,6 @@ After 40 or more new code lines, the first stop is blocked once and asks for a s
 - About to write something the repo may already have: search first
 - An empty `catch` or `except`: throw, log with context, or say why in a comment
 - Deleting or renaming something: find what it leaves behind
-
-## Rationalizations
-
-| Excuse | Reality |
-|---|---|
-| "Blank lines make the diff longer" / "The smallest change means fewer lines" | Scope rules govern what gets built, not layout. A paragraph break costs nothing and saves the reader a parse. |
-| "`result` is obvious, it is what the function returns" | The caller reads `result` and learns nothing. Name what it holds. |
-| "`item` is fine inside a `.map`" | The array has a name; the element is its singular. `invoices.map(invoice => ...)`. |
-| "I will clean up names once it works" | The hook denies the write now, and the review pass costs more later. Name it now. |
-| "The comment adds useful context" | If it states what the code does, the code should have stated it. |
-| "A junior dev needs this explained" | Name it: `backoffDelayMs(attempt)`. Names never go stale the way a comment does. |
-| "There is a comment budget for non-obvious decisions" | There is no budget. Each comment passes the five-kinds test alone or is deleted. |
-| "A short docstring is standard practice" | A docstring restating the signature is noise with a convention behind it. Keep the contract, drop the echo. |
-| "I'll leave a TODO so nobody forgets" | Without an owner or ticket nobody will see it again. File the ticket, reference it, or do the work. |
-| "Commented-out code might be needed later" | Git keeps it. Delete it. |
-| "This existing comment might matter" | Narration, changelog, banners, and placeholders never matter. Anything naming a bug, ticket, or constraint stays. |
-| "`data` is clear from the surrounding context" | Context is the reader's memory, and it is empty. Name it. |
-| "This failure is close enough to that one" | Close-enough reasons produce wrong messages and undebuggable logs. Add the case. |
-| "The name is getting long, I'll abbreviate" | Long and exact beats short and ambiguous. Cut redundant words, not meaning. |
-| "The repo uses bad names, I'll fix them here" | Half-renamed is worse than consistently bad. Rename every use, in a commit of its own. |
 
 ## Not applicable
 

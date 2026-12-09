@@ -1,6 +1,6 @@
 # Clean Code (brief)
 
-Full rules, examples, and the rationalizations table are in the `clean-code` skill, which the main session invokes. A subagent works from this brief, the enforceable core, and does not invoke the skill. Before writing or changing a test, read `~/.claude/skills/clean-code/tests.md`; before writing a query, a list endpoint or a migration, read `~/.claude/skills/clean-code/data.md`.
+Full rules and examples are in the `clean-code` skill, which the main session invokes. A subagent works from this brief, the enforceable core, and does not invoke the skill. Before writing or changing a test, read `~/.claude/skills/clean-code/tests.md`; before writing a query, a list endpoint or a migration, read `~/.claude/skills/clean-code/data.md`.
 
 **Business first.** Before you name, split, place a file or make a folder, say in one sentence which business use case it serves; the name, folder and boundary come from it. Tables, columns, types and functions are named after the use case, never after the team or tool using it today.
 
