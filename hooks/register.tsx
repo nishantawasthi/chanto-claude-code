@@ -19,6 +19,7 @@ const HEARTBEAT_MS = 30_000
 const NEEDS_YOU_REFRESH_MS = 10_000
 // The tint from the approved mockup, so the band reads as a panel apart from the chat.
 const BAND_BACKGROUND = '#282C37'
+const BAND_GAP_ROWS_ABOVE = 1
 const STEPS_PANE = 'session-progress-steps'
 
 // A /clear or a resume puts another conversation in this process, so the timers keep running for it.
@@ -237,16 +238,22 @@ export const register: Register = on => {
     const entry = await read($, sessionEntry)
     const { bodyColumns, isWorking, maxRows } = e.props
     const needsYou = await read($, needsYouSessions)
+    const gapRows = maxRows > BAND_GAP_ROWS_ABOVE ? BAND_GAP_ROWS_ABOVE : 0
     const band =
       entry === null
         ? undefined
-        : formatBand(entry, await $.clock.now(), { widthColumns: bodyColumns, maxRows }, { isWorking, needsYou })
+        : formatBand(
+            entry,
+            await $.clock.now(),
+            { widthColumns: bodyColumns, maxRows: maxRows - gapRows },
+            { isWorking, needsYou },
+          )
     if (e.props.hasSurvey || band === undefined) return next(e)
 
     const { Box, Text } = $.ui.resolve(e)
 
     return (
-      <Box flexDirection="column" backgroundColor={BAND_BACKGROUND}>
+      <Box flexDirection="column" marginTop={gapRows} backgroundColor={BAND_BACKGROUND}>
         {band.rows.map(row => (
           <Text wrap="truncate-end">
             {row.map(segment => (

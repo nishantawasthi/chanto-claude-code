@@ -124,7 +124,7 @@ async function startSession($: Engine): Promise<void> {
   await $.session.start({ cwd: '/work/acme', surface: 'terminal', isInteractive: true })
 }
 
-async function bandRows($: Engine, props: { isWorking?: boolean } = {}): Promise<string[]> {
+async function bandRows($: Engine, props: { isWorking?: boolean; maxRows?: number } = {}): Promise<string[]> {
   const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, ...props } })
   const rowTexts = (await band.findAll({ type: 'Text' }))
     .filter(element => element.props.wrap === 'truncate-end')
@@ -363,6 +363,24 @@ test('the band sits on a tinted background of its own', async ($, on) => {
   await band.unmount()
 
   expect(panel?.props.backgroundColor).toBe('#282C37')
+})
+
+test('a blank row sits above the band unless the slot has room for one row only', async ($, on) => {
+  answerEngine(on)
+  await startSession($)
+  await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+
+  const gapRowsAt = async (maxRows: number) => {
+    const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, maxRows } })
+    const panel = await band.find({ type: 'Box' })
+    await band.unmount()
+
+    return panel?.props.marginTop
+  }
+
+  expect(await gapRowsAt(4)).toBe(1)
+  expect(await gapRowsAt(1)).toBe(0)
+  expect(await bandRows($, { maxRows: 1 })).toHaveLength(1)
 })
 
 test('another session with a blocked step shows in the Needs you line, read every 10 seconds', async ($, on) => {
