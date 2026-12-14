@@ -56,6 +56,10 @@ A file starts with its `# Title`. Specs and plans then carry a `Status:` line wi
 
 Specs and plans never move once written. When one is finished or replaced, its `Status:` line changes and the file stays where it is, so old links keep working. The one exception is the move onto this layout: specs and plans moved from an older layout get a `Status:` line only, with no `## Summary`.
 
+## Public repos
+
+A public repo keeps its `docs/` folder in a private companion repo, named after it with `-docs` at the end, cloned into `docs/` and listed in the public repo's `.gitignore`. Plans, open work and decisions are written for the team, and anything pushed to a public repo stays readable in its history. The paths stay the same, so the rest of this layout holds. Docs are committed in the companion repo, apart from the code's pull request, and a worktree of the public repo has no `docs/`, so a session reads and changes them in the main checkout.
+
 ## Open work in groups
 
 `open-work.md` holds groups of items under "Next up". A group is the items that touch the same area, such as one screen, one app or one set of files. One session reads those files once, builds the whole group in one worktree, and gets one review and one CI run for all of it. The whole file is in priority order, top first: the groups in "Next up", the items inside a group, and the items under "Later" and "Polish". A session takes the first group that no session has taken, whole, without weighing what comes next, because that judgement was made once, when each item was placed at its rank. The user can move anything. A done item is deleted, never struck through: git keeps its text, and the file stays short.

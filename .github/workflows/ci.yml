@@ -22,18 +22,18 @@ jobs:
       - run: jq . .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json > /dev/null
       - run: pnpm dlx --allow-build=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.346 plugin validate .
 
-  plugin:
+  plugins:
+    name: plugins (${{ matrix.os }}, Node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        node: ['22.18', 'lts/*']
-        plugin: [clean-code-guard, session-progress, session-board]
-    defaults:
-      run:
-        working-directory: plugins/${{ matrix.plugin }}
+        include:
+          - { os: ubuntu-latest, node: '22.18' }
+          - { os: macos-latest, node: '22.18' }
+          - { os: windows-latest, node: '22.18' }
+          - { os: ubuntu-latest, node: 'lts/*' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -44,7 +44,20 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile --filter "./plugins/${{ matrix.plugin }}/**"
-        working-directory: .
-      - run: pnpm run typecheck
-      - run: pnpm test
+      - run: pnpm install --frozen-lockfile
+
+      # Each plugin runs even when one before it failed, so one run shows every broken plugin.
+      - name: clean-code-guard
+        if: ${{ !cancelled() }}
+        working-directory: plugins/clean-code-guard
+        run: pnpm run typecheck && pnpm test
+
+      - name: session-progress
+        if: ${{ !cancelled() }}
+        working-directory: plugins/session-progress
+        run: pnpm run typecheck && pnpm test
+
+      - name: session-board
+        if: ${{ !cancelled() }}
+        working-directory: plugins/session-board
+        run: pnpm run typecheck && pnpm test

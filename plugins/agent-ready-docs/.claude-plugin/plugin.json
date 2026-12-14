@@ -1,6 +1,6 @@
 {
   "name": "agent-ready-docs",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A skill that keeps every repo's docs at the same paths, with a template for each core file, so people and Claude find each fact with one read.",
   "author": {
     "name": "nishantawasthi"
