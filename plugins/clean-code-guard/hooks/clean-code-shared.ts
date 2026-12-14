@@ -24,6 +24,7 @@ type TextSpan = { start: number, end: number };
 type HookPayload = {
   session_id?: string,
   agent_id?: string,
+  agent_type?: string,
   hook_event_name?: string,
   command_name?: string,
   tool_name?: string,

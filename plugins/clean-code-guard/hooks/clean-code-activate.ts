@@ -15,6 +15,9 @@ const briefPath = path.join(skillDirectory, 'SESSION-BRIEF.md');
 const skillPath = path.join(skillDirectory, 'SKILL.md');
 const PLUGIN_ROOT_WITH_TAIL = /\$\{CLAUDE_PLUGIN_ROOT\}([^\s`"']*)/g;
 const BANNER = 'CLEAN-CODE ACTIVE: rules below apply to every line of code written or edited in this session.\n\n';
+// These agents read, search or judge and write no code, so the brief would only fill their context.
+// A listed agent that writes code anyway is asked for the skill once, like any agent without the brief.
+const AGENT_TYPES_WITHOUT_CODE = new Set(['Explore', 'Plan', 'claude-code-guide', 'statusline-setup', 'researcher', 'ui-reviewer', 'web-fetch']);
 const FRESH_SESSION_SOURCES = new Set(['startup', 'clear']);
 // Compaction can drop the skill text from context, so the guard asks for it again before more code is written.
 const SKILL_RELOAD_SOURCES = new Set([...FRESH_SESSION_SOURCES, 'compact']);
@@ -77,6 +80,8 @@ function activationOutputFor(payload: HookPayload): string {
   }
 
   if (event === 'SubagentStart') {
+    if (AGENT_TYPES_WITHOUT_CODE.has(payload.agent_type || '')) return '';
+
     recordBriefInjected(payload);
     return JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: BANNER + briefText() } });
   }
