@@ -41,7 +41,6 @@ function refreshSoon() {
   settleTimer = setTimeout(boardFeed.refresh, WATCH_SETTLE_MS)
 }
 
-// shortcut: a folder missing at start is never watched, so its changes show only on the 5 second reread; restart once the mod has made it.
 function watchProgressFolder() {
   try {
     watch(progressFolder, refreshSoon).on('error', error => console.error(`Watching ${progressFolder} failed:`, error))

@@ -5,6 +5,6 @@ disable-model-invocation: true
 allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/launcher/autostart.mjs" *)
 ---
 
-!`node "${CLAUDE_PLUGIN_ROOT}/launcher/autostart.mjs" "${CLAUDE_PLUGIN_DATA}" $ARGUMENTS`
+!`node "${CLAUDE_PLUGIN_ROOT}/launcher/autostart.mjs" "${CLAUDE_PLUGIN_DATA}" "$ARGUMENTS"`
 
 Give the user the line above. Do nothing else.

@@ -47,6 +47,15 @@ test('a board of another version is replaced by this version', async () => {
   await oldBoardExit
 })
 
+test('an answer with a process id that is not positive is another program, never a board to stop', async () => {
+  for (const processId of [-1, 0]) {
+    const port = await findFreePort()
+    await startFakeServer(port, `JSON.stringify({ version: '${OLD_VERSION}', processId: ${processId} })`)
+
+    assert.deepEqual(await askPortHolder(port), { kind: 'other-program' }, `processId ${processId}`)
+  }
+})
+
 test('a board of this version is left alone', async () => {
   const port = await findFreePort()
   const first = await ensureBoard({ port })

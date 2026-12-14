@@ -25,7 +25,7 @@ function isBoardIdentity(answer) {
   if (typeof answer !== 'object' || answer === null) return false
 
   const { version, processId } = /** @type {Record<string, unknown>} */ (answer)
-  return typeof version === 'string' && Number.isInteger(processId)
+  return typeof version === 'string' && Number.isInteger(processId) && /** @type {number} */ (processId) > 0
 }
 
 /** @param {unknown} error */
