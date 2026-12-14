@@ -7,3 +7,6 @@ node_modules/
 # Raw vhs output still shows the Claude Code header and status lines; only the cropped images are committed.
 assets/tapes/*.gif
 assets/tapes/*.png
+
+# The project docs are a clone of the private chanto-docs repo, so they stay out of this public one.
+/docs/
