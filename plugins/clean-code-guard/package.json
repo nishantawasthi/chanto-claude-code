@@ -2,11 +2,16 @@
   "name": "clean-code-guard",
   "private": true,
   "description": "Hooks that hold Claude Code to the clean-code skill before and after it writes code.",
-  "type": "commonjs",
+  "type": "module",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "node --test \"hooks/*.test.js\""
+    "test": "node --test \"hooks/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "typescript": "^7.0.2"
   }
 }

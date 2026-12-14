@@ -1,24 +1,28 @@
-const { commentRangesOf, indentedBlockEndIndex, stripNonCode } = require('./clean-code-shared');
+import { commentRangesOf, indentedBlockEndIndex, stripNonCode } from './clean-code-shared.ts';
+import type { CommentMarker, TextSpan } from './clean-code-shared.ts';
+
+type LineBounds = { content: string, commentRanges: TextSpan[], lineStart: number, lineEnd: number };
+type SwallowedError = { line: number, text: string };
 
 const EMPTY_CATCH_BLOCK = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g;
 const IGNORING_PROMISE_CATCH = /\.catch\(\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>\s*(?:\{\s*\}|undefined\b|null\b)\s*\)/g;
 const PYTHON_EXCEPT = /^(\s*)except\b[^:]*:(.*)$/;
 const PYTHON_IGNORE_STATEMENT = /^(pass|\.\.\.)$/;
 
-function lineNumberAt(content, offset) {
+function lineNumberAt(content: string, offset: number): number {
   return content.slice(0, offset).split('\n').length;
 }
 
-function holdsComment(commentRanges, start, end) {
+function holdsComment(commentRanges: TextSpan[], start: number, end: number): boolean {
   return commentRanges.some(range => range.start < end && range.end > start);
 }
 
-function isCommentOnlyLine({ content, commentRanges, lineStart, lineEnd }) {
+function isCommentOnlyLine({ content, commentRanges, lineStart, lineEnd }: LineBounds): boolean {
   return commentRanges.some(range => range.start < lineEnd && range.end > lineStart
     && content.slice(lineStart, Math.max(range.start, lineStart)).trim() === '');
 }
 
-function openIndexOfBlockClosingAt(code, closeIndex) {
+function openIndexOfBlockClosingAt(code: string, closeIndex: number): number {
   let depth = 0;
 
   for (let index = closeIndex; index >= 0; index--) {
@@ -29,7 +33,7 @@ function openIndexOfBlockClosingAt(code, closeIndex) {
   return -1;
 }
 
-function isTryCatchClause(code, catchIndex) {
+function isTryCatchClause(code: string, catchIndex: number): boolean {
   const before = code.slice(0, catchIndex).trimEnd();
   if (!before.endsWith('}')) return false;
 
@@ -37,15 +41,15 @@ function isTryCatchClause(code, catchIndex) {
   return /\btry\s*$/.test(before.slice(0, Math.max(tryBlockOpenIndex, 0)));
 }
 
-function scriptHandlerSpans(content) {
+function scriptHandlerSpans(content: string): TextSpan[] {
   const codeOnly = stripNonCode(content, '//');
   const emptyCatchBlocks = [...codeOnly.matchAll(EMPTY_CATCH_BLOCK)].filter(match => isTryCatchClause(codeOnly, match.index));
   const matches = [...emptyCatchBlocks, ...codeOnly.matchAll(IGNORING_PROMISE_CATCH)];
   return matches.map(match => ({ start: match.index, end: match.index + match[0].length }));
 }
 
-function lineOffsetsOf(lines) {
-  const offsets = [];
+function lineOffsetsOf(lines: string[]): number[] {
+  const offsets: number[] = [];
   let offset = 0;
 
   for (const line of lines) {
@@ -55,7 +59,7 @@ function lineOffsetsOf(lines) {
   return offsets;
 }
 
-function isIgnoringBody(codeLines, exceptIndex, lastBodyIndex, inlineBody) {
+function isIgnoringBody(codeLines: string[], exceptIndex: number, lastBodyIndex: number, inlineBody: string): boolean {
   if (inlineBody) return PYTHON_IGNORE_STATEMENT.test(inlineBody);
   if (lastBodyIndex === exceptIndex) return false;
 
@@ -65,10 +69,10 @@ function isIgnoringBody(codeLines, exceptIndex, lastBodyIndex, inlineBody) {
     .every(statement => PYTHON_IGNORE_STATEMENT.test(statement));
 }
 
-function pythonHandlerSpans(content) {
+function pythonHandlerSpans(content: string): TextSpan[] {
   const codeLines = stripNonCode(content, '#').split('\n');
   const lineOffsets = lineOffsetsOf(content.split('\n'));
-  const spans = [];
+  const spans: TextSpan[] = [];
 
   for (const [index, line] of codeLines.entries()) {
     const exceptMatch = line.match(PYTHON_EXCEPT);
@@ -83,21 +87,21 @@ function pythonHandlerSpans(content) {
   return spans;
 }
 
-const HANDLER_SPANS_BY_MARKER = { '//': scriptHandlerSpans, '#': pythonHandlerSpans };
+const HANDLER_SPANS_BY_MARKER: Partial<Record<CommentMarker, (content: string) => TextSpan[]>> = { '//': scriptHandlerSpans, '#': pythonHandlerSpans };
 
 /**
  * A handler with a comment in it, on its lines, or alone on the line directly above is not reported:
  * the comment states why ignoring the error is correct.
  * A handler whose lines all appear in `existingLines` predates this write and is not reported either.
  */
-function findSwallowedErrors(content, marker, { existingLines = new Set() } = {}) {
+function findSwallowedErrors(content: string, marker: CommentMarker, { existingLines = new Set<string>() } = {}): SwallowedError[] {
   const handlerSpansOf = HANDLER_SPANS_BY_MARKER[marker];
   if (!handlerSpansOf) return [];
 
   const commentRanges = commentRangesOf(content, marker);
   const lines = content.split('\n');
   const lineOffsets = lineOffsetsOf(lines);
-  const hits = [];
+  const hits: SwallowedError[] = [];
 
   for (const { start, end } of handlerSpansOf(content)) {
     const startLine = lineNumberAt(content, start);
@@ -118,4 +122,4 @@ function findSwallowedErrors(content, marker, { existingLines = new Set() } = {}
   return hits.sort((first, second) => first.line - second.line);
 }
 
-module.exports = { findSwallowedErrors };
+export { findSwallowedErrors };

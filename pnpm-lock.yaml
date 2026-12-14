@@ -185,7 +185,14 @@ importers:
 
   .: {}
 
-  plugins/clean-code-guard: {}
+  plugins/clean-code-guard:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.18.0
+        version: 22.20.8
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
 
   plugins/session-board:
     devDependencies:

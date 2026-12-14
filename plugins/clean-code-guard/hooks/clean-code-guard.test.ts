@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// Self-check for clean-code-guard.js. Run: node clean-code-guard.test.js
-const assert = require('assert');
-const path = require('path');
-const { spawnSync } = require('child_process');
+// Self-check for clean-code-guard.ts. Run: node clean-code-guard.test.ts
+import assert from 'assert';
+import path from 'path';
+import { spawnSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import type { ToolInput } from './clean-code-shared.ts';
 
-const guard = path.join(__dirname, 'clean-code-guard.js');
+const guard = path.join(import.meta.dirname, 'clean-code-guard.ts');
 
-function run(toolName, toolInput, env = {}) {
+function run(toolName: string, toolInput: ToolInput, env: Record<string, string> = {}) {
   const result = spawnSync('node', [guard], {
     input: JSON.stringify({ tool_name: toolName, tool_input: toolInput }),
     encoding: 'utf8',
@@ -16,7 +19,7 @@ function run(toolName, toolInput, env = {}) {
   return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput.permissionDecisionReason : null;
 }
 
-const write = (file, content) => run('Write', { file_path: file, content });
+const write = (file: string, content: string) => run('Write', { file_path: file, content });
 
 const denied = [
   ['narration', 'a.ts', '// fetch the user\nconst user = await fetchUser(id)'],
@@ -30,18 +33,14 @@ const denied = [
   ['we narration', 'a.go', '// here we need to check the error\nif err != nil {}'],
   ['this function', 'a.py', 'def f():\n    """This function parses the config."""\n    pass'],
   ['sql', 'a.sql', '-- get all users\nSELECT * FROM users;'],
-  ['multiedit', null, null],
 ];
 
 for (const [name, file, content] of denied) {
-  if (name === 'multiedit') {
-    const reason = run('MultiEdit', { file_path: 'a.ts', edits: [{ old_string: 'x', new_string: 'y' }, { old_string: 'a', new_string: '// loop through the items\nfor (const item of items) {}' }] });
-    assert.ok(reason, 'multiedit should be denied');
-    continue;
-  }
   const reason = write(file, content);
   assert.ok(reason && reason.startsWith('clean-code:'), `should deny [${name}]: ${content}`);
 }
+const multiEditReason = run('MultiEdit', { file_path: 'a.ts', edits: [{ old_string: 'x', new_string: 'y' }, { old_string: 'a', new_string: '// loop through the items\nfor (const item of items) {}' }] });
+assert.ok(multiEditReason, 'multiedit should be denied');
 
 const allowed = [
   ['directive', 'a.ts', '// eslint-disable-next-line no-console\nconsole.log(1)'],
@@ -57,16 +56,12 @@ const allowed = [
   ['license', 'a.ts', '// Copyright 2026 Example Corp. Licensed under MIT.\nexport {}'],
   ['jsdoc contract', 'a.ts', '/**\n * @throws RangeError when amountCents is negative\n */\nfunction charge(amountCents: number) {}'],
   ['clean code', 'a.ts', 'export function isEligibleForRefund(order: Order) {\n  return order.priorRefundAttempts < MAX_REFUND_ATTEMPTS\n}'],
-  ['edit clean', null, null],
 ];
 
 for (const [name, file, content] of allowed) {
-  if (name === 'edit clean') {
-    assert.strictEqual(run('Edit', { file_path: 'a.ts', old_string: 'x', new_string: 'const users = await listUsers()' }), null);
-    continue;
-  }
   assert.strictEqual(write(file, content), null, `should allow [${name}]: ${content}`);
 }
+assert.strictEqual(run('Edit', { file_path: 'a.ts', old_string: 'x', new_string: 'const users = await listUsers()' }), null);
 
 const skipped = [
   ['markdown', 'README.md', '# Added\n- fetch the user'],
@@ -82,27 +77,24 @@ for (const [name, file, content] of skipped) {
 assert.strictEqual(run('Write', { file_path: 'a.ts', content: '// fetch the user\nfetchUser()' }, { CLEAN_CODE_GUARD: 'off' }), null, 'env bypass');
 assert.strictEqual(spawnSync('node', [guard], { input: 'not json', encoding: 'utf8' }).status, 0, 'bad input exits 0');
 
-
-const fs = require('fs');
-const os = require('os');
 const scratchDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'clean-code-guard-'));
 
-function reasonFor(file, content, env) {
+function reasonFor(file: string, content: string, env?: Record<string, string>) {
   return run('Write', { file_path: file, content }, env);
 }
 
-function assertDenied(label, file, content, expectedFragment) {
+function assertDenied(label: string, file: string, content: string, expectedFragment?: string) {
   const reason = reasonFor(file, content);
   assert.ok(reason, `should deny [${label}]`);
   if (expectedFragment) assert.ok(reason.includes(expectedFragment), `[${label}] reason lacks "${expectedFragment}":\n${reason}`);
 }
 
-function assertAllowed(label, file, content, env) {
+function assertAllowed(label: string, file: string, content: string, env?: Record<string, string>) {
   const reason = reasonFor(file, content, env);
   assert.strictEqual(reason, null, `should allow [${label}]:\n${reason}`);
 }
 
-const numberedLines = (count, makeLine) => Array.from({ length: count }, (_, index) => makeLine(index)).join('\n');
+const numberedLines = (count: number, makeLine: (index: number) => string) => Array.from({ length: count }, (_, index) => makeLine(index)).join('\n');
 
 const tsWall = `export async function closeMonth(orgId: string) {
 ${numberedLines(20, index => `  const ledgerTotal${index} = await ledger.totalFor(orgId, ${index});`)}
@@ -129,8 +121,8 @@ const expressWall = `router.post('/jobs', async (req: Request, res: Response) =>
   res.status(201);
   res.json(job);
 });`;
-const assignments = count => numberedLines(count, index => `    this.field${index} = field${index};`);
-const constructorOf = count => `class Job {\n  constructor(${numberedLines(count, index => `field${index}`).split('\n').join(', ')}) {\n${assignments(count)}\n  }\n}`;
+const assignments = (count: number) => numberedLines(count, index => `    this.field${index} = field${index};`);
+const constructorOf = (count: number) => `class Job {\n  constructor(${numberedLines(count, index => `field${index}`).split('\n').join(', ')}) {\n${assignments(count)}\n  }\n}`;
 
 assertDenied('wall ts', 'a.ts', tsWall, 'statements with no blank line');
 assertDenied('wall py', 'a.py', pythonWall, 'statements with no blank line');

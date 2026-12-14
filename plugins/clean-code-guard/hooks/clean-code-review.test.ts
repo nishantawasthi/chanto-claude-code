@@ -1,19 +1,19 @@
 #!/usr/bin/env node
-// Self-check for clean-code-track.js, clean-code-review.js, and the guard's skill-invoked check.
-// Run: node clean-code-review.test.js
+// Self-check for clean-code-track.ts, clean-code-review.ts, and the guard's skill-invoked check.
+// Run: node clean-code-review.test.ts
 
-const assert = require('assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { spawnSync } = require('child_process');
+import assert from 'assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { spawnSync } from 'child_process';
 
 const stateDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'clean-code-review-'));
 const sessionId = 'session-under-test';
 const stateFile = path.join(stateDirectory, `${sessionId}.jsonl`);
 
-function runHook(script, payload, env = {}) {
-  const hookRun = spawnSync('node', [path.join(__dirname, script)], {
+function runHook(script: string, payload: Record<string, unknown>, env: Record<string, string> = {}) {
+  const hookRun = spawnSync('node', [path.join(import.meta.dirname, script)], {
     input: JSON.stringify({ session_id: sessionId, ...payload }),
     encoding: 'utf8',
     env: { ...process.env, CLEAN_CODE_GUARD: '', CLEAN_CODE_STATE_DIR: stateDirectory, ...env },
@@ -22,12 +22,12 @@ function runHook(script, payload, env = {}) {
   return hookRun.stdout ? JSON.parse(hookRun.stdout) : null;
 }
 
-const codeLines = count => Array.from({ length: count }, (_, index) => `const total${index} = ${index};`).join('\n');
-const trackWrite = (filePath, lineCount, agentId) => runHook('clean-code-track.js', {
+const codeLines = (count: number) => Array.from({ length: count }, (_, index) => `const total${index} = ${index};`).join('\n');
+const trackWrite = (filePath: string, lineCount: number, agentId?: string) => runHook('clean-code-track.ts', {
   hook_event_name: 'PostToolUse', tool_name: 'Write', agent_id: agentId, tool_input: { file_path: filePath, content: codeLines(lineCount) },
 });
-const stop = (extraPayload = {}, env = {}) => runHook('clean-code-review.js', { hook_event_name: 'Stop', cwd: '/repo', ...extraPayload }, env);
-const subagentStop = agentId => runHook('clean-code-review.js', { hook_event_name: 'SubagentStop', agent_id: agentId });
+const stop = (extraPayload: Record<string, unknown> = {}, env: Record<string, string> = {}) => runHook('clean-code-review.ts', { hook_event_name: 'Stop', cwd: '/repo', ...extraPayload }, env);
+const subagentStop = (agentId: string) => runHook('clean-code-review.ts', { hook_event_name: 'SubagentStop', agent_id: agentId });
 
 trackWrite('/repo/src/billing.ts', 30);
 trackWrite('/repo/src/summary.tsx', 20);
@@ -38,7 +38,7 @@ assert.ok(firstStop.reason.includes('50 new lines in 2 files'), firstStop.reason
 assert.ok(firstStop.reason.includes(`${path.join('src', 'billing.ts')} (30)`), 'paths are shown relative to cwd');
 assert.ok(!firstStop.reason.includes('README'), 'markdown writes are not counted');
 assert.ok(firstStop.reason.includes('--scan "/repo/src/billing.ts" "/repo/src/summary.tsx"'), 'the stop asks for a scan of the files written');
-assert.ok(firstStop.reason.includes(`node "${path.join(__dirname, 'clean-code-guard.js')}" --scan`), 'the scan runs the guard from the plugin folder');
+assert.ok(firstStop.reason.includes(`node "${path.join(import.meta.dirname, 'clean-code-guard.ts')}" --scan`), 'the scan runs the guard from the plugin folder');
 assert.ok(!/re-read|typecheck|tests/i.test(firstStop.reason), 'the stop asks for no re-read and no rerun of the checks');
 assert.ok(firstStop.reason.includes('complete report to the caller'), 'the report still has to be the last message');
 assert.strictEqual(stop(), null, 'second stop is allowed');
@@ -49,8 +49,8 @@ trackWrite('/repo/src/small.ts', 10);
 assert.strictEqual(stop(), null, 'under the threshold no review is requested');
 assert.ok(!fs.existsSync(stateFile));
 
-const agentStateFile = agentId => path.join(stateDirectory, `${sessionId}.${agentId}.jsonl`);
-const eventsIn = filePath => fs.readFileSync(filePath, 'utf8').trim().split('\n').map(line => JSON.parse(line).event);
+const agentStateFile = (agentId: string) => path.join(stateDirectory, `${sessionId}.${agentId}.jsonl`);
+const eventsIn = (filePath: string) => fs.readFileSync(filePath, 'utf8').trim().split('\n').map(line => JSON.parse(line).event);
 
 trackWrite('/repo/src/agent-a.ts', 45, 'agent-a');
 trackWrite('/repo/src/agent-b.ts', 10, 'agent-b');
@@ -111,23 +111,23 @@ fs.rmSync(stateFile);
 
 const skillStateFile = path.join(stateDirectory, `${sessionId}.skill.jsonl`);
 const forgetSkill = () => fs.rmSync(skillStateFile, { recursive: true, force: true });
-const guardDenial = (extraPayload = {}, env = {}) => {
-  const guardOutput = runHook('clean-code-guard.js', {
+const guardDenial = (extraPayload: Record<string, unknown> = {}, env: Record<string, string> = {}) => {
+  const guardOutput = runHook('clean-code-guard.ts', {
     hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: '/repo/crm/billing.py', content: 'total_cents = 0\n' }, ...extraPayload,
   }, env);
   return guardOutput && guardOutput.hookSpecificOutput.permissionDecisionReason;
 };
-const writeTo = (filePath, content, extraPayload = {}) => guardDenial({ tool_input: { file_path: filePath, content }, ...extraPayload });
-const invokeSkill = (skillName, agentId) => runHook('clean-code-track.js', {
+const writeTo = (filePath: string, content: string, extraPayload: Record<string, unknown> = {}) => guardDenial({ tool_input: { file_path: filePath, content }, ...extraPayload });
+const invokeSkill = (skillName: string, agentId?: string) => runHook('clean-code-track.ts', {
   hook_event_name: 'PostToolUse', tool_name: 'Skill', agent_id: agentId, tool_input: { skill: skillName },
 });
-const startSession = source => spawnSync('node', [path.join(__dirname, 'clean-code-activate.js')], {
+const startSession = (source: string) => spawnSync('node', [path.join(import.meta.dirname, 'clean-code-activate.ts')], {
   input: JSON.stringify({ session_id: sessionId, hook_event_name: 'SessionStart', source }),
   encoding: 'utf8',
   env: { ...process.env, CLEAN_CODE_GUARD: '', CLEAN_CODE_STATE_DIR: stateDirectory },
 });
-const startSubagent = agentId => runHook('clean-code-activate.js', { hook_event_name: 'SubagentStart', agent_id: agentId, agent_type: 'coder' });
-const promptReminder = () => runHook('clean-code-activate.js', { hook_event_name: 'UserPromptSubmit' });
+const startSubagent = (agentId: string) => runHook('clean-code-activate.ts', { hook_event_name: 'SubagentStart', agent_id: agentId, agent_type: 'coder' });
+const promptReminder = () => runHook('clean-code-activate.ts', { hook_event_name: 'UserPromptSubmit' });
 
 assert.strictEqual(guardDenial({ session_id: undefined }), null, 'without a session id the skill check is skipped');
 const firstDenial = guardDenial();
@@ -148,11 +148,12 @@ trackWrite('/repo/src/small.ts', 10);
 assert.strictEqual(stop(), null);
 assert.strictEqual(guardDenial(), null, 'the skill marker survives the end of a turn');
 
-for (const [label, recordInvocation] of [
+const invocationRecorders: [string, () => void][] = [
   ['directory-scoped skill name', () => invokeSkill('my-repo/tools:clean-code')],
   ['plugin skill name', () => invokeSkill('clean-code-guard:clean-code')],
-  ['typed slash command', () => runHook('clean-code-track.js', { hook_event_name: 'UserPromptExpansion', command_name: 'clean-code' })],
-]) {
+  ['typed slash command', () => runHook('clean-code-track.ts', { hook_event_name: 'UserPromptExpansion', command_name: 'clean-code' })],
+];
+for (const [label, recordInvocation] of invocationRecorders) {
   forgetSkill();
   recordInvocation();
   assert.strictEqual(guardDenial(), null, `${label} counts as invoked`);
@@ -169,7 +170,7 @@ assert.ok(guardDenial(), 'a subagent invocation does not cover the main agent');
 forgetSkill();
 const subagentBrief = startSubagent('agent-c').hookSpecificOutput.additionalContext;
 assert.ok(subagentBrief.includes('CLEAN-CODE ACTIVE'), 'a subagent start injects the brief');
-assert.ok(subagentBrief.includes(path.join(__dirname, '..', 'skills', 'clean-code', 'tests.md')), 'the brief points to the skill files in the plugin folder');
+assert.ok(subagentBrief.includes(path.join(import.meta.dirname, '..', 'skills', 'clean-code', 'tests.md')), 'the brief points to the skill files in the plugin folder');
 assert.ok(!subagentBrief.includes('CLAUDE_PLUGIN_ROOT'), 'the brief carries no unfilled placeholder');
 assert.strictEqual(guardDenial({ agent_id: 'agent-c' }), null, 'a subagent that received the brief is never denied');
 assert.ok(writeTo('/repo/crm/billing.py', 'tmp = 1\n', { agent_id: 'agent-c' }).includes('[names]'), 'content checks still run for a briefed subagent');
@@ -230,9 +231,9 @@ assert.ok(!fs.existsSync(skillStateFile), 'stale skill markers are removed with 
 fs.rmSync(stateDirectory, { recursive: true, force: true });
 
 const pluginDataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'clean-code-plugin-data-'));
-runHook('clean-code-track.js', { hook_event_name: 'PostToolUse', tool_name: 'Skill', tool_input: { skill: 'clean-code' } }, { CLEAN_CODE_STATE_DIR: '', CLAUDE_PLUGIN_DATA: pluginDataDirectory });
+runHook('clean-code-track.ts', { hook_event_name: 'PostToolUse', tool_name: 'Skill', tool_input: { skill: 'clean-code' } }, { CLEAN_CODE_STATE_DIR: '', CLAUDE_PLUGIN_DATA: pluginDataDirectory });
 assert.ok(fs.existsSync(path.join(pluginDataDirectory, 'state', `${sessionId}.skill.jsonl`)), 'state goes to the plugin data folder when no state folder is set');
 fs.rmSync(pluginDataDirectory, { recursive: true, force: true });
 
-assert.strictEqual(spawnSync('node', [path.join(__dirname, 'clean-code-review.js')], { input: 'not json' }).status, 0, 'bad input exits 0');
+assert.strictEqual(spawnSync('node', [path.join(import.meta.dirname, 'clean-code-review.ts')], { input: 'not json' }).status, 0, 'bad input exits 0');
 console.log('ok: review hook cases pass');

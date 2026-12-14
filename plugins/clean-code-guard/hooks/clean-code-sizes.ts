@@ -1,4 +1,9 @@
-const { commentMarkerFor, commentRangesOf, indentedBlockEndIndex, isTestFile, stripNonCode } = require('./clean-code-shared');
+import { commentMarkerFor, commentRangesOf, indentedBlockEndIndex, isTestFile, stripNonCode } from './clean-code-shared.ts';
+import type { CommentMarker } from './clean-code-shared.ts';
+
+type FunctionHeader = { name: string, start: number, bodyOpen: number };
+type FunctionSpan = { name: string, startIndex: number, endIndex: number };
+type SizeHit = { line: number, subject: string, lineCount: number, limit: number };
 
 const FILE_MAX_CODE_LINES = 500;
 const FUNCTION_MAX_CODE_LINES = 50;
@@ -19,7 +24,7 @@ const TYPE_LITERAL_BRACE_CONTEXT = /(?:[:|&<,(\[=]|=>|\b(?:is|asserts|extends|ke
 const PYTHON_DEF = /^(\s*)(?:async\s+)?def\s+(\w+)\s*\(/;
 const ANONYMOUS = '(anonymous)';
 
-function blankComments(content, marker) {
+function blankComments(content: string, marker: CommentMarker): string {
   let blanked = content;
   for (const { start, end } of commentRangesOf(content, marker)) {
     blanked = blanked.slice(0, start) + content.slice(start, end).replace(/[^\n]/g, ' ') + blanked.slice(end);
@@ -27,23 +32,23 @@ function blankComments(content, marker) {
   return blanked;
 }
 
-function blankBareStrings(content, marker) {
+function blankBareStrings(content: string, marker: CommentMarker): string {
   return marker === '#' ? content.replace(PYTHON_BARE_STRING, text => text.replace(/[^\n]/g, ' ')) : content;
 }
 
-function codeLineFlagsOf(content, marker) {
+function codeLineFlagsOf(content: string, marker: CommentMarker): boolean[] {
   return blankBareStrings(blankComments(content, marker), marker).split('\n').map(line => line.trim() !== '');
 }
 
-function countCodeLines(codeLineFlags, startIndex, endIndex) {
+function countCodeLines(codeLineFlags: boolean[], startIndex: number, endIndex: number): number {
   return codeLineFlags.slice(startIndex, endIndex + 1).filter(Boolean).length;
 }
 
-function isBrace(code, index, brace) {
+function isBrace(code: string, index: number, brace: string): boolean {
   return code[index] === brace && code[index - 1] !== '\\';
 }
 
-function matchingCloseIndex(code, openIndex, open, close) {
+function matchingCloseIndex(code: string, openIndex: number, open: string, close: string): number {
   let depth = 0;
 
   for (let index = openIndex; index < code.length; index++) {
@@ -54,22 +59,22 @@ function matchingCloseIndex(code, openIndex, open, close) {
   return -1;
 }
 
-function lineIndexAt(code, offset) {
+function lineIndexAt(code: string, offset: number): number {
   return code.slice(0, offset).split('\n').length - 1;
 }
 
-function assignedNameBefore(code, offset) {
+function assignedNameBefore(code: string, offset: number): string {
   const lineBefore = code.slice(Math.max(code.lastIndexOf('\n', offset - 1) + 1, offset - ASSIGNED_NAME_SEARCH_LENGTH), offset);
   const nameMatch = lineBefore.match(ASSIGNED_NAME);
   return nameMatch ? nameMatch[1] : ANONYMOUS;
 }
 
-function isTypeLiteralBrace(code, braceIndex) {
+function isTypeLiteralBrace(code: string, braceIndex: number): boolean {
   const before = code.slice(Math.max(0, braceIndex - 20), braceIndex).trimEnd();
   return TYPE_LITERAL_BRACE_CONTEXT.test(before);
 }
 
-function bodyOpenAfterReturnType(code, colonIndex) {
+function bodyOpenAfterReturnType(code: string, colonIndex: number): number {
   let index = colonIndex + 1;
 
   while (index < code.length) {
@@ -88,7 +93,7 @@ function bodyOpenAfterReturnType(code, colonIndex) {
   return -1;
 }
 
-function bodyOpenAfterParameters(code, parameterOpenIndex) {
+function bodyOpenAfterParameters(code: string, parameterOpenIndex: number): number {
   const parameterCloseIndex = matchingCloseIndex(code, parameterOpenIndex, '(', ')');
   if (parameterCloseIndex < 0) return -1;
 
@@ -97,12 +102,12 @@ function bodyOpenAfterParameters(code, parameterOpenIndex) {
   return code[nextIndex] === ':' ? bodyOpenAfterReturnType(code, nextIndex) : -1;
 }
 
-function blankRegexLiterals(code) {
-  return code.replace(REGEX_LITERAL, (text, lead, space) => lead + space + text.slice(lead.length + space.length).replace(/[^\n]/g, ' '));
+function blankRegexLiterals(code: string): string {
+  return code.replace(REGEX_LITERAL, (text: string, lead: string, space: string) => lead + space + text.slice(lead.length + space.length).replace(/[^\n]/g, ' '));
 }
 
-function scriptFunctionHeaders(code) {
-  const headers = [];
+function scriptFunctionHeaders(code: string): FunctionHeader[] {
+  const headers: FunctionHeader[] = [];
 
   for (const match of code.matchAll(FUNCTION_KEYWORD)) {
     const name = match[1] || assignedNameBefore(code, match.index);
@@ -121,9 +126,9 @@ function scriptFunctionHeaders(code) {
   return headers;
 }
 
-function scriptFunctionSpans(content) {
+function scriptFunctionSpans(content: string): FunctionSpan[] {
   const code = blankRegexLiterals(stripNonCode(content, '//'));
-  const spansByBodyOpen = new Map();
+  const spansByBodyOpen = new Map<number, FunctionSpan>();
 
   for (const { name, start, bodyOpen } of scriptFunctionHeaders(code)) {
     const bodyClose = bodyOpen < 0 ? -1 : matchingCloseIndex(code, bodyOpen, '{', '}');
@@ -133,7 +138,7 @@ function scriptFunctionSpans(content) {
   return [...spansByBodyOpen.values()];
 }
 
-function signatureEndIndex(codeLines, defIndex) {
+function signatureEndIndex(codeLines: string[], defIndex: number): number {
   let depth = 0;
 
   for (let index = defIndex; index < codeLines.length; index++) {
@@ -143,9 +148,9 @@ function signatureEndIndex(codeLines, defIndex) {
   return defIndex;
 }
 
-function pythonFunctionSpans(content) {
+function pythonFunctionSpans(content: string): FunctionSpan[] {
   const codeLines = stripNonCode(content, '#').split('\n');
-  const spans = [];
+  const spans: FunctionSpan[] = [];
 
   for (const [index, line] of codeLines.entries()) {
     const defMatch = line.match(PYTHON_DEF);
@@ -157,20 +162,20 @@ function pythonFunctionSpans(content) {
   return spans;
 }
 
-const FUNCTION_SPANS_BY_MARKER = { '//': scriptFunctionSpans, '#': pythonFunctionSpans };
+const FUNCTION_SPANS_BY_MARKER: Partial<Record<CommentMarker, (content: string) => FunctionSpan[]>> = { '//': scriptFunctionSpans, '#': pythonFunctionSpans };
 
 /**
  * Hits for a file past FILE_MAX_CODE_LINES and for each function past FUNCTION_MAX_CODE_LINES.
  * Test files are exempt from both, because describe blocks are long by nature. Only lines holding code count; blank and comment-only lines do not.
  * A nested function counts on its own and inside its parent.
  */
-function findOversized(filePath, content) {
+function findOversized(filePath: string, content: string): SizeHit[] {
   const marker = commentMarkerFor(filePath);
-  const functionSpansOf = FUNCTION_SPANS_BY_MARKER[marker];
-  if (!functionSpansOf || isTestFile(filePath)) return [];
+  const functionSpansOf = marker === null ? undefined : FUNCTION_SPANS_BY_MARKER[marker];
+  if (marker === null || !functionSpansOf || isTestFile(filePath)) return [];
 
   const codeLineFlags = codeLineFlagsOf(content, marker);
-  const hits = [];
+  const hits: SizeHit[] = [];
 
   const fileLineCount = countCodeLines(codeLineFlags, 0, codeLineFlags.length - 1);
   if (fileLineCount > FILE_MAX_CODE_LINES) {
@@ -185,4 +190,4 @@ function findOversized(filePath, content) {
   return hits.sort((first, second) => first.line - second.line);
 }
 
-module.exports = { findOversized, FILE_MAX_CODE_LINES, FUNCTION_MAX_CODE_LINES };
+export { findOversized, FILE_MAX_CODE_LINES, FUNCTION_MAX_CODE_LINES };

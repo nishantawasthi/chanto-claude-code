@@ -2,15 +2,24 @@
 // Always exits 0: a bug in this guard must never block real work.
 // Bypass for one session: CLEAN_CODE_GUARD=off claude. Comment checks only: CLEAN_CODE_GUARD=comments.
 
-const path = require('path');
-const {
-  commentMarkerFor, isTestFile, checksWalls, checksNames, newContentOf, readExisting,
-} = require('./clean-code-shared');
-const { findBadNames } = require('./clean-code-names');
-const { findWalls } = require('./clean-code-walls');
-const { findSwallowedErrors } = require('./clean-code-errors');
-const { findOversized } = require('./clean-code-sizes');
-const { skillEventsOf, appendSkillEvent } = require('./clean-code-track');
+import path from 'path';
+import { commentMarkerFor, isTestFile, checksWalls, checksNames, newContentOf, readExisting } from './clean-code-shared.ts';
+import { findBadNames } from './clean-code-names.ts';
+import { findWalls } from './clean-code-walls.ts';
+import { findSwallowedErrors } from './clean-code-errors.ts';
+import { findOversized } from './clean-code-sizes.ts';
+import { skillEventsOf, appendSkillEvent } from './clean-code-track.ts';
+import type { CommentMarker, HookPayload, TextEdit, ToolInput } from './clean-code-shared.ts';
+
+type SlopHit = { line: number, text: string, rule: string };
+type CommentLine = { trimmed: string, commentText: string };
+type CommentUnit = { firstLine: number, lines: CommentLine[] };
+type DenseComments = { line: number, commentCount: number, codeLineCount: number, allowance: number };
+type Snippet = { content: string, firstLine: number | null };
+
+const VIOLATION_CATEGORIES = ['comments', 'names', 'walls', 'density', 'errors'] as const;
+type ViolationCategory = typeof VIOLATION_CATEGORIES[number];
+type Violations = Record<ViolationCategory, string[]>;
 
 const MAX_SKILL_DENIALS = 3;
 // A subagent can be spawned without the Skill tool, so it is asked once and then let through.
@@ -35,7 +44,7 @@ const ALLOW = [
   /@(throws|deprecated|see|example|since|internal|remarks|template|typeparam|module|packageDocumentation)\b/,
 ];
 
-const DENY = [
+const DENY: [string, RegExp][] = [
   ['changelog', /^(added|removed|updated|changed|fixed|refactored|moved|renamed|modified|improved|cleaned up|tweaked|per review|as requested|now uses?|no longer)(:|\s|$)|^new(:|$)/],
   ['banner', /^[=\-*#_~]{4,}/],
   ['banner', /^[-=*#~\s]*(section|imports?|exports?|types?|interfaces?|helpers?|utils?|utilities|constants?|handlers?|main|end of\b.*|start of\b.*|begin|end|setup|teardown|config(uration)?|state|props|methods|public|private|api|logic|variables|functions)[-=*#~\s]*$/],
@@ -54,16 +63,16 @@ const DENY = [
 const PUNCTUATION_ONLY = /^[{}()[\];,\s]+$/;
 const SCRIPT_CODE_SHAPE = /^(?:(?:const|let|var)\s+[\w$[{]|(?:return|throw|await|yield)\b.*[;)]\s*$|(?:import|export)\s+(?:[{*]|.*\bfrom\b)|function\s*\*?\s*[\w$]*\s*\(|(?:if|for|while|switch|catch)\s*\(.*\)\s*\{?\s*$|class\s+[A-Z]\w*.*\{\s*$|(?:console|this|window|document|process)\.\w+|\}\s*(?:else|catch|finally)\b|[\w$.]+\s*=\s*[^=\s].*;\s*$|[\w$.]+\(.*\);?\s*$|<\/?[A-Z]\w*[\s>/])/;
 const PYTHON_CODE_SHAPE = /^(?:(?:def|class)\s+\w+.*:\s*$|for\s+\w+(?:\s*,\s*\w+)*\s+in\s+.+:\s*$|(?:if|elif|while)\s+[^:]*[=<>!()[\].][^:]*:\s*$|else:\s*$|import\s+[\w.]+\s*$|from\s+[\w.]+\s+import\b|(?:return|raise|yield)\s+.*[)\]]\s*$|print\(|(?:self|cls)\.\w+|\w+(?:\.\w+)*\s*=\s*(?:[\w.]+\(|[[{'"]|\d+\s*$|[\w.]+\s*$)|\w+(?:\.\w+)*\(.*\)\s*$)/;
-const CODE_SHAPE_BY_MARKER = { '//': SCRIPT_CODE_SHAPE, '#': PYTHON_CODE_SHAPE };
+const CODE_SHAPE_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = { '//': SCRIPT_CODE_SHAPE, '#': PYTHON_CODE_SHAPE };
 
-const COMMENT_LINE_START = { '//': /^(\/\/|\/\*|\*|\{\/\*)/, '#': /^(#|"""|''')/, '--': /^--/ };
+const COMMENT_LINE_START: Record<CommentMarker, RegExp> = { '//': /^(\/\/|\/\*|\*|\{\/\*)/, '#': /^(#|"""|''')/, '--': /^--/ };
 
 const STOP_WORDS = new Set(['the', 'a', 'an', 'this', 'that', 'of', 'to', 'for', 'by', 'and', 'or', 'with',
   'from', 'in', 'on', 'is', 'are', 'it', 'its', 'as', 'at', 'be', 'if', 'we', 'our', 'into', 'then',
   'return', 'returns', 'get', 'gets', 'set', 'sets', 'value', 'function', 'method', 'param', 'params',
   'given', 'using', 'new', 'current']);
 
-const INSTRUCTIONS = {
+const INSTRUCTIONS: Record<ViolationCategory, string> = {
   comments: 'Delete these comments, do not reword them to pass. A comment may only be: a why (business or legal ' +
     'constraint, non-obvious tradeoff), a workaround for a named external bug with link, a spec or ticket ' +
     'reference, a tool directive, or a docstring stating a contract the signature cannot ' +
@@ -84,11 +93,11 @@ const INSTRUCTIONS = {
     'saying why ignoring it is correct.',
 };
 
-function escapeRegex(text) {
+function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function commentTextOf(line, marker) {
+function commentTextOf(line: string, marker: CommentMarker): string | null {
   const trimmed = line.trim();
   const escaped = escapeRegex(marker);
   const leadingMatch = trimmed.match(new RegExp('^' + escaped + '[/!]?\\s?(.*)$'));
@@ -110,16 +119,16 @@ function commentTextOf(line, marker) {
   return trailingMatch ? trailingMatch[1] : null;
 }
 
-function normalize(text) {
+function normalize(text: string): string {
   return text.replace(/^[\s*\/!#\-=~>|:]+/, '').trim().toLowerCase();
 }
 
-function isAllowed(commentText, line) {
+function isAllowed(commentText: string, line: string): boolean {
   return ALLOW.some(pattern => pattern.test(commentText) || pattern.test(line));
 }
 
-function identifierTokens(codeLine) {
-  const tokens = new Set();
+function identifierTokens(codeLine: string): Set<string> {
+  const tokens = new Set<string>();
   for (const identifier of codeLine.match(/[A-Za-z_$][A-Za-z0-9_$]*/g) || []) {
     for (const part of identifier.split(/[_$]|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/)) {
       if (part) tokens.add(part.toLowerCase().replace(/s$/, ''));
@@ -128,10 +137,10 @@ function identifierTokens(codeLine) {
   return tokens;
 }
 
-function echoesNextCode(commentText, nextCodeLine) {
+function echoesNextCode(commentText: string, nextCodeLine: string | undefined): boolean {
   if (!nextCodeLine) return false;
 
-  const words = [...new Set(commentText.toLowerCase().replace(/@\w+/g, ' ').match(/[a-z][a-z0-9]*/g) || [])]
+  const words = [...new Set<string>(commentText.toLowerCase().replace(/@\w+/g, ' ').match(/[a-z][a-z0-9]*/g) || [])]
     .filter(word => !STOP_WORDS.has(word))
     .map(word => word.replace(/s$/, ''));
   if (words.length < 2) return false;
@@ -140,24 +149,24 @@ function echoesNextCode(commentText, nextCodeLine) {
   return words.every(word => tokens.has(word));
 }
 
-function looksLikeCommentedOutCode(commentText, marker) {
+function looksLikeCommentedOutCode(commentText: string, marker: CommentMarker): boolean {
   const trimmed = commentText.trim();
   if (trimmed.startsWith('@')) return false;
   if (PUNCTUATION_ONLY.test(trimmed)) return true;
 
   const codeShape = CODE_SHAPE_BY_MARKER[marker];
-  return Boolean(codeShape) && codeShape.test(trimmed);
+  return codeShape !== undefined && codeShape.test(trimmed);
 }
 
-function nextCodeLineAfter(lines, index, marker) {
+function nextCodeLineAfter(lines: string[], index: number, marker: CommentMarker): string | undefined {
   let next = index + 1;
   while (next < lines.length && (lines[next].trim() === '' || commentTextOf(lines[next], marker) !== null)) next++;
   return lines[next];
 }
 
-function findSlop(content, marker) {
+function findSlop(content: string, marker: CommentMarker): SlopHit[] {
   const lines = content.split('\n');
-  const hits = [];
+  const hits: SlopHit[] = [];
   let isInsideExample = false;
   let isInsideFence = false;
   let isInsideDoctest = false;
@@ -189,9 +198,9 @@ function findSlop(content, marker) {
   return hits;
 }
 
-function commentUnitsOf(lines, marker) {
-  const units = [];
-  let currentBlock = null;
+function commentUnitsOf(lines: string[], marker: CommentMarker): { units: CommentUnit[], codeLineCount: number } {
+  const units: CommentUnit[] = [];
+  let currentBlock: CommentUnit | null = null;
   let codeLineCount = 0;
 
   for (const [index, line] of lines.entries()) {
@@ -217,7 +226,7 @@ function commentUnitsOf(lines, marker) {
  * Reports one hit when a snippet of at least DENSITY_FLOOR_LINES code lines carries more than one comment per
  * CODE_LINES_PER_COMMENT lines. Allowlisted comments, docstrings, and comments that predate the write do not count.
  */
-function findDenseComments(content, marker, { existingLines = new Set() } = {}) {
+function findDenseComments(content: string, marker: CommentMarker, { existingLines = new Set<string>() } = {}): DenseComments[] {
   if ((process.env.CLEAN_CODE_DENSITY || '').toLowerCase() === 'off') return [];
 
   const { units, codeLineCount } = commentUnitsOf(content.split('\n'), marker);
@@ -235,14 +244,14 @@ function findDenseComments(content, marker, { existingLines = new Set() } = {}) 
   return [{ line: countedUnits[0].firstLine, commentCount: countedUnits.length, codeLineCount, allowance }];
 }
 
-function firstLineOf(existingContent, oldString) {
+function firstLineOf(existingContent: string, oldString?: string): number | null {
   const offset = oldString ? existingContent.indexOf(oldString) : -1;
   return offset < 0 ? null : existingContent.slice(0, offset).split('\n').length;
 }
 
-function snippetsOf(toolName, toolInput, existingContent) {
+function snippetsOf(toolName: string, toolInput: ToolInput, existingContent: string): Snippet[] {
   if (toolName === 'Edit' || toolName === 'MultiEdit') {
-    const edits = toolName === 'Edit' ? [toolInput] : toolInput.edits || [];
+    const edits: TextEdit[] = toolName === 'Edit' ? [toolInput] : toolInput.edits || [];
     return edits.map(edit => ({ content: edit.new_string || '', firstLine: firstLineOf(existingContent, edit.old_string) }));
   }
 
@@ -250,25 +259,25 @@ function snippetsOf(toolName, toolInput, existingContent) {
   return newContentOf(toolName, toolInput).map(content => ({ content, firstLine }));
 }
 
-function lineLabel(snippet, line) {
+function lineLabel(snippet: Snippet, line: number): string {
   return snippet.firstLine ? `L${snippet.firstLine + line - 1}` : `snippet L${line}`;
 }
 
-function rangeLabel(snippet, startLine, endLine) {
+function rangeLabel(snippet: Snippet, startLine: number, endLine: number): string {
   const prefix = snippet.firstLine ? '' : 'snippet ';
   const offset = snippet.firstLine ? snippet.firstLine - 1 : 0;
   return `${prefix}L${startLine + offset}-L${endLine + offset}`;
 }
 
-function existingContextOf(filePath, existingContent, marker) {
+function existingContextOf(filePath: string, existingContent: string, marker: CommentMarker) {
   const existingLines = new Set(existingContent.split('\n').map(line => line.trim()).filter(Boolean));
   const existingBadNames = checksNames(filePath) ? findBadNames(existingContent, marker).map(hit => hit.name) : [];
   return { existingLines, existingNames: new Set(existingBadNames) };
 }
 
-function findViolations(filePath, snippets, existingContent, { isCommentsOnly = false } = {}) {
+function findViolations(filePath: string, snippets: Snippet[], existingContent: string, { isCommentsOnly = false } = {}): Violations {
   const marker = commentMarkerFor(filePath);
-  const violations = { comments: [], names: [], walls: [], density: [], errors: [] };
+  const violations: Violations = { comments: [], names: [], walls: [], density: [], errors: [] };
   if (!marker) return violations;
 
   const { existingLines, existingNames } = existingContextOf(filePath, existingContent, marker);
@@ -286,7 +295,7 @@ function findViolations(filePath, snippets, existingContent, { isCommentsOnly = 
       }
     }
 
-    if (checksWalls(filePath) && !isTest) {
+    if (checksWalls(filePath) && marker !== '--' && !isTest) {
       for (const wall of findWalls(snippet.content, marker, { existingLines })) {
         violations.walls.push(`${rangeLabel(snippet, wall.startLine, wall.endLine)}: ${wall.statementCount} statements with no blank line`);
       }
@@ -303,8 +312,8 @@ function findViolations(filePath, snippets, existingContent, { isCommentsOnly = 
   return violations;
 }
 
-function denyReasonFor(filePath, violations) {
-  const presentCategories = Object.keys(violations).filter(category => violations[category].length);
+function denyReasonFor(filePath: string, violations: Violations): string | null {
+  const presentCategories = VIOLATION_CATEGORIES.filter(category => violations[category].length);
   if (presentCategories.length === 0) return null;
 
   const sections = presentCategories.map(category => {
@@ -323,7 +332,7 @@ function denyReasonFor(filePath, violations) {
  * Each denial is recorded before it is returned and denials are capped per scope, so a scope whose invocation
  * never gets recorded is not locked out. Any failure reads as "no denial".
  */
-function skillDenialFor(payload) {
+function skillDenialFor(payload: HookPayload): string | null {
   try {
     if (!payload.session_id) return null;
 
@@ -341,18 +350,18 @@ function skillDenialFor(payload) {
   }
 }
 
-function guardToolCall(input) {
+function guardToolCall(input: string): void {
   const guardMode = (process.env.CLEAN_CODE_GUARD || '').toLowerCase();
   if (guardMode === 'off') return;
 
-  const payload = JSON.parse(input.replace(/^﻿/, ''));
+  const payload: HookPayload = JSON.parse(input.replace(/^﻿/, ''));
   const toolInput = payload.tool_input || {};
   const filePath = toolInput.file_path || toolInput.notebook_path || toolInput.path || '';
   if (!commentMarkerFor(filePath)) return;
 
   const isCommentsOnly = guardMode === 'comments';
   const existingContent = readExisting(filePath);
-  const snippets = snippetsOf(payload.tool_name, toolInput, existingContent);
+  const snippets = snippetsOf(payload.tool_name || '', toolInput, existingContent);
   const violations = findViolations(filePath, snippets, existingContent, { isCommentsOnly });
   const reason = (!isCommentsOnly && skillDenialFor(payload)) || denyReasonFor(filePath, violations);
   if (!reason) return;
@@ -362,12 +371,12 @@ function guardToolCall(input) {
   }));
 }
 
-function scanFiles(filePaths) {
+function scanFiles(filePaths: string[]): number {
   let violationCount = 0;
 
   for (const filePath of filePaths) {
     const content = readExisting(filePath);
-    const violations = findViolations(path.resolve(filePath), [{ content, firstLine: 1 }], '');
+    const violations: Record<string, string[]> = findViolations(path.resolve(filePath), [{ content, firstLine: 1 }], '');
     violations.size = findOversized(path.resolve(filePath), content)
       .map(hit => `L${hit.line} ${hit.subject}: ${hit.lineCount} code lines (limit ${hit.limit})`);
 
@@ -379,7 +388,7 @@ function scanFiles(filePaths) {
   return violationCount;
 }
 
-if (require.main === module) {
+if (import.meta.main) {
   const scanFlagIndex = process.argv.indexOf('--scan');
   if (scanFlagIndex >= 0) {
     process.exit(scanFiles(process.argv.slice(scanFlagIndex + 1)) ? 1 : 0);
@@ -393,4 +402,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { findSlop, findDenseComments, findViolations, commentMarkerFor };
+export { findSlop, findDenseComments, findViolations, commentMarkerFor };

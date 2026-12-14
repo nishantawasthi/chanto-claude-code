@@ -6,27 +6,31 @@
 // once per run and a resumed agent is reviewed again. A subagent under the threshold is never reviewed by anyone:
 // its lines do not count toward the lead's review. Always exits 0.
 
-const fs = require('fs');
-const path = require('path');
-const { stateDirectory, stateFileFor } = require('./clean-code-track');
+import fs from 'fs';
+import path from 'path';
+import { stateDirectory, stateFileFor } from './clean-code-track.ts';
+import type { HookPayload } from './clean-code-shared.ts';
+
+type StateEntry = { t: number, agent: string | null, event?: string, file?: string, lines?: number };
+type WriteEntry = StateEntry & { file: string, lines: number };
 
 const DEFAULT_REVIEW_LINE_THRESHOLD = 40;
 const ENTRY_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 const STATE_FILE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_FILES_LISTED = 6;
-const guardScriptPath = path.join(__dirname, 'clean-code-guard.js');
+const guardScriptPath = path.join(import.meta.dirname, 'clean-code-guard.ts');
 
-function reviewLineThreshold() {
+function reviewLineThreshold(): number {
   return Number(process.env.CLEAN_CODE_REVIEW_LINES) || DEFAULT_REVIEW_LINE_THRESHOLD;
 }
 
-function readEntries(stateFile) {
+function readEntries(stateFile: string): StateEntry[] {
   const oldestAllowed = Date.now() - ENTRY_MAX_AGE_MS;
-  const entries = [];
+  const entries: StateEntry[] = [];
 
   for (const line of fs.readFileSync(stateFile, 'utf8').split('\n')) {
     try {
-      const entry = JSON.parse(line);
+      const entry: StateEntry = JSON.parse(line);
       if (entry.t >= oldestAllowed) entries.push(entry);
     } catch (error) {
       continue;
@@ -44,14 +48,14 @@ function removeStaleStateFiles() {
   }
 }
 
-function linesByFile(writes) {
-  const lineCounts = new Map();
+function linesByFile(writes: WriteEntry[]): [string, number][] {
+  const lineCounts = new Map<string, number>();
   for (const { file, lines } of writes) lineCounts.set(file, (lineCounts.get(file) || 0) + lines);
   return [...lineCounts.entries()].sort((first, second) => second[1] - first[1]);
 }
 
 /** The path relative to the working directory when the file is inside it, else the path as written. */
-function displayPathOf(file, workingDirectory) {
+function displayPathOf(file: string, workingDirectory?: string): string {
   if (!workingDirectory) return file;
 
   const relativePath = path.relative(workingDirectory, file);
@@ -59,7 +63,7 @@ function displayPathOf(file, workingDirectory) {
   return isInsideWorkingDirectory ? relativePath : file;
 }
 
-function checklistFor(writes, workingDirectory) {
+function checklistFor(writes: WriteEntry[], workingDirectory?: string): string {
   const fileLineCounts = linesByFile(writes);
   const totalLines = fileLineCounts.reduce((sum, [, lines]) => sum + lines, 0);
   const listedFiles = fileLineCounts.slice(0, MAX_FILES_LISTED).map(([file, lines]) => `  ${displayPathOf(file, workingDirectory)} (${lines})`);
@@ -75,10 +79,10 @@ function checklistFor(writes, workingDirectory) {
   ].join('\n');
 }
 
-function reviewBeforeStop(input) {
+function reviewBeforeStop(input: string): void {
   if ((process.env.CLEAN_CODE_GUARD || '').toLowerCase() === 'off') return;
 
-  const payload = JSON.parse(input.replace(/^﻿/, ''));
+  const payload: HookPayload = JSON.parse(input.replace(/^﻿/, ''));
   if (!payload.session_id) return;
 
   const stateFile = stateFileFor(payload.session_id, payload.agent_id);
@@ -88,7 +92,7 @@ function reviewBeforeStop(input) {
   const scope = payload.agent_id || null;
   const entries = readEntries(stateFile).filter(entry => entry.agent === scope);
   const isReviewRequested = entries.some(entry => entry.event === 'reviewRequested');
-  const pendingWrites = entries.filter(entry => entry.lines);
+  const pendingWrites = entries.filter((entry): entry is WriteEntry => Boolean(entry.lines));
   const pendingLineCount = pendingWrites.reduce((sum, entry) => sum + entry.lines, 0);
 
   if (isReviewRequested || pendingLineCount < reviewLineThreshold() || payload.stop_hook_active) {
@@ -104,7 +108,7 @@ function reviewBeforeStop(input) {
   process.stdout.write(JSON.stringify({ decision: 'block', reason: checklistFor(pendingWrites, payload.cwd) }));
 }
 
-if (require.main === module) {
+if (import.meta.main) {
   let input = '';
   process.stdin.on('data', chunk => { input += chunk; });
   process.stdin.on('end', () => {

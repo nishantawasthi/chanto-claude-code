@@ -1,19 +1,19 @@
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { spawnSync } = require('child_process');
-const { findOversized, FILE_MAX_CODE_LINES, FUNCTION_MAX_CODE_LINES } = require('./clean-code-sizes');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { spawnSync } from 'child_process';
+import { findOversized, FILE_MAX_CODE_LINES, FUNCTION_MAX_CODE_LINES } from './clean-code-sizes.ts';
 
-const statements = count => Array.from({ length: count }, (_, index) => `  const total${index} = ${index};`);
-const scriptFunction = (header, codeLineCount, extraBodyLines = []) =>
+const statements = (count: number) => Array.from({ length: count }, (_, index) => `  const total${index} = ${index};`);
+const scriptFunction = (header: string, codeLineCount: number, extraBodyLines: string[] = []) =>
   [header, ...extraBodyLines, ...statements(codeLineCount - 2), '}'].join('\n');
-const pythonFunction = codeLineCount =>
+const pythonFunction = (codeLineCount: number) =>
   ['def long_step():', ...Array.from({ length: codeLineCount - 1 }, (_, index) => `    total_${index} = ${index}`)].join('\n');
-const topLevelStatements = count => Array.from({ length: count }, (_, index) => `const total${index} = ${index};`).join('\n');
+const topLevelStatements = (count: number) => Array.from({ length: count }, (_, index) => `const total${index} = ${index};`).join('\n');
 
-const subjectsOf = (filePath, content) => findOversized(filePath, content).map(hit => hit.subject);
+const subjectsOf = (filePath: string, content: string) => findOversized(filePath, content).map(hit => hit.subject);
 
 test('a function one line past the limit is named with its start line', () => {
   const content = 'const first = 1;\n\n' + scriptFunction('function longStep() {', FUNCTION_MAX_CODE_LINES + 1);
@@ -131,7 +131,7 @@ test('the scan reports size hits and the write guard does not', () => {
   const content = topLevelStatements(FILE_MAX_CODE_LINES + 1);
   fs.writeFileSync(scanTarget, content);
 
-  const guard = path.join(__dirname, 'clean-code-guard.js');
+  const guard = path.join(import.meta.dirname, 'clean-code-guard.ts');
   const scanRun = spawnSync('node', [guard, '--scan', scanTarget], { encoding: 'utf8' });
   const guardRun = spawnSync('node', [guard], {
     input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: scanTarget, content } }),

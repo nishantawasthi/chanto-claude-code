@@ -1,12 +1,13 @@
-const test = require('node:test');
-const assert = require('node:assert');
-const path = require('path');
-const { spawnSync } = require('child_process');
-const { findSwallowedErrors } = require('./clean-code-errors');
+import test from 'node:test';
+import assert from 'node:assert';
+import path from 'path';
+import { spawnSync } from 'child_process';
+import { findSwallowedErrors } from './clean-code-errors.ts';
+import type { CommentMarker } from './clean-code-shared.ts';
 
-const guard = path.join(__dirname, 'clean-code-guard.js');
+const guard = path.join(import.meta.dirname, 'clean-code-guard.ts');
 
-function denialFor(filePath, content, env = {}) {
+function denialFor(filePath: string, content: string, env: Record<string, string> = {}) {
   const guardRun = spawnSync('node', [guard], {
     input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: filePath, content } }),
     encoding: 'utf8',
@@ -15,7 +16,7 @@ function denialFor(filePath, content, env = {}) {
   return guardRun.stdout ? JSON.parse(guardRun.stdout).hookSpecificOutput.permissionDecisionReason : null;
 }
 
-const hitLinesOf = (content, marker) => findSwallowedErrors(content, marker).map(hit => hit.line);
+const hitLinesOf = (content: string, marker: CommentMarker) => findSwallowedErrors(content, marker).map(hit => hit.line);
 
 const swallowingScripts = [
   ['bare catch', 'try { run(); } catch {}'],

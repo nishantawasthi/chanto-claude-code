@@ -4,11 +4,12 @@
 // Bypass for one session: CLEAN_CODE_GUARD=off claude
 // Claude Code fills in ${CLAUDE_PLUGIN_ROOT} only in a skill it loads itself, so this hook fills it in the brief.
 
-const fs = require('fs');
-const path = require('path');
-const { stateFileFor, skillStateFileFor, appendSkillEvent, skillEventsOf } = require('./clean-code-track');
+import fs from 'fs';
+import path from 'path';
+import { stateFileFor, skillStateFileFor, appendSkillEvent, skillEventsOf } from './clean-code-track.ts';
+import type { HookPayload } from './clean-code-shared.ts';
 
-const pluginRoot = path.join(__dirname, '..');
+const pluginRoot = path.join(import.meta.dirname, '..');
 const skillDirectory = path.join(pluginRoot, 'skills', 'clean-code');
 const briefPath = path.join(skillDirectory, 'SESSION-BRIEF.md');
 const skillPath = path.join(skillDirectory, 'SKILL.md');
@@ -25,7 +26,7 @@ const REMINDER =
   'directive / contract docstring). Hooks deny writes with shape names, statement walls, or slop ' +
   'comments: on rejection fix the code, never reword to slip past.';
 
-function pathUnderPluginRoot(_placeholder, tail) {
+function pathUnderPluginRoot(_placeholder: string, tail: string): string {
   return path.join(pluginRoot, tail);
 }
 
@@ -40,17 +41,17 @@ function briefText() {
   return REMINDER;
 }
 
-function clearReviewState(payload) {
-  if (!payload.session_id || !FRESH_SESSION_SOURCES.has(payload.source)) return;
+function clearReviewState(payload: HookPayload): void {
+  if (!payload.session_id || !FRESH_SESSION_SOURCES.has(payload.source || '')) return;
   fs.rmSync(stateFileFor(payload.session_id), { force: true });
 }
 
-function clearSkillState(payload) {
-  if (!payload.session_id || !SKILL_RELOAD_SOURCES.has(payload.source)) return;
+function clearSkillState(payload: HookPayload): void {
+  if (!payload.session_id || !SKILL_RELOAD_SOURCES.has(payload.source || '')) return;
   fs.rmSync(skillStateFileFor(payload.session_id), { force: true });
 }
 
-function recordBriefInjected(payload) {
+function recordBriefInjected(payload: HookPayload): void {
   if (!payload.session_id) return;
 
   try {
@@ -60,14 +61,14 @@ function recordBriefInjected(payload) {
   }
 }
 
-function hasRulesInContext(payload) {
+function hasRulesInContext(payload: HookPayload): boolean {
   if (!payload.session_id) return false;
 
   const eventNames = skillEventsOf(payload);
   return eventNames.includes('skillInvoked') || eventNames.includes('briefInjected');
 }
 
-function activationOutputFor(payload) {
+function activationOutputFor(payload: HookPayload): string {
   const event = payload.hook_event_name || 'SessionStart';
 
   if (event === 'UserPromptSubmit') {
@@ -92,7 +93,7 @@ process.stdin.on('data', chunk => { input += chunk; });
 process.stdin.on('end', () => {
   if ((process.env.CLEAN_CODE_GUARD || '').toLowerCase() === 'off') process.exit(0);
 
-  let payload = {};
+  let payload: HookPayload = { session_id: '' };
   try { payload = JSON.parse(input.replace(/^﻿/, '')); } catch (error) { /* SessionStart output needs no payload */ }
 
   try {

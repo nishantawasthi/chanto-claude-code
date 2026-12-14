@@ -1,4 +1,9 @@
-const { stripNonCode } = require('./clean-code-shared');
+import { stripNonCode } from './clean-code-shared.ts';
+import type { CommentMarker } from './clean-code-shared.ts';
+
+type DeclaredName = { name: string, position: string };
+type Declaration = DeclaredName & { offset: number };
+type BadName = DeclaredName & { line: number };
 
 const SHAPE_NAMES = new Set(['data', 'temp', 'tmp', 'val', 'res', 'result', 'obj', 'arr', 'item', 'thing',
   'stuff', 'helper', 'foo', 'info']);
@@ -39,12 +44,12 @@ const DATA_PARAMETER_METHODS = new Set(['to_internal_value', 'run_validation', '
   'get_success_headers', 'value_from_datadict']);
 const MANAGER_BASE_CLASS = /Manager\b/;
 
-function isShapeName(name) {
+function isShapeName(name: string): boolean {
   if (SHAPE_NAMES.has(name)) return true;
   return BAD_SUFFIX.test(name) && !DOMAIN_TERM_ENDING.test(name) && !CONVERTER_NAME.test(name);
 }
 
-function lineStartsOf(text) {
+function lineStartsOf(text: string): number[] {
   const starts = [0];
   for (let offset = 0; offset < text.length; offset++) {
     if (text[offset] === '\n') starts.push(offset + 1);
@@ -52,7 +57,7 @@ function lineStartsOf(text) {
   return starts;
 }
 
-function lineNumberAt(lineStarts, offset) {
+function lineNumberAt(lineStarts: number[], offset: number): number {
   let low = 0;
   let high = lineStarts.length - 1;
   while (low < high) {
@@ -63,8 +68,8 @@ function lineNumberAt(lineStarts, offset) {
   return low + 1;
 }
 
-function splitTopLevel(text) {
-  const pieces = [];
+function splitTopLevel(text: string): string[] {
+  const pieces: string[] = [];
   let depth = 0;
   let pieceStart = 0;
 
@@ -83,8 +88,8 @@ function splitTopLevel(text) {
   return pieces.map(piece => piece.trim()).filter(Boolean);
 }
 
-function matchingCloseOf(text, openOffset) {
-  const pairs = { '(': ')', '{': '}', '[': ']' };
+function matchingCloseOf(text: string, openOffset: number): number {
+  const pairs: Record<string, string> = { '(': ')', '{': '}', '[': ']' };
   const opener = text[openOffset];
   let depth = 0;
 
@@ -96,8 +101,8 @@ function matchingCloseOf(text, openOffset) {
   return -1;
 }
 
-function namesInObjectPattern(inner) {
-  const names = [];
+function namesInObjectPattern(inner: string): DeclaredName[] {
+  const names: DeclaredName[] = [];
   for (const piece of splitTopLevel(inner)) {
     const rest = piece.match(/^\.\.\.([A-Za-z_$][\w$]*)/);
     const shorthand = piece.match(/^([A-Za-z_$][\w$]*)\s*(?:=.*)?$/s);
@@ -108,16 +113,16 @@ function namesInObjectPattern(inner) {
   return names;
 }
 
-function namesInArrayPattern(inner) {
+function namesInArrayPattern(inner: string): DeclaredName[] {
   return splitTopLevel(inner)
     .map(piece => piece.match(/^(?:\.\.\.)?([A-Za-z_$][\w$]*)/))
-    .filter(Boolean)
+    .filter(match => match !== null)
     .map(match => ({ name: match[1], position: 'array destructuring' }));
 }
 
-function namesInParameterList(inner) {
-  const names = [];
-  let previousName = null;
+function namesInParameterList(inner: string): DeclaredName[] {
+  const names: DeclaredName[] = [];
+  let previousName: string | null = null;
 
   for (const rawPiece of splitTopLevel(inner)) {
     const piece = rawPiece.replace(/^\.\.\./, '').replace(PARAMETER_MODIFIERS, '');
@@ -137,14 +142,14 @@ function namesInParameterList(inner) {
     }
 
     const name = (piece.match(IDENTIFIER) || [])[0];
-    const isExpressResponse = name === 'res' && EXPRESS_REQUEST_NAMES.has(previousName);
+    const isExpressResponse = name === 'res' && EXPRESS_REQUEST_NAMES.has(previousName ?? '');
     if (name && name !== 'this' && !isExpressResponse) names.push({ name, position: 'parameter' });
-    previousName = name;
+    previousName = name ?? null;
   }
   return names;
 }
 
-function isParameterList(code, openOffset, closeOffset) {
+function isParameterList(code: string, openOffset: number, closeOffset: number): boolean {
   const lineStart = code.lastIndexOf('\n', openOffset) + 1;
   const textBefore = code.slice(lineStart, openOffset);
   const textAfter = code.slice(closeOffset + 1, closeOffset + 200);
@@ -156,7 +161,7 @@ function isParameterList(code, openOffset, closeOffset) {
   return Boolean(methodName) && !NOT_METHOD_NAMES.has(methodName) && BLOCK_AFTER_PARAMETERS.test(textAfter);
 }
 
-function* scriptDeclarations(code) {
+function* scriptDeclarations(code: string): Generator<Declaration> {
   for (const match of code.matchAll(DECLARATION)) {
     yield { offset: match.index, name: match[1], position: 'variable' };
   }
@@ -187,8 +192,8 @@ function* scriptDeclarations(code) {
   }
 }
 
-function bracketDepthByLine(code) {
-  const depths = [];
+function bracketDepthByLine(code: string): number[] {
+  const depths: number[] = [];
   let depth = 0;
 
   for (const line of code.split('\n')) {
@@ -201,19 +206,19 @@ function bracketDepthByLine(code) {
   return depths;
 }
 
-function pythonParameterNames(parameterList) {
+function pythonParameterNames(parameterList: string): string[] {
   return splitTopLevel(parameterList)
     .map(piece => (piece.replace(/^\*{1,2}/, '').match(IDENTIFIER) || [])[0])
-    .filter(Boolean);
+    .filter((name): name is string => Boolean(name));
 }
 
-function isFrameworkParameter(name, methodName) {
+function isFrameworkParameter(name: string, methodName: string | null): boolean {
   if (!methodName) return false;
   if (FRAMEWORK_METHOD_PARAMETERS.has(name)) return true;
   return name === 'data' && DATA_PARAMETER_METHODS.has(methodName);
 }
 
-function isManagerSubclass(code, classMatch) {
+function isManagerSubclass(code: string, classMatch: RegExpExecArray): boolean {
   const [declaration, className] = classMatch;
   if (!className.endsWith('Manager') || !declaration.endsWith('(')) return false;
 
@@ -222,7 +227,7 @@ function isManagerSubclass(code, classMatch) {
   return closeOffset >= 0 && MANAGER_BASE_CLASS.test(code.slice(openOffset + 1, closeOffset));
 }
 
-function* pythonDeclarations(code) {
+function* pythonDeclarations(code: string): Generator<Declaration> {
   const lineStarts = lineStartsOf(code);
   const depths = bracketDepthByLine(code);
 
@@ -253,7 +258,7 @@ function* pythonDeclarations(code) {
     const parameterNames = closeOffset < 0 ? [] : pythonParameterNames(code.slice(openOffset + 1, closeOffset));
     const methodName = PYTHON_RECEIVERS.has(parameterNames[0]) ? functionName : null;
 
-    if (!FRAMEWORK_METHOD_NAMES.has(methodName)) yield { offset: match.index, name: functionName, position: 'function' };
+    if (methodName === null || !FRAMEWORK_METHOD_NAMES.has(methodName)) yield { offset: match.index, name: functionName, position: 'function' };
 
     for (const name of parameterNames) {
       if (PYTHON_RECEIVERS.has(name) || isFrameworkParameter(name, methodName)) continue;
@@ -274,11 +279,11 @@ function* pythonDeclarations(code) {
  * Names listed in `existingNames` are the file's own convention and never reported; in test files `res` and
  * `result` are allowed.
  */
-function findBadNames(content, marker, { isTest = false, existingNames = new Set() } = {}) {
+function findBadNames(content: string, marker: CommentMarker, { isTest = false, existingNames = new Set<string>() } = {}): BadName[] {
   const code = stripNonCode(content, marker);
   const lineStarts = lineStartsOf(code);
   const declarations = marker === '#' ? pythonDeclarations(code) : scriptDeclarations(code);
-  const reported = new Map();
+  const reported = new Map<string, BadName>();
 
   for (const { offset, name, position } of declarations) {
     if (!isShapeName(name) || existingNames.has(name)) continue;
@@ -292,4 +297,4 @@ function findBadNames(content, marker, { isTest = false, existingNames = new Set
   return [...reported.values()].sort((first, second) => first.line - second.line);
 }
 
-module.exports = { findBadNames, isShapeName };
+export { findBadNames, isShapeName };

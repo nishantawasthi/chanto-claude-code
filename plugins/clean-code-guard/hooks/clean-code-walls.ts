@@ -1,8 +1,14 @@
+import type { ParsedMarker } from './clean-code-shared.ts';
+
+type LineKind = 'statement' | 'blank' | 'scaffolding';
+type StatementRun = { lines: string[], statementCount: number, firstLine: number, lastLine: number };
+type Wall = { startLine: number, endLine: number, statementCount: number };
+
 const WALL_MAX_RUN = 12;
 
-const COMMENT_START = { '//': /^(\/\/|\/\*|\*)/, '#': /^#/ };
+const COMMENT_START: Record<ParsedMarker, RegExp> = { '//': /^(\/\/|\/\*|\*)/, '#': /^#/ };
 const BARE_KEYWORD = /^(return|break|continue|pass|raise|yield|throw|await|debugger);?$/;
-const ENDS_MID_EXPRESSION = {
+const ENDS_MID_EXPRESSION: Record<ParsedMarker, RegExp> = {
   '//': /[([,]$|=>$|[=*&|?:]$|(?<!\+)\+$|(?<!-)-$/,
   '#': /[([,\\]$|[=*&|+-]$/,
 };
@@ -22,7 +28,7 @@ const SCAFFOLDING = [
   /^[\w$'"[\].-]+\??:\s/,
 ];
 
-function countUnescaped(line, quote) {
+function countUnescaped(line: string, quote: string): number {
   let count = 0;
   for (let offset = 0; offset < line.length; offset++) {
     if (line[offset] === '\\') offset++;
@@ -34,16 +40,16 @@ function countUnescaped(line, quote) {
   return count;
 }
 
-function isScaffolding(trimmed, marker) {
+function isScaffolding(trimmed: string, marker: ParsedMarker): boolean {
   if (COMMENT_START[marker].test(trimmed)) return true;
   if (SCAFFOLDING.some(rule => rule.test(trimmed))) return true;
   if (marker === '#' && PYTHON_BRANCH.test(trimmed)) return true;
   return JSX_ATTRIBUTE_OR_BARE_WORD.test(trimmed) && !BARE_KEYWORD.test(trimmed);
 }
 
-function* classifiedLines(content, marker) {
+function* classifiedLines(content: string, marker: ParsedMarker) {
   const multilineQuote = marker === '#' ? ['"""', "'''"] : ['`'];
-  let openQuote = null;
+  let openQuote: string | null = null;
   let previousTrimmed = '';
   let previousWasCaseLabel = false;
 
@@ -56,7 +62,7 @@ function* classifiedLines(content, marker) {
       if (isToggled && (openQuote === null || openQuote === quote)) openQuote = openQuote ? null : quote;
     }
 
-    let kind = 'statement';
+    let kind: LineKind = 'statement';
     if (trimmed === '') kind = 'blank';
     else if (startsInsideString) kind = 'scaffolding';
     else if (isScaffolding(trimmed, marker)) kind = 'scaffolding';
@@ -72,16 +78,16 @@ function* classifiedLines(content, marker) {
  * Finds runs of at least WALL_MAX_RUN statements with no blank line between them.
  * A run whose lines all appear in `existingLines` predates this write and is not reported.
  */
-function findWalls(content, marker, { existingLines = new Set() } = {}) {
-  const walls = [];
-  let run = { lines: [], statementCount: 0 };
+function findWalls(content: string, marker: ParsedMarker, { existingLines = new Set<string>() } = {}): Wall[] {
+  const walls: Wall[] = [];
+  let run: StatementRun = { lines: [], statementCount: 0, firstLine: 0, lastLine: 0 };
 
   const closeRun = () => {
     const isPreexisting = run.lines.every(trimmed => existingLines.has(trimmed));
     if (run.statementCount >= WALL_MAX_RUN && !isPreexisting) {
       walls.push({ startLine: run.firstLine, endLine: run.lastLine, statementCount: run.statementCount });
     }
-    run = { lines: [], statementCount: 0 };
+    run = { lines: [], statementCount: 0, firstLine: 0, lastLine: 0 };
   };
 
   for (const { line, trimmed, kind } of classifiedLines(content, marker)) {
@@ -100,4 +106,4 @@ function findWalls(content, marker, { existingLines = new Set() } = {}) {
   return walls;
 }
 
-module.exports = { findWalls, WALL_MAX_RUN };
+export { findWalls, WALL_MAX_RUN };
