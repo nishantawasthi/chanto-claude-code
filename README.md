@@ -1,10 +1,11 @@
-# chanto
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.svg">
+  <img alt="The word ちゃんと written stroke by stroke on four practice-sheet squares, with small red stroke numbers, then a red flower circle that a teacher gives for good work. Beside it: chanto, Claude Code plugins for careful, plain work. Below it: chanto means properly, the way it should be done." src="assets/header-light.svg" width="880">
+</picture>
 
 [![CI](https://github.com/nishantawasthi/chanto-claude-code/actions/workflows/ci.yml/badge.svg)](https://github.com/nishantawasthi/chanto-claude-code/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/nishantawasthi/chanto-claude-code)](https://github.com/nishantawasthi/chanto-claude-code/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](#license)
-
-Claude Code plugins for careful, plain work. *Chanto* (ちゃんと) is Japanese for "properly, the way it should be done".
 
 | Plugin | What it does | Needs Node |
 |---|---|:---:|
@@ -81,7 +82,19 @@ New versions load in the next session.
 
 A skill with coding rules, and hooks that enforce them. Before Claude first writes code in a session, the guard asks it to load the `clean-code-guard:clean-code` skill. After that it turns down any write that breaks a rule and names the lines.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/terminal-dark.svg">
+  <img alt="A Claude Code session. Claude writes a function with the vague names data and item and a comment that repeats the code. clean-code-guard turns the write down and marks the three lines. Claude renames them, drops the comment, and the write is saved." src="assets/terminal-light.svg" width="880">
+</picture>
+
+<details>
+<summary>The same in a recorded session</summary>
+
+<br>
+
 ![Claude saves a function with a comment that narrates the code and the names data and item. The guard turns the write down and names the lines, and Claude saves a fixed version.](assets/clean-code-guard.gif)
+
+</details>
 
 | Rule | Turned down when |
 |---|---|
@@ -186,4 +199,6 @@ The repo uses pnpm 12 and Node 22.18 or newer. Run `pnpm install` at the root on
 
 ## License
 
-MIT
+MIT, except the two header images, `assets/header-dark.svg` and `assets/header-light.svg`. Their stroke paths come from KanjiVG, so they are shared under CC BY-SA 3.0.
+
+<sub>Stroke order from <a href="https://kanjivg.tagaini.net">KanjiVG</a>, CC BY-SA 3.0.</sub>
