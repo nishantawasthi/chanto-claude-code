@@ -26,6 +26,8 @@ const swallowingScripts = [
   ['promise catch with empty block', 'load().catch(() => {});'],
   ['promise catch returning undefined', 'load().catch(() => undefined);'],
   ['promise catch returning null', 'load().catch((error) => null);'],
+  ['between jsx texts holding apostrophes', "const actions = <div><p>Don't</p><button onClick={() => { try { run(); } catch {} }}>it's</button></div>;"],
+  ['after jsx on the same line', 'const notice = <p>{name} ok</p>; try { run(); } catch {}'],
 ];
 
 for (const [shape, content] of swallowingScripts) {
