@@ -206,10 +206,10 @@ importers:
   plugins/session-board/web:
     devDependencies:
       '@sveltejs/vite-plugin-svelte':
-        specifier: ^7.3.3
+        specifier: 7.3.3
         version: 7.3.3(svelte@5.60.2)(vite@8.4.1(@types/node@22.20.8))
       svelte:
-        specifier: ^5.60.2
+        specifier: 5.60.2
         version: 5.60.2
       svelte-check:
         specifier: ^4.7.9
@@ -218,7 +218,7 @@ importers:
         specifier: ^6.0.0
         version: 6.0.3
       vite:
-        specifier: ^8.4.1
+        specifier: 8.4.1
         version: 8.4.1(@types/node@22.20.8)
 
   plugins/session-progress:
