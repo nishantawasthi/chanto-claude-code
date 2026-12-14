@@ -12,7 +12,7 @@ const TYPES_FIRST_LINE = Buffer.from('// Claude Code function hooks')
 const FRAME_READ_BYTES = 4_000_000
 const TYPES_MAX_BYTES = 64_000_000
 
-function decompressFrame(binary, frameStart) {
+function decompressFrame(binary: Buffer, frameStart: number) {
   try {
     return zstdDecompressSync(binary.subarray(frameStart, frameStart + FRAME_READ_BYTES), { maxOutputLength: TYPES_MAX_BYTES })
   } catch {
@@ -21,7 +21,7 @@ function decompressFrame(binary, frameStart) {
   }
 }
 
-function findModTypes(binary) {
+function findModTypes(binary: Buffer) {
   for (let frameStart = binary.indexOf(ZSTD_FRAME_START); frameStart !== -1; frameStart = binary.indexOf(ZSTD_FRAME_START, frameStart + 1)) {
     const frame = decompressFrame(binary, frameStart)
     if (frame?.subarray(0, TYPES_FIRST_LINE.length).equals(TYPES_FIRST_LINE)) return frame
@@ -30,7 +30,7 @@ function findModTypes(binary) {
   return undefined
 }
 
-const { version } = JSON.parse(readFileSync(join(CLAUDE_PACKAGE, 'package.json'), 'utf8'))
+const { version }: { version: string } = JSON.parse(readFileSync(join(CLAUDE_PACKAGE, 'package.json'), 'utf8'))
 const modTypes = findModTypes(readFileSync(join(CLAUDE_PACKAGE, 'bin', 'claude.exe')))
 if (modTypes === undefined) {
   console.error(`No mod API types found in the Claude Code ${version} binary.`)
