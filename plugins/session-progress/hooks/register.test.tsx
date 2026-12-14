@@ -38,7 +38,9 @@ const SHIP_UPDATE = {
 type AnsweredEngine = {
   files: Map<string, string>
   clock: MockClock
-  terminal: { windowName: string }
+  terminal: { windowName: string; cwd: string }
+  lockedFiles: Set<string>
+  toolDescriptions: string[]
   session: { id: string }
   holdNextWrite: () => () => void
   holdNextSessionId: () => () => void
@@ -66,7 +68,9 @@ function oneShotGate(): OneShotGate {
 
 function answerEngine(on: On, environment: Record<string, string> = {}): AnsweredEngine {
   const files = new Map<string, string>()
-  const terminal = { windowName: 'orders' }
+  const terminal = { windowName: 'orders', cwd: '/work/orders' }
+  const lockedFiles = new Set<string>()
+  const toolDescriptions: string[] = []
   const session = { id: SESSION_ID }
   const writeGate = oneShotGate()
   const sessionIdGate = oneShotGate()
@@ -82,9 +86,12 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
     await sessionIdGate.pass()
     return { value: answeredId }
   })
-  on('session.cwd', () => ({ value: '/work/orders' }))
+  on('session.cwd', () => ({ value: terminal.cwd }))
 
-  on('tool.register', () => ({ value: { tool: PROGRESS_TOOL } }))
+  on('tool.register', (_, e) => {
+    toolDescriptions.push(e.description)
+    return { value: { tool: PROGRESS_TOOL } }
+  })
   on('command.register', () => ({ value: { command: 'progress' } }))
 
   on('fs.list', () => ({
@@ -97,7 +104,9 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
     return { value: undefined }
   })
   on('fs.remove', (_, e) => {
-    if (!files.delete(e.path)) throw new Error(`remove ${e.path} failed: ENOENT`)
+    if (lockedFiles.has(e.path)) return { deny: `remove ${e.path} failed: EBUSY` }
+    if (!files.delete(e.path)) return { deny: `remove ${e.path} failed: ENOENT` }
+
     return { value: undefined }
   })
   on('process.run', (_, e) => {
@@ -110,6 +119,8 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
     files,
     clock,
     terminal,
+    lockedFiles,
+    toolDescriptions,
     session,
     holdNextWrite: writeGate.holdNext,
     holdNextSessionId: sessionIdGate.holdNext,
@@ -211,14 +222,14 @@ test('the heartbeat picks up a renamed tmux window', async ($, on) => {
   expect(storedEntry(files)?.sessionName).toBe('invoices')
 })
 
-test('the entry records the terminal pane the session runs in', async ($, on) => {
+test('the entry records the REX_BLOCK terminal block the session runs in', async ($, on) => {
   const { files } = answerEngine(on, { REX_BLOCK: 'block:01a2' })
   await startSession($)
 
   expect(storedEntry(files)?.rexBlock).toBe('block:01a2')
 })
 
-test('a session outside the terminal has no terminal pane', async ($, on) => {
+test('a session without REX_BLOCK has no terminal block', async ($, on) => {
   const { files } = answerEngine(on)
   await startSession($)
 
@@ -281,6 +292,45 @@ test('the progress file lands in CLAUDE_CONFIG_DIR when that is set', async ($, 
   await startSession($)
 
   expect([...files.keys()]).toEqual(['/config/claude/session-progress/session-1.json'])
+})
+
+test('the progress tool tells the model when to call it and what to send', async ($, on) => {
+  const { toolDescriptions } = answerEngine(on)
+
+  await startSession($)
+
+  expect(toolDescriptions).toEqual([
+    "Shows this session's task and its steps to the user. Call it once when the plan forms, then each time a step changes, and send the whole list each time.",
+  ])
+})
+
+test('a session in a Windows folder is named after that folder', async ($, on) => {
+  const { files, terminal } = answerEngine(on)
+  terminal.cwd = 'C:\\work\\orders'
+
+  await startSession($)
+
+  expect(storedEntry(files)?.sessionName).toBe('orders')
+})
+
+test('a gone session file that cannot be deleted is logged with the session id', async ($, on) => {
+  const { files, clock, lockedFiles } = answerEngine(on)
+  const crashedFile = `${PROGRESS_FOLDER}/crashed.json`
+  const debugLines: string[] = []
+  files.set(crashedFile, JSON.stringify({ sessionId: 'crashed', heartbeatAtMs: START_MS - 11 * 60_000 }))
+  lockedFiles.add(crashedFile)
+  on('ui.log', (_, e) => {
+    debugLines.push(`${e.to}: ${e.text}`)
+    return { value: undefined }
+  })
+
+  await startSession($)
+  await clock.advance(1)
+
+  expect(debugLines).toEqual([
+    expect.stringMatching(/^debug: session-progress could not delete the files of gone sessions for session session-1: .*crashed\.json failed: EBUSY$/),
+  ])
+  expect(files.has(crashedFile)).toBe(true)
 })
 
 test('ending the session removes its progress file', async ($, on) => {

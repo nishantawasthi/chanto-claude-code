@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, Timer } from 'claude-code'
+import type { EngineInterface, Hook, On, Register, Timer } from 'claude-code'
 
 import { formatBand } from './band-layout'
 import { sessionsNeedingYou, type NeedsYouSession } from './needs-you'
@@ -21,13 +21,16 @@ const NEEDS_YOU_REFRESH_MS = 10_000
 const BAND_BACKGROUND = '#282C37'
 const BAND_GAP_ROWS_ABOVE = 1
 const STEPS_PANE = 'session-progress-steps'
+const PATH_SEPARATORS = /[\\/]/
+const PROGRESS_TOOL_NAME = 'mcp__session-progress__progress'
 
 // A /clear or a resume puts another conversation in this process, so the timers keep running for it.
 const CONVERSATION_REPLACED_REASONS: ReadonlySet<string> = new Set(['clear', 'resume'])
 
 const PROGRESS_TOOL = {
   name: 'progress',
-  description: "Show this session's task and its steps to the user; send the whole list each time a step changes.",
+  description:
+    "Shows this session's task and its steps to the user. Call it once when the plan forms, then each time a step changes, and send the whole list each time.",
   isDeferred: false,
   inputSchema: {
     type: 'object',
@@ -53,7 +56,7 @@ const needsYouSessions = atom({ plugin: 'session-progress', key: 'needsYou' } as
 })
 
 async function describeTerminal($: EngineInterface): Promise<Pick<SessionEntry, 'sessionName' | 'tmuxTarget' | 'rexBlock'>> {
-  const folderName = (await $.session.cwd()).split('/').filter(Boolean).at(-1) ?? 'session'
+  const folderName = (await $.session.cwd()).split(PATH_SEPARATORS).filter(Boolean).at(-1) ?? 'session'
   const rexBlock = await $.env.get('REX_BLOCK')
   const rexFields = rexBlock === undefined ? {} : { rexBlock }
   const tmuxPane = await $.env.get('TMUX_PANE')
@@ -91,6 +94,7 @@ function writeLatestEntry($: EngineInterface): Promise<void> {
     const latestEntry = await read($, sessionEntry)
     if (latestEntry !== null && !endedSessionIds.has(latestEntry.sessionId)) await writeSessionEntry($, latestEntry)
   })
+  // The caller awaits queuedWrite and gets its error; the queue itself goes on to the next write.
   pendingWrite = queuedWrite.catch(() => undefined)
 
   return queuedWrite
@@ -137,55 +141,72 @@ async function refreshNeedsYou($: EngineInterface): Promise<void> {
   if (JSON.stringify(shown) !== JSON.stringify(needing)) await update($, needsYouSessions, () => needing)
 }
 
-function startNeedsYouRefresh($: EngineInterface): void {
-  needsYouRefresh?.cancel()
-  needsYouRefresh = $.clock.every(NEEDS_YOU_REFRESH_MS, () => void refreshNeedsYou($).catch(() => undefined))
+function logFailure($: EngineInterface, operation: string, sessionId: string, error: unknown): void {
+  const cause = error instanceof Error ? error.message : String(error)
+  $.ui.log(`session-progress could not ${operation} for session ${sessionId}: ${cause}`, { to: 'debug' })
 }
 
-export const register: Register = on => {
-  on('session.start', async ($, e, next) => {
-    await $.tool.register(PROGRESS_TOOL)
-    await $.command.register({
-      name: 'progress',
-      description: "Show this session's steps",
-    })
-    const sessionId = await $.session.id()
-    endedSessionIds.delete(sessionId)
-    await saveEntry($, entry => entry)
-    startHeartbeat($)
-    startNeedsYouRefresh($)
-
-    const started = await next(e)
-    void deleteGoneEntries($, sessionId, await $.clock.now()).catch(() => undefined)
-    void refreshNeedsYou($).catch(() => undefined)
-
-    return started
-  })
-
-  on('session.end', async ($, e, next) => {
-    const isConversationReplaced = CONVERSATION_REPLACED_REASONS.has(e.reason)
-    if (!isConversationReplaced) {
-      heartbeat?.cancel()
-      needsYouRefresh?.cancel()
-    }
-    endedSessionIds.add(e.sessionId)
-
-    await pendingWrite
-    await deleteSessionEntry($, e.sessionId)
-    if (!isConversationReplaced) return next(e)
-
-    await update($, sessionEntry, () => null)
-    const ended = await next(e)
-    await saveNextConversation($, e.sessionId)
-
-    return ended
-  })
-
-  on('tool.offer', { tool: 'mcp__session-progress__progress' }, ($, e, next) =>
-    e.agentId === undefined ? next(e) : { isOffered: false },
+async function refreshNeedsYouOrLog($: EngineInterface, startedSessionId: string): Promise<void> {
+  await refreshNeedsYou($).catch((error: unknown) =>
+    logFailure($, 'read the other sessions for the Needs you line', startedSessionId, error),
   )
+}
 
-  on('tool.run', { tool: 'mcp__session-progress__progress' }, async ($, e) => {
+// A /clear keeps this timer, so later failures are logged under the id of the conversation that started it.
+function startNeedsYouRefresh($: EngineInterface, startedSessionId: string): void {
+  needsYouRefresh?.cancel()
+  needsYouRefresh = $.clock.every(NEEDS_YOU_REFRESH_MS, () => void refreshNeedsYouOrLog($, startedSessionId))
+}
+
+const startSession: Hook<'session.start'> = async ($, e, next) => {
+  await $.tool.register(PROGRESS_TOOL)
+  await $.command.register({
+    name: 'progress',
+    description: "Show this session's steps",
+  })
+  const sessionId = await $.session.id()
+  endedSessionIds.delete(sessionId)
+  await saveEntry($, entry => entry)
+  startHeartbeat($)
+  startNeedsYouRefresh($, sessionId)
+
+  const started = await next(e)
+  void deleteGoneEntries($, sessionId, await $.clock.now()).catch((error: unknown) =>
+    logFailure($, 'delete the files of gone sessions', sessionId, error),
+  )
+  void refreshNeedsYouOrLog($, sessionId)
+
+  return started
+}
+
+const endSession: Hook<'session.end'> = async ($, e, next) => {
+  const isConversationReplaced = CONVERSATION_REPLACED_REASONS.has(e.reason)
+  if (!isConversationReplaced) {
+    heartbeat?.cancel()
+    needsYouRefresh?.cancel()
+  }
+  endedSessionIds.add(e.sessionId)
+
+  await pendingWrite
+  await deleteSessionEntry($, e.sessionId)
+  if (!isConversationReplaced) return next(e)
+
+  await update($, sessionEntry, () => null)
+  const ended = await next(e)
+  await saveNextConversation($, e.sessionId)
+
+  return ended
+}
+
+function registerSessionHooks(on: On): void {
+  on('session.start', startSession)
+  on('session.end', endSession)
+}
+
+function registerProgressTool(on: On): void {
+  on('tool.offer', { tool: PROGRESS_TOOL_NAME }, ($, e, next) => (e.agentId === undefined ? next(e) : { isOffered: false }))
+
+  on('tool.run', { tool: PROGRESS_TOOL_NAME }, async ($, e) => {
     if (e.agentId !== undefined) return { deny: 'progress belongs to the main session; a subagent call changes nothing.' }
 
     const progressUpdate = parseProgressUpdate(e)
@@ -198,24 +219,31 @@ export const register: Register = on => {
 
     return { result: `Shown: ${progressUpdate.task}, ${progressUpdate.steps.length} steps.` }
   })
+}
 
-  on('agent.spawn', async ($, e, next) => {
-    const spawned = await next(e)
-    const isReportedBack = e.workflow === undefined && e.isTeammate === undefined
-    if (spawned.deny !== undefined || spawned.agentId === undefined || !isReportedBack) return spawned
+const trackSpawnedAgent: Hook<'agent.spawn'> = async ($, e, next) => {
+  const spawned = await next(e)
+  const isReportedBack = e.workflow === undefined && e.isTeammate === undefined
+  if (spawned.deny !== undefined || spawned.agentId === undefined || !isReportedBack) return spawned
 
-    const agent = { id: spawned.agentId, agentType: e.subagentType, description: e.description, startedAtMs: await $.clock.now() }
-    await saveEntry($, entry => addRunningAgent(entry, agent))
+  const agent = { id: spawned.agentId, agentType: e.subagentType, description: e.description, startedAtMs: await $.clock.now() }
+  await saveEntry($, entry => addRunningAgent(entry, agent))
 
-    return spawned
-  })
+  return spawned
+}
 
-  on('agent.report', async ($, e, next) => {
-    await saveEntry($, entry => removeRunningAgent(entry, e.agentId))
+const dropReportedAgent: Hook<'agent.report'> = async ($, e, next) => {
+  await saveEntry($, entry => removeRunningAgent(entry, e.agentId))
 
-    return next(e)
-  })
+  return next(e)
+}
 
+function registerAgentHooks(on: On): void {
+  on('agent.spawn', trackSpawnedAgent)
+  on('agent.report', dropReportedAgent)
+}
+
+function registerTurnHooks(on: On): void {
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) await saveEntry($, entry => ({ ...entry, isBusy: true }))
 
@@ -227,13 +255,9 @@ export const register: Register = on => {
 
     return next(e)
   })
+}
 
-  on('command.run', { command: 'progress' }, async $ => {
-    await $.ui.open({ id: STEPS_PANE, title: 'Progress' })
-
-    return { text: 'Progress pane opened.' }
-  })
-
+function registerBand(on: On): void {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const entry = await read($, sessionEntry)
     const { bodyColumns, isWorking, maxRows } = e.props
@@ -266,6 +290,14 @@ export const register: Register = on => {
       </Box>
     )
   })
+}
+
+function registerStepsPane(on: On): void {
+  on('command.run', { command: 'progress' }, async $ => {
+    await $.ui.open({ id: STEPS_PANE, title: 'Progress' })
+
+    return { text: 'Progress pane opened.' }
+  })
 
   on('ui.render', { component: 'Pane', requestId: STEPS_PANE }, async ($, e) => {
     const lines = formatStepLines(await read($, sessionEntry), await $.clock.now(), e.props.bodyColumns)
@@ -279,5 +311,13 @@ export const register: Register = on => {
       </Box>
     )
   })
+}
 
+export const register: Register = on => {
+  registerSessionHooks(on)
+  registerProgressTool(on)
+  registerAgentHooks(on)
+  registerTurnHooks(on)
+  registerBand(on)
+  registerStepsPane(on)
 }
