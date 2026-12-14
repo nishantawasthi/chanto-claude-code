@@ -33,6 +33,8 @@ const denied = [
   ['we narration', 'a.go', '// here we need to check the error\nif err != nil {}'],
   ['this function', 'a.py', 'def f():\n    """This function parses the config."""\n    pass'],
   ['sql', 'a.sql', '-- get all users\nSELECT * FROM users;'],
+  ['after a regex holding quotes', 'a.ts', `const isQuote = /['"]/.test(char) // fetch the user's name`],
+  ['after jsx text holding an apostrophe', 'a.tsx', "const notice = <p>Don't panic</p> // fetch the user's name"],
 ];
 
 for (const [name, file, content] of denied) {
