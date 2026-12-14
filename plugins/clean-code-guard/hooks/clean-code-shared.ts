@@ -67,6 +67,7 @@ function commentMarkerFor(filePath: string): CommentMarker | null {
   if (SKIP_PATH.test(forwardSlashed(filePath))) return null;
 
   for (const [marker, extensions] of Object.entries(MARKER_BY_EXTENSION)) {
+    // Object.entries types its keys as string; these keys are the CommentMarker keys of MARKER_BY_EXTENSION.
     if (extensions.includes(extension)) return marker as CommentMarker;
   }
   return null;
@@ -111,20 +112,21 @@ const NON_CODE_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = {
   '//': /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g,
   '#': /"""[\s\S]*?"""|'''[\s\S]*?'''|#[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g,
 };
-const IMPORTS_BY_MARKER: Record<ParsedMarker, RegExp> = {
+const IMPORTS_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = {
   '//': /^[ \t]*import\b(?:[^;{}\n]*\{[^}]*\})?[^;\n]*;?/gm,
   '#': /^[ \t]*(?:from\s+\S+\s+)?import\b(?:[^\n(]*\([^)]*\))?[^\n]*/gm,
 };
 
-const COMMENT_OPENER_BY_MARKER: Record<ParsedMarker, RegExp> = { '//': /^\/[/*]/, '#': /^#/ };
+const COMMENT_OPENER_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = { '//': /^\/[/*]/, '#': /^#/ };
 
 /** Start and end offsets of each comment; a comment marker inside a string is not a comment. */
 function commentRangesOf(content: string, marker: CommentMarker): TextSpan[] {
   const nonCode = NON_CODE_BY_MARKER[marker];
-  if (!nonCode) return [];
+  const commentOpener = COMMENT_OPENER_BY_MARKER[marker];
+  if (!nonCode || !commentOpener) return [];
 
   return [...content.matchAll(nonCode)]
-    .filter(([text]) => COMMENT_OPENER_BY_MARKER[marker as ParsedMarker].test(text))
+    .filter(([text]) => commentOpener.test(text))
     .map(match => ({ start: match.index, end: match.index + match[0].length }));
 }
 
@@ -143,8 +145,10 @@ function indentedBlockEndIndex(codeLines: string[], headerIndex: number, headerI
 /** Replaces comments, strings, and import statements with spaces; line and column positions are preserved. */
 function stripNonCode(content: string, marker: CommentMarker): string {
   const nonCode = NON_CODE_BY_MARKER[marker];
-  if (!nonCode) return content;
-  return content.replace(nonCode, blankOut).replace(IMPORTS_BY_MARKER[marker as ParsedMarker], blankOut);
+  const imports = IMPORTS_BY_MARKER[marker];
+  if (!nonCode || !imports) return content;
+
+  return content.replace(nonCode, blankOut).replace(imports, blankOut);
 }
 
 export type { CommentMarker, ParsedMarker, TextSpan, TextEdit, ToolInput, HookPayload };
