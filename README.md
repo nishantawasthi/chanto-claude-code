@@ -150,7 +150,7 @@ An output style. Turn it on with `/output-style clear-replies:Clear replies`, or
 
 Ask Claude to set up or tidy a repo's docs. It loads the `agent-ready-docs:project-docs` skill and follows its layout.
 
-Two commands work on that layout. `/agent-ready-docs:where-are-we` shows every lane of the repo in one table: its state, its pull request and its next step. `/agent-ready-docs:handoff` saves where the work stands in the plan and prints a prompt to paste into a fresh session.
+Two commands work on that layout. `/agent-ready-docs:where-are-we` shows every line of work in the repo in one table, with its state, its pull request and its next step. `/agent-ready-docs:handoff` saves where the work stands in the plan and prints a prompt to paste into a fresh session.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-agent-ready-docs-dark.svg">

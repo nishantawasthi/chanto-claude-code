@@ -48,18 +48,21 @@ function blankOut(text: string): string {
 }
 
 /** A regex literal starts where an operand may, such as after `=`, `(` or `return`; a slash after a value is division. */
-const SLASH_NON_CODE = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|(?<=(?:^|[(,=:[!&|?{};]|\breturn)\s*)\/(?![/*>])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*/gm;
+const SLASH_NON_CODE = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|(?<=(?:^|[(,=:[!&|?{};]|\breturn)\s*)\/(?![/*>])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/(?!\/)[a-z]*/gm;
 const HASH_NON_CODE = /"""[\s\S]*?"""|'''[\s\S]*?'''|#[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g;
 const NON_CODE_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = { '//': SLASH_NON_CODE, '#': HASH_NON_CODE };
 
 /**
  * Text between JSX tags on one line, such as `Don't panic` in `<p>Don't panic</p>`, so its quotes and slashes are not
- * read as strings or comments. A tag never follows a name or a closing bracket, where a generic such as
- * `Promise<T>` does, and the text ends at a tag or a `{`. A backtick stays, so template literals still pair.
+ * read as strings or comments. Text inside a pair of matching tags always counts. Otherwise an opening tag never
+ * follows a name or a closing bracket, where a generic such as `Promise<T>` does, and the text ends at a tag or a
+ * `{`. The text stops before a ` //` comment, and a backtick stays, so template literals still pair.
  */
-const JSX_TEXT = /(?<=(?<![\w$)\]]\s*)(?:<[A-Za-z][\w.:-]*(?:=>|[^<>\n])*|<\/[A-Za-z][\w.:-]*\s*|<)>)[^<>{}`\n]+(?=<\/?[A-Za-z>]|\{)/;
+const JSX_TEXT_RUN = String.raw`(?:(?!\s\/[/*])[^<>{}\`\n])+`;
+const JSX_TEXT_IN_TAG_PAIR = String.raw`(?<=<(?<tag>[A-Za-z][\w.:-]*)(?:=>|[^<>\n])*>)${JSX_TEXT_RUN}(?=<\/\k<tag>\s*>)`;
+const JSX_TEXT_AFTER_TAG = String.raw`(?<=(?:(?<![\w$)\]]\s*)(?:<[A-Za-z][\w.:-]*(?:=>|[^<>\n])*|<)|<\/[A-Za-z][\w.:-]*\s*)>)${JSX_TEXT_RUN}(?=<\/?[A-Za-z>]|\{)`;
 const LITERAL_OR_COMMENT_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = {
-  '//': new RegExp(`${JSX_TEXT.source}|${SLASH_NON_CODE.source}`, 'gm'),
+  '//': new RegExp(`${JSX_TEXT_IN_TAG_PAIR}|${JSX_TEXT_AFTER_TAG}|${SLASH_NON_CODE.source}`, 'gm'),
   '#': HASH_NON_CODE,
 };
 const IMPORTS_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = {
