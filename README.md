@@ -1,36 +1,46 @@
 # chanto
 
+[![CI](https://github.com/nishantawasthi/chanto-claude-code/actions/workflows/ci.yml/badge.svg)](https://github.com/nishantawasthi/chanto-claude-code/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/nishantawasthi/chanto-claude-code)](https://github.com/nishantawasthi/chanto-claude-code/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](#license)
+
 Claude Code plugins for careful, plain work. *Chanto* (ちゃんと) is Japanese for "properly, the way it should be done".
 
-| Plugin | What it does |
-|---|---|
-| `clean-code-guard` | A coding rules skill, with hooks that stop vague names, comments that narrate the code, walls of code with no blank lines, and swallowed errors before Claude writes them |
-| `clear-replies` | An output style: short replies in plain words that lead with the answer and end with next actions |
-| `agent-ready-docs` | One docs layout for every repo, with a template for each file, so people and agents find each fact in one read |
-| `session-progress` | Shows the current task and its steps above the prompt, and writes them to one file per session |
-| `session-board` | A local web page with the progress of every running session. It needs `session-progress` |
+| Plugin | What it does | Needs Node |
+|---|---|:---:|
+| [`clean-code-guard`](#clean-code-guard) | Stops vague names, comments that narrate the code, walls of code and swallowed errors before Claude writes them | yes |
+| [`clear-replies`](#clear-replies) | Short replies in plain words that lead with the answer and end with next actions | no |
+| [`agent-ready-docs`](#agent-ready-docs) | One docs layout for every repo, so people and agents find each fact in one read | no |
+| [`session-progress`](#session-progress) | Shows the current task and its steps above the prompt | yes |
+| [`session-board`](#session-board) | A local web page with the progress of every running session | yes |
 
-Each plugin installs on its own. None of them starts anything in the background after an install.
+Each plugin installs on its own, and none starts anything in the background after an install.
 
-These steps are written so that a person or their Claude can follow them. If you are Claude helping someone install, ask which plugins they want, check Node first, then run the terminal commands below.
+> [!TIP]
+> These steps are written so that a person or their Claude can follow them. If you are Claude helping someone install, ask which plugins they want, check Node first, then run the commands below.
 
-## What you need
+<br>
 
-- [Claude Code](https://code.claude.com/docs/en/setup).
-- git.
-- Node.js 22.18 or newer, for `clean-code-guard`, `session-progress` and `session-board`. The current LTS release works. `clear-replies` and `agent-ready-docs` need no Node.
-
-Install Node:
-
-- macOS: `brew install node`, or the installer from [nodejs.org](https://nodejs.org).
-- Windows: `winget install OpenJS.NodeJS.LTS`, or the installer from nodejs.org. Open a new terminal afterwards so it finds `node`.
-- Linux: the version in your package manager is often older than 22.18. Use the binaries from nodejs.org or a version manager such as [fnm](https://github.com/Schniz/fnm).
-
-Check it with `node --version`. It should print `v22.18.0` or higher. On an older Node the plugins with code fail to load with `ERR_UNKNOWN_FILE_EXTENSION` and the `clean-code-guard` checks are off, so update Node.
+---
 
 ## Install
 
-The steps are the same on macOS, Windows and Linux. Add the marketplace once, then install the plugins you want. In a terminal:
+### 1. Check what you need
+
+- [Claude Code](https://code.claude.com/docs/en/setup) and git.
+- Node.js 22.18 or newer for the three plugins marked above. The current LTS release works.
+
+Run `node --version`. It should print `v22.18.0` or higher. On an older Node those plugins fail to load with `ERR_UNKNOWN_FILE_EXTENSION` and the guard's checks are off.
+
+| System | Install Node with |
+|---|---|
+| macOS | `brew install node`, or the installer from [nodejs.org](https://nodejs.org) |
+| Windows | `winget install OpenJS.NodeJS.LTS`, or the installer. Open a new terminal afterwards so it finds `node` |
+| Linux | The binaries from nodejs.org or a version manager such as [fnm](https://github.com/Schniz/fnm). Package managers often ship an older Node |
+
+### 2. Add the marketplace and the plugins
+
+The same on macOS, Windows and Linux. Install only the plugins you want:
 
 ```sh
 claude plugin marketplace add nishantawasthi/chanto-claude-code
@@ -41,59 +51,104 @@ claude plugin install session-progress@chanto
 claude plugin install session-board@chanto
 ```
 
-To stay on one release, add the marketplace with its tag, as `claude plugin marketplace add nishantawasthi/chanto-claude-code#v1.0.0`. Without a tag you get the newest commit on `main`.
+Inside a Claude Code session, the same commands work with a slash, as `/plugin install clean-code-guard@chanto`.
 
-Inside a Claude Code session the same commands work with a slash: `/plugin marketplace add nishantawasthi/chanto-claude-code`, then `/plugin install clean-code-guard@chanto`. Start a new session afterwards so the plugins load.
+### 3. Start a new session
 
-### Updates
+The plugins load in the next session.
 
-Claude Code updates plugins by itself only from Anthropic's own marketplaces, so new chanto releases do not arrive on their own. To turn that on, run `/plugin`, open the Marketplaces tab, pick `chanto` and turn on auto-update. To update by hand, run `/plugin marketplace update chanto`. Either way, the new versions load in the next session.
+<br>
 
-## Use each plugin
+---
 
-### clean-code-guard
+## Updates
 
-Its hooks work from the first session. Before Claude writes code for the first time in a session, the guard asks it to load the rules with the `clean-code-guard:clean-code` skill. After that, it turns down any write that breaks a rule and says which lines did.
+Claude Code updates plugins by itself only from Anthropic's own marketplaces, so new chanto releases do not arrive on their own.
+
+| You want | Do this |
+|---|---|
+| Automatic updates | Run `/plugin`, open the Marketplaces tab, pick `chanto` and turn on auto-update |
+| One update now | `claude plugin marketplace update chanto`, then `claude plugin update <plugin>@chanto` |
+| To stay on one release | Add the marketplace with a tag: `claude plugin marketplace add nishantawasthi/chanto-claude-code#v1.1.0` |
+
+New versions load in the next session.
+
+<br>
+
+---
+
+## clean-code-guard
+
+A skill with coding rules, and hooks that enforce them. Before Claude first writes code in a session, the guard asks it to load the `clean-code-guard:clean-code` skill. After that it turns down any write that breaks a rule and names the lines.
 
 ![Claude saves a function with a comment that narrates the code and the names data and item. The guard turns the write down and names the lines, and Claude saves a fixed version.](assets/clean-code-guard.gif)
 
+| Rule | Turned down when |
+|---|---|
+| Walls of code | 12 or more statements in a row with no blank line |
+| Vague names | A declaration is named `data`, `result`, `item` or similar, or ends in `Data`, `Info` or `Helper` |
+| Narrating comments | A comment narrates the code, a TODO has no owner, or code is commented out |
+| Swallowed errors | An empty `catch` or `except` has no comment saying why |
+| Long functions | A function passes 50 lines, blanks and comments not counted (JS, TS, Python) |
+| Big files | A file passes 500 lines |
+
+The last two are checked by a scan that Claude runs after it writes 40 or more new lines.
+
 A subagent gets a short brief of the rules when it starts. Agents that write no code start without it: `Explore`, `Plan`, `claude-code-guide`, `statusline-setup`, `researcher`, `ui-reviewer` and `web-fetch`.
 
-### clear-replies
+<br>
 
-Run `/output-style clear-replies:Clear replies`, or pick `clear-replies:Clear replies` under Output style in `/config`. Both save the choice for the current project, in `.claude/settings.local.json`. To use it in every project, add `"outputStyle": "clear-replies:Clear replies"` to `settings.json` in your Claude config folder.
+---
+
+## clear-replies
+
+An output style. Turn it on with `/output-style clear-replies:Clear replies`, or under Output style in `/config`. Both save it for the current project in `.claude/settings.local.json`. For every project, add `"outputStyle": "clear-replies:Clear replies"` to `settings.json` in your Claude config folder.
 
 ![The same question answered in the default style on the left and in Clear replies on the right. Clear replies opens with the answer, compares the two options in a table and ends with next actions.](assets/clear-replies-comparison.png)
 
-### agent-ready-docs
+<br>
+
+---
+
+## agent-ready-docs
 
 Ask Claude to set up or tidy a repo's docs. It loads the `agent-ready-docs:project-docs` skill and follows its layout.
 
 ![The docs of a demo repo: CLAUDE.md at the root, and a docs folder with README.md, start-here.md, architecture.md, decisions.md, open-work.md, and one dated spec and one dated plan.](assets/docs-layout.png)
 
-### session-progress
+<br>
 
-Claude reports its task and steps with the `progress` tool, and they show above the prompt. `/progress` lists every live session. Each session writes its steps to a file in `session-progress` inside your Claude config folder: `CLAUDE_CONFIG_DIR` when it is set, and `.claude` in your home folder otherwise.
+---
+
+## session-progress
+
+Claude reports its task and steps with the `progress` tool, and they show above the prompt. `/progress` lists every live session.
 
 ![Claude reports a task with five steps. The band above the prompt shows the task name, two of five steps done and the step in progress.](assets/session-progress-band.png)
 
-### session-board
+Each session writes its steps to one file in the `session-progress` folder inside your Claude config folder: `CLAUDE_CONFIG_DIR` when it is set, and `.claude` in your home folder otherwise.
 
-The board shows nothing without `session-progress`, because it reads the files that plugin writes.
+<br>
+
+---
+
+## session-board
+
+A page at http://127.0.0.1:4790 with every running session. It reads the files that `session-progress` writes, so it shows nothing without that plugin.
 
 ![The board with four sessions: one working with a coder agent, one waiting for an answer to a question, one in review and one done.](assets/session-board.png)
 
-- Start it with `/session-board:board`. It prints the address, which is http://127.0.0.1:4790 unless you set `BOARD_PORT`.
-- Stop it with `/session-board:stop`.
-- To start it with every session, run `/session-board:autostart on`. `/session-board:autostart off` turns that off again. It is off after an install.
-- Every account on the machine can read the board page, which shows each session's task and step titles.
+| Command | What it does |
+|---|---|
+| `/session-board:board` | Starts the board and prints its address |
+| `/session-board:stop` | Stops it |
+| `/session-board:autostart on` | Starts it with every session. Off after an install; `off` turns it off again |
 
-## Update
+Set `BOARD_PORT` to use another port. Every account on the machine can read the page, which shows each session's task and step titles.
 
-```sh
-claude plugin marketplace update chanto
-claude plugin update <plugin>@chanto
-```
+<br>
+
+---
 
 ## Uninstall
 
@@ -104,13 +159,30 @@ claude plugin uninstall <plugin>@chanto
 claude plugin marketplace remove chanto
 ```
 
+<br>
+
+---
+
 ## Tested on
 
-CI runs every plugin's tests on macOS, Ubuntu and Windows, with Node 22.18 and the current LTS. Claude Code itself loading these plugins has been tried on macOS only.
+| | macOS | Ubuntu | Windows |
+|---|:---:|:---:|:---:|
+| Tests in CI, Node 22.18 | ✅ | ✅ | ✅ |
+| Tests in CI, current Node LTS | | ✅ | |
+| Plugins loaded in Claude Code | ✅ | not yet | not yet |
 
-## Work on the plugins
+<details>
+<summary><b>Work on the plugins</b></summary>
+
+<br>
 
 The repo uses pnpm 12 and Node 22.18 or newer. Run `pnpm install` at the root once, then `pnpm test` and `pnpm run typecheck` in a plugin folder. `claude plugin validate .` at the root checks the marketplace.
+
+</details>
+
+<br>
+
+---
 
 ## License
 
