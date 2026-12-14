@@ -12,7 +12,7 @@ const pluginRoot = path.join(__dirname, '..');
 const skillDirectory = path.join(pluginRoot, 'skills', 'clean-code');
 const briefPath = path.join(skillDirectory, 'SESSION-BRIEF.md');
 const skillPath = path.join(skillDirectory, 'SKILL.md');
-const PLUGIN_ROOT_PLACEHOLDER = '${CLAUDE_PLUGIN_ROOT}';
+const PLUGIN_ROOT_WITH_TAIL = /\$\{CLAUDE_PLUGIN_ROOT\}([^\s`"']*)/g;
 const BANNER = 'CLEAN-CODE ACTIVE: rules below apply to every line of code written or edited in this session.\n\n';
 const FRESH_SESSION_SOURCES = new Set(['startup', 'clear']);
 // Compaction can drop the skill text from context, so the guard asks for it again before more code is written.
@@ -25,10 +25,14 @@ const REMINDER =
   'directive / contract docstring). Hooks deny writes with shape names, statement walls, or slop ' +
   'comments: on rejection fix the code, never reword to slip past.';
 
+function pathUnderPluginRoot(_placeholder, tail) {
+  return path.join(pluginRoot, tail);
+}
+
 function briefText() {
   for (const file of [briefPath, skillPath]) {
     try {
-      return fs.readFileSync(file, 'utf8').replace(/^---[\s\S]*?---\s*/, '').replaceAll(PLUGIN_ROOT_PLACEHOLDER, pluginRoot);
+      return fs.readFileSync(file, 'utf8').replace(/^---[\s\S]*?---\s*/, '').replaceAll(PLUGIN_ROOT_WITH_TAIL, pathUnderPluginRoot);
     } catch (error) {
       continue;
     }

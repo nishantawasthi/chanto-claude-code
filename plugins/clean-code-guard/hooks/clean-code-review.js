@@ -69,7 +69,7 @@ function checklistFor(writes, workingDirectory) {
   return [
     `clean-code scan before you stop: ${totalLines} new lines in ${fileLineCounts.length} files this turn.`,
     ...listedFiles,
-    `Run: node "${guardScriptPath}" --scan ${fileLineCounts.map(([file]) => file).join(' ')}`,
+    `Run: node "${guardScriptPath}" --scan ${fileLineCounts.map(([file]) => `"${file}"`).join(' ')}`,
     'Fix the lines the scan names. A size hit on a file or function you did not make grow goes to the project\'s open-work doc instead of being split now.',
     'Then end with your complete report to the caller, because only your last message reaches it. This scan is requested once per turn.',
   ].join('\n');

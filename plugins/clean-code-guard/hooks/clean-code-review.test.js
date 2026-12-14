@@ -37,7 +37,7 @@ assert.strictEqual(firstStop.decision, 'block', 'first stop after 50 code lines 
 assert.ok(firstStop.reason.includes('50 new lines in 2 files'), firstStop.reason);
 assert.ok(firstStop.reason.includes(`${path.join('src', 'billing.ts')} (30)`), 'paths are shown relative to cwd');
 assert.ok(!firstStop.reason.includes('README'), 'markdown writes are not counted');
-assert.ok(firstStop.reason.includes('--scan /repo/src/billing.ts /repo/src/summary.tsx'), 'the stop asks for a scan of the files written');
+assert.ok(firstStop.reason.includes('--scan "/repo/src/billing.ts" "/repo/src/summary.tsx"'), 'the stop asks for a scan of the files written');
 assert.ok(firstStop.reason.includes(`node "${path.join(__dirname, 'clean-code-guard.js')}" --scan`), 'the scan runs the guard from the plugin folder');
 assert.ok(!/re-read|typecheck|tests/i.test(firstStop.reason), 'the stop asks for no re-read and no rerun of the checks');
 assert.ok(firstStop.reason.includes('complete report to the caller'), 'the report still has to be the last message');
