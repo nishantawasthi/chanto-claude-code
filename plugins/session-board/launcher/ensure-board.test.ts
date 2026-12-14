@@ -4,7 +4,7 @@ import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
-import { askPortHolder } from '../launcher/board-server.mjs'
+import { askPortHolder } from './board-server.mjs'
 import { findFreePort, stopProcess, useEmptyConfigFolder } from '../test-support/board-processes.ts'
 
 const runFile = promisify(execFile)

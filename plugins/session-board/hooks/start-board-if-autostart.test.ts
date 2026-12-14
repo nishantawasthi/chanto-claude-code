@@ -12,7 +12,7 @@ import { findFreePort, stopProcess, useEmptyConfigFolder } from '../test-support
 
 const runFile = promisify(execFile)
 const HOOK_PATH = fileURLToPath(new URL('./start-board-if-autostart.mjs', import.meta.url))
-const AUTOSTART_PATH = fileURLToPath(new URL('../bin/autostart.mjs', import.meta.url))
+const AUTOSTART_PATH = fileURLToPath(new URL('../launcher/autostart.mjs', import.meta.url))
 const startedProcessIds: number[] = []
 
 useEmptyConfigFolder()

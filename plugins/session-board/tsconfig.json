@@ -22,7 +22,6 @@
     "server",
     "shared",
     "launcher",
-    "bin",
     "hooks",
     "page-build",
     "test-support",

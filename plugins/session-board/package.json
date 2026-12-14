@@ -12,8 +12,8 @@
     "dev:web": "npm --prefix web run dev",
     "build": "npm --prefix web run build && node page-build/stamp-page-sources.mjs",
     "start": "node server/main.ts",
-    "board": "node bin/ensure-board.mjs",
-    "test": "node --test \"server/**/*.test.ts\" \"launcher/**/*.test.ts\" \"bin/**/*.test.ts\" \"hooks/**/*.test.ts\" \"page-build/**/*.test.ts\" \"web/src/**/*.test.ts\"",
+    "board": "node launcher/ensure-board.mjs",
+    "test": "node --test \"server/**/*.test.ts\" \"launcher/**/*.test.ts\" \"hooks/**/*.test.ts\" \"page-build/**/*.test.ts\" \"web/src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit -p tsconfig.json && npm --prefix web run check"
   },
   "devDependencies": {

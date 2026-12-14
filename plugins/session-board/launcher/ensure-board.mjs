@@ -1,5 +1,5 @@
 import { boardPortFrom } from '../shared/board-port.mjs'
-import { ensureBoard } from '../launcher/board-server.mjs'
+import { ensureBoard } from './board-server.mjs'
 
 try {
   const { address } = await ensureBoard({ port: boardPortFrom(process.env) })

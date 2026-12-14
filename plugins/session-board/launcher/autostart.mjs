@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-import { autostartFlagPath } from '../launcher/autostart-flag.mjs'
+import { autostartFlagPath } from './autostart-flag.mjs'
 
 const [pluginDataFolder, choice = ''] = process.argv.slice(2)
 
