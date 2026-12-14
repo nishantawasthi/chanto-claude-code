@@ -1,9 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Hook, On, Register, Timer } from 'claude-code'
 
-import { formatBand } from './band-layout'
-import { sessionsNeedingYou, type NeedsYouSession } from './needs-you'
-import { deleteGoneEntries, deleteSessionEntry, readSessionEntries, writeSessionEntry } from './progress-files'
+import { formatBand } from '../band/band-layout'
+import { sessionsNeedingYou, type NeedsYouSession } from '../band/needs-you'
+import { deleteGoneEntries, deleteSessionEntry, readSessionEntries, writeSessionEntry } from '../progress/progress-files'
 import {
   addRunningAgent,
   applyProgressUpdate,
@@ -13,7 +13,7 @@ import {
   removeRunningAgent,
   STEP_STATES,
   type SessionEntry,
-} from './progress-model'
+} from '../progress/progress-model'
 
 const HEARTBEAT_MS = 30_000
 const NEEDS_YOU_REFRESH_MS = 10_000

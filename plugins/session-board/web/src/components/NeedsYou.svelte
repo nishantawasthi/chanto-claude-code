@@ -3,10 +3,10 @@
   import { fade } from 'svelte/transition'
 
   import type { BoardSession } from '../../../shared/board-session.ts'
-  import { board } from '../board.svelte.ts'
-  import { detail } from '../detail.svelte.ts'
-  import { fadeMs, moveMs } from '../motion.ts'
-  import { ALERT_ICONS, alertKindOf, blockedStepOf, currentStepOf, formatElapsed, GROUP_TITLES, nameOf } from '../session-facts.ts'
+  import { board } from '../state/board.svelte.ts'
+  import { detail } from '../state/detail.svelte.ts'
+  import { fadeMs, moveMs } from '../browser/motion.ts'
+  import { ALERT_ICONS, alertKindOf, blockedStepOf, currentStepOf, formatElapsed, GROUP_TITLES, nameOf } from '../facts/session-facts.ts'
   import Icon from './Icon.svelte'
 
   let { sessions, onopen }: { sessions: BoardSession[]; onopen: (sessionId: string) => void } = $props()

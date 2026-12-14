@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { board, currentTimelineEndMs, isFrozen } from '../board.svelte.ts'
-  import { formatClock } from '../session-facts.ts'
-  import { isHalfHour, labelledQuarterHoursOn, timelineShare } from '../timeline.ts'
+  import { board, currentTimelineEndMs, isFrozen } from '../state/board.svelte.ts'
+  import { formatClock } from '../facts/session-facts.ts'
+  import { isHalfHour, labelledQuarterHoursOn, timelineShare } from '../facts/timeline.ts'
 
   const endMs = $derived(currentTimelineEndMs())
 </script>

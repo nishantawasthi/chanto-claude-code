@@ -1,15 +1,15 @@
 <script lang="ts">
   import type { BoardSession, SessionGroup } from '../../shared/board-session.ts'
-  import { board } from './board.svelte.ts'
+  import { board } from './state/board.svelte.ts'
   import DetailPane from './components/DetailPane.svelte'
   import EmptyPage from './components/EmptyPage.svelte'
   import LowerSections from './components/LowerSections.svelte'
   import Masthead from './components/Masthead.svelte'
   import NeedsYou from './components/NeedsYou.svelte'
   import WorkingTable from './components/WorkingTable.svelte'
-  import { closeDetail, closeGoneDetail, detail, openDetail } from './detail.svelte.ts'
-  import { alertKindOf, blockedFirst, type Filter, needsYou } from './session-facts.ts'
-  import { showAlertsOnTab } from './tab-identity.ts'
+  import { closeDetail, closeGoneDetail, detail, openDetail } from './state/detail.svelte.ts'
+  import { alertKindOf, blockedFirst, type Filter, needsYou } from './facts/session-facts.ts'
+  import { showAlertsOnTab } from './browser/tab-identity.ts'
 
   const LOWER_GROUPS: SessionGroup[] = ['idle', 'done', 'stale']
   // The mod writes without a rename, so one read can miss a half written file; the next reread, 5 seconds on, finds it again.

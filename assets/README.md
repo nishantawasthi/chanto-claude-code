@@ -2,7 +2,7 @@
 
 ## Summary
 
-The five images in this folder show each plugin at work in a demo project. The tapes in `tapes/` record the terminal ones with [vhs](https://github.com/charmbracelet/vhs). Remake an image after a change that alters what it shows.
+The images in this folder show each plugin at work in a demo project. The tapes in `tapes/` record the terminal ones with [vhs](https://github.com/charmbracelet/vhs). The animated SVGs are drawn by hand, each in a light and a dark version. Remake an image after a change that alters what it shows.
 
 | Image | Made with |
 |---|---|
@@ -11,6 +11,10 @@ The five images in this folder show each plugin at work in a demo project. The t
 | `docs-layout.png` | `tapes/docs-layout.tape` |
 | `session-progress-band.png` | `tapes/session-progress-band.tape`, cropped |
 | `session-board.png` | A browser screenshot of the board with four made-up sessions |
+| `header-light.svg`, `header-dark.svg` | Hand-written SVG with CSS animation. The ちゃんと stroke paths come from KanjiVG, CC BY-SA 3.0, credited in the file and in the README |
+| `terminal-light.svg`, `terminal-dark.svg` | Hand-written SVG with CSS animation of a staged session, looping every 18 seconds |
+| `replies-*.svg`, `docs-*.svg`, `progress-*.svg`, `board-*.svg` | Hand-written SVG with CSS animation of a staged demo, each looping every 15 to 19 seconds. The board page has no light theme, so only the window frame changes in the light version |
+| `stats-*.svg` | Hand-written SVG cards of each plugin's numbers, taken from its code. Update a card when its plugin changes one of them |
 
 ## The demo folder
 

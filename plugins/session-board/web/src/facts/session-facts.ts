@@ -1,0 +1,73 @@
+import type { BoardSession, ProgressStep, SessionGroup, StepState } from '../../../shared/board-session.ts'
+
+const SECOND_MS = 1000
+
+export type AlertKind = 'blocked' | 'quiet'
+
+export type Filter = 'all' | SessionGroup
+
+export const STATE_WORDS: Record<StepState, string> = {
+  done: 'Done',
+  active: 'In progress',
+  review: 'In review',
+  fixing: 'Fixing',
+  waiting: 'Waiting',
+  blocked: 'Blocked',
+}
+
+export const GROUP_TITLES: Record<SessionGroup, string> = { working: 'Working', idle: 'Idle', done: 'Done', stale: 'Gone quiet' }
+
+const AGENT_ICONS: Record<string, string> = {
+  'ui-designer': 'a-ui-designer',
+  'ui-reviewer': 's-review',
+  coder: 'a-coder',
+  'code-reviewer': 'a-code-reviewer',
+  researcher: 'a-researcher',
+  'claude-code-guide': 'a-claude-code-guide',
+}
+
+export const agentIconOf = (agentType: string) => AGENT_ICONS[agentType] ?? 'a-general'
+
+export const ALERT_ICONS: Record<AlertKind, string> = { blocked: 's-blocked', quiet: 'i-stale' }
+
+export const nameOf = (session: BoardSession) => session.sessionName || session.sessionId.slice(0, 8)
+
+export const countDone = (session: BoardSession) => session.steps.filter(({ state }) => state === 'done').length
+
+export const blockedStepOf = (session: BoardSession) => session.steps.find(({ state }) => state === 'blocked')
+
+export const needsYou = (session: BoardSession) => session.group === 'stale' || (session.group !== 'done' && blockedStepOf(session) !== undefined)
+
+export const alertKindOf = (session: BoardSession): AlertKind => (session.group === 'stale' ? 'quiet' : 'blocked')
+
+const isBlockedAlert = (session: BoardSession) => needsYou(session) && alertKindOf(session) === 'blocked'
+
+/** Sessions that wait on a blocked step come first; everything else keeps its order. */
+export const blockedFirst = (sessions: BoardSession[]) => sessions.toSorted((a, b) => Number(isBlockedAlert(b)) - Number(isBlockedAlert(a)))
+
+/** The step started and not done, or else the first one still waiting. */
+export function currentStepOf(session: BoardSession): ProgressStep | undefined {
+  const startedStep = session.steps.find(({ state }) => state !== 'done' && state !== 'waiting')
+  return startedStep ?? session.steps.find(({ state }) => state === 'waiting')
+}
+
+export function formatElapsed(elapsedMs: number): string {
+  const totalSeconds = Math.max(0, Math.floor(elapsedMs / SECOND_MS))
+  const totalMinutes = Math.floor(totalSeconds / 60)
+  const hours = Math.floor(totalMinutes / 60)
+
+  if (hours > 0) return `${hours}h ${totalMinutes % 60}m`
+  if (totalMinutes > 0) return `${totalMinutes}m ${String(totalSeconds % 60).padStart(2, '0')}s`
+  return `${totalSeconds}s`
+}
+
+export function formatElapsedShort(elapsedMs: number): string {
+  const totalSeconds = Math.max(0, Math.floor(elapsedMs / SECOND_MS))
+  const totalMinutes = Math.floor(totalSeconds / 60)
+
+  if (totalMinutes >= 60) return `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`
+  if (totalMinutes > 0) return `${totalMinutes}m`
+  return `${totalSeconds}s`
+}
+
+export const formatClock = (atMs: number) => new Date(atMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
