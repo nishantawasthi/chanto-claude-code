@@ -45,6 +45,7 @@ const CODE_SHAPE_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = { '//': SCR
 
 const COMMENT_LINE_START: Record<CommentMarker, RegExp> = { '//': /^(\/\/|\/\*|\*|\{\/\*)/, '#': /^(#|"""|''')/, '--': /^--/ };
 const SLASH_COMMENT_LINE_START = /^(\/\/|\/\*|\*)/;
+const TRAILING_SLASH_COMMENT = /\s\/\/\s/;
 const JSX_COMMENT = /\{\/\*\s?((?:(?!\*\/)[^\n])*?)\s*\*\/\}/g;
 
 const STOP_WORDS = new Set(['the', 'a', 'an', 'this', 'that', 'of', 'to', 'for', 'by', 'and', 'or', 'with',
@@ -78,10 +79,23 @@ function commentTextOf(line: string, marker: CommentMarker): string | null {
   return trailingMatch ? trailingMatch[1] : null;
 }
 
+/** JSX comments in braces on a line of code, up to a trailing `//` comment, which may mention one as text. */
+function jsxCommentsOf(line: string): RegExpExecArray[] {
+  const jsxComments: RegExpExecArray[] = [];
+  let checkedUpTo = 0;
+
+  for (const jsxComment of line.matchAll(JSX_COMMENT)) {
+    if (TRAILING_SLASH_COMMENT.test(line.slice(checkedUpTo, jsxComment.index))) break;
+    jsxComments.push(jsxComment);
+    checkedUpTo = jsxComment.index + jsxComment[0].length;
+  }
+  return jsxComments;
+}
+
 /** Every comment on a line: a comment line, or each JSX comment in braces on a line of code and a trailing comment after the last one. */
 function commentTextsOf(line: string, marker: CommentMarker): string[] {
   const isJsxCandidate = marker === '//' && !SLASH_COMMENT_LINE_START.test(line.trim());
-  const jsxComments = isJsxCandidate ? [...line.matchAll(JSX_COMMENT)] : [];
+  const jsxComments = isJsxCandidate ? jsxCommentsOf(line) : [];
   if (jsxComments.length === 0) {
     const commentText = commentTextOf(line, marker);
     return commentText === null ? [] : [commentText];
@@ -188,7 +202,8 @@ function commentUnitsOf(lines: string[], marker: CommentMarker): { units: Commen
   for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();
     const commentLines = (trimmed === '' ? [] : commentTextsOf(line, marker)).map(commentText => ({ trimmed, commentText }));
-    const isCommentOnly = commentLines.length > 0 && COMMENT_LINE_START[marker].test(trimmed);
+    const hasCodeBesideJsxComment = trimmed.startsWith('{/*') && trimmed.replace(JSX_COMMENT, '').trim() !== '';
+    const isCommentOnly = commentLines.length > 0 && COMMENT_LINE_START[marker].test(trimmed) && !hasCodeBesideJsxComment;
 
     if (isCommentOnly) {
       if (!currentBlock) units.push(currentBlock = { firstLine: index + 1, lines: [] });

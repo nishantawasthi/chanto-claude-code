@@ -63,6 +63,7 @@ const allowed = [
   ['why with link', 'a.ts', '// Stripe returns 402 for soft declines, see https://stripe.com/docs/declines\nif (status === 402) retry()'],
   ['why', 'a.ts', '// EU VAT: threshold is per calendar year, not rolling 12 months\nconst isOverThreshold = revenue > VAT_THRESHOLD'],
   ['comment marker in a string after jsx text that follows an expression', 'a.tsx', "const notice = <p>{name} don't</p>, hint = 'x // fetch the user'"],
+  ['trailing comment that mentions a jsx comment', 'a.ts', 'const pattern = wrap(x); // matches {/* get the id */} blocks, see parser'],
   ['url in string', 'a.ts', 'const url = "https://x.example/api"'],
   ['css color', 'a.ts', 'const color = "#fff"'],
   ['floor div', 'a.py', 'half = total // 2'],
@@ -310,6 +311,7 @@ assert.strictEqual(run('Edit', { file_path: legacyFile, old_string: '  return re
 const editReason = run('Edit', { file_path: legacyFile, old_string: '  return res;', new_string: '  const tmp = res;\n  return tmp;' });
 assert.ok(editReason && editReason.includes('L3 tmp'), `edit reports absolute line:\n${editReason}`);
 
+assertDenied('names in a generic arrow function', 'a.ts', 'export const loadAll = <T,>(res: Array<T>, info: Map<string, T>) => res;', 'info');
 assertDenied('bare todo', 'a.ts', '// TODO: implement\nexport {}', 'ownerless todo');
 assertDenied('fixme python', 'a.py', '# FIXME later\nrows = []', 'ownerless todo');
 assertDenied('trailing hack', 'a.ts', 'retry() // HACK', 'ownerless todo');
