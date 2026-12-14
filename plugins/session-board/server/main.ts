@@ -1,4 +1,3 @@
-import { watch } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -12,6 +11,7 @@ import { isAllowedHost } from './allowed-host.ts'
 import { createBoardFeed } from './board-feed.ts'
 import { readBoardSessions } from './board-sessions.ts'
 import { progressFolderFrom } from './progress-folder.ts'
+import { createProgressWatch } from './progress-watch.ts'
 
 const BOARD_IDENTITY_PATH = '/__board/info'
 // Stale and hidden marks change with time alone, so the folder is read again even when nothing in it changed.
@@ -42,12 +42,11 @@ function refreshSoon() {
   settleTimer = setTimeout(boardFeed.refresh, WATCH_SETTLE_MS)
 }
 
-function watchProgressFolder() {
-  try {
-    watch(progressFolder, refreshSoon).on('error', error => console.error(`Watching ${progressFolder} failed:`, error))
-  } catch (error) {
-    console.error(`Cannot watch ${progressFolder}, so changes show on the ${REREAD_EVERY_MS} ms reread:`, error)
-  }
+const progressWatch = createProgressWatch({ folder: progressFolder, onChange: refreshSoon })
+
+function reread() {
+  void progressWatch.keepWatching()
+  void boardFeed.refresh()
 }
 
 function streamBoardEvents(request: IncomingMessage, response: ServerResponse) {
@@ -100,9 +99,8 @@ function listeningPort(): number {
 
 function startBoard() {
   console.log(`Session board on http://${BOARD_HOST}:${listeningPort()}, reading ${progressFolder}`)
-  watchProgressFolder()
-  setInterval(boardFeed.refresh, REREAD_EVERY_MS)
-  void boardFeed.refresh()
+  setInterval(reread, REREAD_EVERY_MS)
+  reread()
 }
 
 server.on('error', error => {
