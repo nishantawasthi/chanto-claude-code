@@ -158,7 +158,7 @@ An old comment in code you are changing follows the same list. When you cannot t
 
 Group code by business area first, then by kind of code, so a file's path says which area it serves and what kind of code it is. No flat folders: a new file goes into the folder of its business area, and a folder that collects unrelated files is split. Dependencies point one way. A business area imports the areas below it and the shared code, never one above it.
 
-Each repo keeps a layout map: the top-level folders in its CLAUDE.md, the deeper folders and how the parts fit in `docs/architecture.md`, as the project-docs skill says. When you add or move a folder, update the map in the same commit, so the next reader finds code from the map instead of searching the tree.
+Each repo keeps a layout map: the top-level folders in its CLAUDE.md, the deeper folders and how the parts fit in `docs/architecture.md`, as the `agent-ready-docs:project-docs` skill says when you use it. When you add or move a folder, update the map in the same commit, so the next reader finds code from the map instead of searching the tree.
 
 A file does one job. At about 300 lines that are neither blank nor comments, check whether it does two. Past 500 it must be split by job, never into `part1` and `part2`. A test file follows the file it tests and has no size limits of its own.
 
@@ -247,7 +247,7 @@ In the main session, code writes are denied until this skill has been invoked wi
 
 A PreToolUse hook denies writes with slop comments, ownerless TODOs, commented-out code, shape names in declarations, 12 statements with no blank line, or an empty `catch` or `except` with no why comment, and names the lines. A denial means fix the code: rename, add the paragraph break, extract, or delete the comment. Never reword or reshape to slip past the pattern.
 
-After 40 or more new code lines, the first stop is blocked once and asks for a scan: `node ~/.claude/hooks/clean-code-guard.js --scan <files>` runs the same checks as the write guard, plus the size limits: a function past 50 lines and a file past 500. Functions are measured in JS, TS and Python; other languages get only the file limit. Fix the lines it names, then stop. A size hit on code you did not make grow goes to the open-work doc instead.
+After 40 or more new code lines, the first stop is blocked once and asks for a scan: `node "${CLAUDE_PLUGIN_ROOT}/hooks/clean-code-guard.js" --scan <files>` runs the same checks as the write guard, plus the size limits: a function past 50 lines and a file past 500. Functions are measured in JS, TS and Python; other languages get only the file limit. Fix the lines it names, then stop. A size hit on code you did not make grow goes to the open-work doc instead.
 
 ## Not applicable
 
