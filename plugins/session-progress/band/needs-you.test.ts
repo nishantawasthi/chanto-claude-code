@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { groupOf, sessionsNeedingYou } from './needs-you'
-import type { ProgressStep, SessionEntry } from './progress-model'
+import type { ProgressStep, SessionEntry } from '../progress/progress-model'
 
 const NOW_MS = 1_800_000_000_000
 const MINUTE_MS = 60_000

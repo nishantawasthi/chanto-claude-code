@@ -17,7 +17,9 @@
   },
   "include": [
     ".claude-plugin/types",
+    "band",
     "hooks",
+    "progress",
     "types"
   ]
 }
