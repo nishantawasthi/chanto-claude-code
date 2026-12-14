@@ -11,5 +11,5 @@ test('dist/ is built from the current page source', () => {
   const pagePaths = new Set([...Object.keys(builtFromHashes), ...Object.keys(currentHashes)])
   const changedPaths = [...pagePaths].filter(path => builtFromHashes[path] !== currentHashes[path])
 
-  assert.deepEqual(changedPaths, [], 'These page files changed after the last build: run npm run build and commit dist/')
+  assert.deepEqual(changedPaths, [], 'These page files changed after the last build: run pnpm run build and commit dist/')
 })

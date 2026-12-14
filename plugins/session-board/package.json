@@ -7,14 +7,13 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "postinstall": "npm --prefix web ci --no-audit --no-fund",
     "dev": "node --watch server/main.ts",
-    "dev:web": "npm --prefix web run dev",
-    "build": "npm --prefix web run build && node page-build/stamp-page-sources.mjs",
+    "dev:web": "pnpm --dir web run dev",
+    "build": "pnpm --dir web run build && node page-build/stamp-page-sources.ts",
     "start": "node server/main.ts",
-    "board": "node launcher/ensure-board.mjs",
+    "board": "node launcher/ensure-board.ts",
     "test": "node --test \"server/**/*.test.ts\" \"launcher/**/*.test.ts\" \"hooks/**/*.test.ts\" \"page-build/**/*.test.ts\" \"web/src/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit -p tsconfig.json && npm --prefix web run check"
+    "typecheck": "tsc --noEmit -p tsconfig.json && pnpm --dir web run check"
   },
   "devDependencies": {
     "@types/node": "^22.18.0",

@@ -18,8 +18,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: jq . .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json > /dev/null
-      - run: npx --yes @anthropic-ai/claude-code@2.1.346 plugin validate .
+      - run: pnpm dlx --allow-build=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.346 plugin validate .
 
   plugin:
     runs-on: ${{ matrix.os }}
@@ -36,10 +37,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
+          cache: pnpm
 
-      - run: npm ci --no-audit --no-fund
-      - run: npm run typecheck --if-present
-      - run: npm test
+      - run: pnpm install --frozen-lockfile --filter "./plugins/${{ matrix.plugin }}/**"
+        working-directory: .
+      - run: pnpm run typecheck
+      - run: pnpm test

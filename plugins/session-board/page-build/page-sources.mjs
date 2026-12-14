@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const PLUGIN_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const PAGE_SOURCE_FOLDER = 'web/src'
-const PAGE_SOURCE_FILES = ['web/index.html', 'web/vite.config.ts', 'web/package-lock.json', 'shared/board-session.ts']
+const PAGE_SOURCE_FILES = ['web/index.html', 'web/vite.config.ts', 'web/package.json', 'shared/board-session.ts']
 const TEST_FILE_SUFFIX = '.test.ts'
 
 export const PAGE_SOURCES_PATH = join(PLUGIN_ROOT, 'dist', 'page-sources.json')

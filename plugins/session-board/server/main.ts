@@ -75,7 +75,7 @@ async function serveDistFile(pathname: string, response: ServerResponse) {
     response.end(body)
   } catch {
     response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
-    response.end('The page is not built yet. Run npm run build.')
+    response.end('The page is not built yet. Run pnpm run build.')
   }
 }
 

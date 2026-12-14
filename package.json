@@ -1,0 +1,8 @@
+{
+  "name": "chanto-claude-code",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22.18"
+  }
+}

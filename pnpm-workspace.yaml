@@ -1,0 +1,5 @@
+packages:
+  - plugins/*
+  - plugins/session-board/web
+allowBuilds:
+  '@anthropic-ai/claude-code': true
