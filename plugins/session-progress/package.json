@@ -1,0 +1,17 @@
+{
+  "name": "session-progress",
+  "private": true,
+  "description": "Shows the session's task and its steps above the prompt, and writes them to one file per session.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "claude plugin test .",
+    "typecheck": "node scripts/lay-mod-types.mjs && tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@anthropic-ai/claude-code": "2.1.346",
+    "typescript": "^7.0.2"
+  }
+}
