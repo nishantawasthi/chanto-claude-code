@@ -16,7 +16,7 @@ const MAX_SKILL_DENIALS = 3;
 // A subagent can be spawned without the Skill tool, so it is asked once and then let through.
 const MAX_SUBAGENT_SKILL_DENIALS = 1;
 const SKILL_DENIAL = 'clean-code: the clean-code skill has not been invoked in this session. Invoke it with the ' +
-  'Skill tool (skill: "clean-code"), then retry this write.';
+  'Skill tool (skill: "clean-code-guard:clean-code"), then retry this write.';
 const SUBAGENT_WITHOUT_SKILL_TOOL = ' If this agent has no Skill tool, retry the write unchanged.';
 
 const MAX_HITS_SHOWN = 8;

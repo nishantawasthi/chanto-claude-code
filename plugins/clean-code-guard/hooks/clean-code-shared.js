@@ -25,10 +25,15 @@ const TEST_FILE = /\.(spec|test|e2e-spec)\.[cm]?[jt]sx?$|(^|\/)(__tests__|e2e|te
 
 const MAX_EXISTING_BYTES = 1024 * 1024;
 
+/** Windows paths arrive with backslashes; the path patterns are written with forward slashes. */
+function forwardSlashed(filePath) {
+  return filePath.replace(/\\/g, '/');
+}
+
 function commentMarkerFor(filePath) {
   const extension = path.extname(filePath).toLowerCase();
   if (SKIP_EXTENSIONS.has(extension)) return null;
-  if (SKIP_PATH.test(filePath)) return null;
+  if (SKIP_PATH.test(forwardSlashed(filePath))) return null;
 
   for (const [marker, extensions] of Object.entries(MARKER_BY_EXTENSION)) {
     if (extensions.includes(extension)) return marker;
@@ -37,7 +42,7 @@ function commentMarkerFor(filePath) {
 }
 
 function isTestFile(filePath) {
-  return TEST_FILE.test(filePath);
+  return TEST_FILE.test(forwardSlashed(filePath));
 }
 
 function checksWalls(filePath) {

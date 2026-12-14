@@ -35,9 +35,10 @@ trackWrite('/repo/README.md', 200);
 const firstStop = stop();
 assert.strictEqual(firstStop.decision, 'block', 'first stop after 50 code lines blocks');
 assert.ok(firstStop.reason.includes('50 new lines in 2 files'), firstStop.reason);
-assert.ok(firstStop.reason.includes('src/billing.ts (30)'), 'paths are shown relative to cwd');
+assert.ok(firstStop.reason.includes(`${path.join('src', 'billing.ts')} (30)`), 'paths are shown relative to cwd');
 assert.ok(!firstStop.reason.includes('README'), 'markdown writes are not counted');
 assert.ok(firstStop.reason.includes('--scan /repo/src/billing.ts /repo/src/summary.tsx'), 'the stop asks for a scan of the files written');
+assert.ok(firstStop.reason.includes(`node "${path.join(__dirname, 'clean-code-guard.js')}" --scan`), 'the scan runs the guard from the plugin folder');
 assert.ok(!/re-read|typecheck|tests/i.test(firstStop.reason), 'the stop asks for no re-read and no rerun of the checks');
 assert.ok(firstStop.reason.includes('complete report to the caller'), 'the report still has to be the last message');
 assert.strictEqual(stop(), null, 'second stop is allowed');
@@ -131,6 +132,7 @@ const promptReminder = () => runHook('clean-code-activate.js', { hook_event_name
 assert.strictEqual(guardDenial({ session_id: undefined }), null, 'without a session id the skill check is skipped');
 const firstDenial = guardDenial();
 assert.ok(firstDenial && firstDenial.includes('Skill tool') && !firstDenial.includes('no Skill tool'), `code write before the skill is denied: ${firstDenial}`);
+assert.ok(firstDenial.includes('clean-code-guard:clean-code'), 'the denial names the plugin skill');
 assert.strictEqual(guardDenial({ tool_name: 'Edit', tool_input: { file_path: '/repo/crm/billing.py', old_string: 'a', new_string: 'total_cents = 0' } }).includes('Skill tool'), true, 'edits are denied too');
 assert.strictEqual(writeTo('/repo/README.md', '# Billing'), null, 'markdown needs no skill');
 assert.strictEqual(writeTo('/repo/package.json', '{}'), null, 'json needs no skill');
@@ -147,8 +149,8 @@ assert.strictEqual(stop(), null);
 assert.strictEqual(guardDenial(), null, 'the skill marker survives the end of a turn');
 
 for (const [label, recordInvocation] of [
-  ['directory-scoped skill name', () => invokeSkill('homepage/claude:clean-code')],
-  ['plugin-scoped skill name', () => invokeSkill('toolbox:clean-code')],
+  ['directory-scoped skill name', () => invokeSkill('my-repo/tools:clean-code')],
+  ['plugin skill name', () => invokeSkill('clean-code-guard:clean-code')],
   ['typed slash command', () => runHook('clean-code-track.js', { hook_event_name: 'UserPromptExpansion', command_name: 'clean-code' })],
 ]) {
   forgetSkill();
@@ -165,7 +167,10 @@ invokeSkill('clean-code', 'agent-b');
 assert.ok(guardDenial(), 'a subagent invocation does not cover the main agent');
 
 forgetSkill();
-assert.ok(startSubagent('agent-c').hookSpecificOutput.additionalContext.includes('CLEAN-CODE ACTIVE'), 'a subagent start injects the brief');
+const subagentBrief = startSubagent('agent-c').hookSpecificOutput.additionalContext;
+assert.ok(subagentBrief.includes('CLEAN-CODE ACTIVE'), 'a subagent start injects the brief');
+assert.ok(subagentBrief.includes(path.join(__dirname, '..', 'skills', 'clean-code', 'tests.md')), 'the brief points to the skill files in the plugin folder');
+assert.ok(!subagentBrief.includes('CLAUDE_PLUGIN_ROOT'), 'the brief carries no unfilled placeholder');
 assert.strictEqual(guardDenial({ agent_id: 'agent-c' }), null, 'a subagent that received the brief is never denied');
 assert.ok(writeTo('/repo/crm/billing.py', 'tmp = 1\n', { agent_id: 'agent-c' }).includes('[names]'), 'content checks still run for a briefed subagent');
 assert.ok(guardDenial({ agent_id: 'agent-d' }).includes('no Skill tool'), 'the brief covers only the subagent that received it');
@@ -223,6 +228,11 @@ assert.strictEqual(stop(), null);
 assert.ok(!fs.existsSync(skillStateFile), 'stale skill markers are removed with stale state files');
 
 fs.rmSync(stateDirectory, { recursive: true, force: true });
+
+const pluginDataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'clean-code-plugin-data-'));
+runHook('clean-code-track.js', { hook_event_name: 'PostToolUse', tool_name: 'Skill', tool_input: { skill: 'clean-code' } }, { CLEAN_CODE_STATE_DIR: '', CLAUDE_PLUGIN_DATA: pluginDataDirectory });
+assert.ok(fs.existsSync(path.join(pluginDataDirectory, 'state', `${sessionId}.skill.jsonl`)), 'state goes to the plugin data folder when no state folder is set');
+fs.rmSync(pluginDataDirectory, { recursive: true, force: true });
 
 assert.strictEqual(spawnSync('node', [path.join(__dirname, 'clean-code-review.js')], { input: 'not json' }).status, 0, 'bad input exits 0');
 console.log('ok: review hook cases pass');

@@ -2,22 +2,24 @@
 // SessionStart and SubagentStart inject the brief (SESSION-BRIEF.md, falling back to SKILL.md).
 // UserPromptSubmit injects a short reminder until the brief or the skill has reached the session.
 // Bypass for one session: CLEAN_CODE_GUARD=off claude
+// Claude Code fills in ${CLAUDE_PLUGIN_ROOT} only in a skill it loads itself, so this hook fills it in the brief.
 
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const { stateFileFor, skillStateFileFor, appendSkillEvent, skillEventsOf } = require('./clean-code-track');
 
-const claudeDirectory = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
-const briefPath = path.join(claudeDirectory, 'skills', 'clean-code', 'SESSION-BRIEF.md');
-const skillPath = path.join(claudeDirectory, 'skills', 'clean-code', 'SKILL.md');
+const pluginRoot = path.join(__dirname, '..');
+const skillDirectory = path.join(pluginRoot, 'skills', 'clean-code');
+const briefPath = path.join(skillDirectory, 'SESSION-BRIEF.md');
+const skillPath = path.join(skillDirectory, 'SKILL.md');
+const PLUGIN_ROOT_PLACEHOLDER = '${CLAUDE_PLUGIN_ROOT}';
 const BANNER = 'CLEAN-CODE ACTIVE: rules below apply to every line of code written or edited in this session.\n\n';
 const FRESH_SESSION_SOURCES = new Set(['startup', 'clear']);
 // Compaction can drop the skill text from context, so the guard asks for it again before more code is written.
 const SKILL_RELOAD_SOURCES = new Set([...FRESH_SESSION_SOURCES, 'compact']);
 
 const REMINDER =
-  'CLEAN-CODE ACTIVE: before writing or editing code, invoke the `clean-code` skill (Skill tool) unless you ' +
+  'CLEAN-CODE ACTIVE: before writing or editing code, invoke the `clean-code-guard:clean-code` skill (Skill tool) unless you ' +
   'already invoked it in this session; the guard denies code writes until then. Names say what the value holds; code reads in paragraphs of 1 to 6 statements ' +
   'separated by one blank line; comments are a whitelist (why / external-bug workaround+link / spec ref / tool ' +
   'directive / contract docstring). Hooks deny writes with shape names, statement walls, or slop ' +
@@ -26,7 +28,7 @@ const REMINDER =
 function briefText() {
   for (const file of [briefPath, skillPath]) {
     try {
-      return fs.readFileSync(file, 'utf8').replace(/^---[\s\S]*?---\s*/, '');
+      return fs.readFileSync(file, 'utf8').replace(/^---[\s\S]*?---\s*/, '').replaceAll(PLUGIN_ROOT_PLACEHOLDER, pluginRoot);
     } catch (error) {
       continue;
     }

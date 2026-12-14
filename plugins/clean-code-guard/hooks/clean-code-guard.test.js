@@ -52,7 +52,7 @@ const allowed = [
   ['url in string', 'a.ts', 'const url = "https://x.example/api"'],
   ['css color', 'a.ts', 'const color = "#fff"'],
   ['floor div', 'a.py', 'half = total // 2'],
-  ['ticketed todo', 'a.ts', '// TODO(the user): remove after PROJ-123 ships\nlegacy()'],
+  ['ticketed todo', 'a.ts', '// TODO(jdoe): remove after PROJ-123 ships\nlegacy()'],
   ['shebang', 'a.sh', '#!/bin/bash\necho hi'],
   ['license', 'a.ts', '// Copyright 2026 Example Corp. Licensed under MIT.\nexport {}'],
   ['jsdoc contract', 'a.ts', '/**\n * @throws RangeError when amountCents is negative\n */\nfunction charge(amountCents: number) {}'],
@@ -72,6 +72,7 @@ const skipped = [
   ['markdown', 'README.md', '# Added\n- fetch the user'],
   ['json', 'a.json', '{"a": 1}'],
   ['node_modules', '/repo/node_modules/x/a.ts', '// fetch the user\nfetchUser()'],
+  ['node_modules on Windows', 'C:\\repo\\node_modules\\x\\a.ts', '// fetch the user\nfetchUser()'],
   ['migration', '/repo/migrations/001.sql', '-- create the table\nCREATE TABLE a (id int);'],
   ['dts', 'a.d.ts', '// fetch the user\nfetchUser()'],
 ];
@@ -305,8 +306,8 @@ assert.ok(editReason && editReason.includes('L3 tmp'), `edit reports absolute li
 assertDenied('bare todo', 'a.ts', '// TODO: implement\nexport {}', 'ownerless todo');
 assertDenied('fixme python', 'a.py', '# FIXME later\nrows = []', 'ownerless todo');
 assertDenied('trailing hack', 'a.ts', 'retry() // HACK', 'ownerless todo');
-assertAllowed('owned todos', 'a.ts', '// TODO(the user): remove after PROJ-123 ships\n// FIXME: see ABC-42\nexport {}');
-assertAllowed('python owned todo', 'a.py', '# TODO @the user\nrows = []');
+assertAllowed('owned todos', 'a.ts', '// TODO(jdoe): remove after PROJ-123 ships\n// FIXME: see ABC-42\nexport {}');
+assertAllowed('python owned todo', 'a.py', '# TODO @jdoe\nrows = []');
 
 for (const [label, file, content] of [
   ['declaration', 'a.ts', '// const legacy = await fetchLegacy();\nexport {}'],

@@ -14,6 +14,7 @@ const DEFAULT_REVIEW_LINE_THRESHOLD = 40;
 const ENTRY_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 const STATE_FILE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_FILES_LISTED = 6;
+const guardScriptPath = path.join(__dirname, 'clean-code-guard.js');
 
 function reviewLineThreshold() {
   return Number(process.env.CLEAN_CODE_REVIEW_LINES) || DEFAULT_REVIEW_LINE_THRESHOLD;
@@ -49,18 +50,26 @@ function linesByFile(writes) {
   return [...lineCounts.entries()].sort((first, second) => second[1] - first[1]);
 }
 
+/** The path relative to the working directory when the file is inside it, else the path as written. */
+function displayPathOf(file, workingDirectory) {
+  if (!workingDirectory) return file;
+
+  const relativePath = path.relative(workingDirectory, file);
+  const isInsideWorkingDirectory = relativePath !== '' && !relativePath.startsWith('..') && !path.isAbsolute(relativePath);
+  return isInsideWorkingDirectory ? relativePath : file;
+}
+
 function checklistFor(writes, workingDirectory) {
   const fileLineCounts = linesByFile(writes);
   const totalLines = fileLineCounts.reduce((sum, [, lines]) => sum + lines, 0);
-  const displayPath = file => (workingDirectory && file.startsWith(workingDirectory + '/') ? path.relative(workingDirectory, file) : file);
-  const listedFiles = fileLineCounts.slice(0, MAX_FILES_LISTED).map(([file, lines]) => `  ${displayPath(file)} (${lines})`);
+  const listedFiles = fileLineCounts.slice(0, MAX_FILES_LISTED).map(([file, lines]) => `  ${displayPathOf(file, workingDirectory)} (${lines})`);
   const unlistedCount = fileLineCounts.length - listedFiles.length;
   if (unlistedCount > 0) listedFiles.push(`  and ${unlistedCount} more`);
 
   return [
     `clean-code scan before you stop: ${totalLines} new lines in ${fileLineCounts.length} files this turn.`,
     ...listedFiles,
-    `Run: node ~/.claude/hooks/clean-code-guard.js --scan ${fileLineCounts.map(([file]) => file).join(' ')}`,
+    `Run: node "${guardScriptPath}" --scan ${fileLineCounts.map(([file]) => file).join(' ')}`,
     'Fix the lines the scan names. A size hit on a file or function you did not make grow goes to the project\'s open-work doc instead of being split now.',
     'Then end with your complete report to the caller, because only your last message reaches it. This scan is requested once per turn.',
   ].join('\n');

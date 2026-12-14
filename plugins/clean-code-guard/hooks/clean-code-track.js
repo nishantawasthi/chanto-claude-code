@@ -9,8 +9,11 @@ const { commentMarkerFor, newContentOf } = require('./clean-code-shared');
 // A typed /clean-code never calls the Skill tool; it arrives as UserPromptExpansion with command_name.
 const CLEAN_CODE_SKILL = /(^|[:/])clean-code$/;
 
+/** The plugin's data folder outlives updates; the system temp folder serves a copy run outside the plugin. */
 function stateDirectory() {
-  return process.env.CLEAN_CODE_STATE_DIR || path.join(os.homedir(), '.claude', 'hooks', 'state');
+  if (process.env.CLEAN_CODE_STATE_DIR) return process.env.CLEAN_CODE_STATE_DIR;
+  if (process.env.CLAUDE_PLUGIN_DATA) return path.join(process.env.CLAUDE_PLUGIN_DATA, 'state');
+  return path.join(os.tmpdir(), 'clean-code-guard', 'state');
 }
 
 /** The lead's file is <session>.jsonl, a subagent's is <session>.<agentId>.jsonl; each scope only appends to its own. */
