@@ -50,7 +50,7 @@ test('elapsed time reads in seconds, minutes, then hours and minutes', () => {
   expect(formatElapsed(65 * MINUTE_MS)).toBe('1h05m')
 })
 
-test('a step reopened after finishing clears the finish time', () => {
+test('a step reopened after all were done clears the finished time', () => {
   const finished = applyProgressUpdate(sessionEntry(), { task: 'Task', steps: ALL_DONE_STEPS }, NOW_MS)
   const reopened = applyProgressUpdate(finished, { task: 'Task', steps: REVIEW_STEPS }, NOW_MS)
 

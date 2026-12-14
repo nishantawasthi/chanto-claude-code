@@ -14,7 +14,7 @@ const RED = '#F48C8C'
 const AMBER = '#F2A05A'
 
 const FLOW_STEPS: ProgressStep[] = [
-  { title: 'Brainstorm', state: 'done' },
+  { title: 'Discussion', state: 'done' },
   { title: 'Plan approved', state: 'done' },
   { title: 'Mockups round 2', state: 'active' },
   { title: 'Build', state: 'waiting' },
@@ -30,7 +30,7 @@ const BLOCKED_STEPS: ProgressStep[] = [
 const ALL_DONE_STEPS: ProgressStep[] = FLOW_STEPS.map(step => ({ ...step, state: 'done' }))
 
 const NEEDS_YOU: NeedsYouSession[] = [
-  { sessionName: 'acme-open-work', kind: 'blocked' },
+  { sessionName: 'stores-open-work', kind: 'blocked' },
   { sessionName: 'homepage', kind: 'quiet' },
 ]
 
@@ -118,9 +118,9 @@ test('the Needs you line names each other session in its alarm colour, last in t
   const needsYouRow = band?.rows.at(-1) ?? []
   const colorOf = (text: string) => needsYouRow.find(segment => segment.text === text)?.color
 
-  expect(bandLines(band).at(-1)).toBe('▲ Needs you  ■ acme-open-work blocked  ◌ homepage gone quiet')
+  expect(bandLines(band).at(-1)).toBe('▲ Needs you  ■ stores-open-work blocked  ◌ homepage gone quiet')
   expect(colorOf('▲ Needs you')).toBe(RED)
-  expect(colorOf('acme-open-work')).toBe(RED)
+  expect(colorOf('stores-open-work')).toBe(RED)
   expect(colorOf('homepage')).toBe(AMBER)
 })
 
