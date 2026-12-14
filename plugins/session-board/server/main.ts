@@ -6,6 +6,7 @@ import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { BOARD_HOST, boardPortFrom } from '../shared/board-port.ts'
+import { hasErrorCode } from '../shared/error-details.ts'
 import { readPluginVersion } from '../shared/plugin-version.ts'
 import { isAllowedHost } from './allowed-host.ts'
 import { createBoardFeed } from './board-feed.ts'
@@ -106,7 +107,7 @@ function startBoard() {
 
 server.on('error', error => {
   // Two sessions can start a board at once; the one that finds the port taken leaves it to the other.
-  if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') process.exit(0)
+  if (hasErrorCode(error, 'EADDRINUSE')) process.exit(0)
   throw error
 })
 server.listen(requestedPort, BOARD_HOST, startBoard)

@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { type BoardSession, HIDDEN_AFTER_MS, type SessionEntry, type SessionGroup, STALE_AFTER_MS, STEP_STATES } from '../shared/board-session.ts'
+import { hasErrorCode } from '../shared/error-details.ts'
 
 export { HIDDEN_AFTER_MS, STALE_AFTER_MS }
 
@@ -53,7 +54,7 @@ async function listProgressFileNames(folder: string): Promise<string[]> {
     const fileNames = await readdir(folder)
     return fileNames.filter(fileName => fileName.endsWith(PROGRESS_FILE_SUFFIX)).sort()
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    if (hasErrorCode(error, 'ENOENT')) return []
     throw error
   }
 }
