@@ -5,7 +5,7 @@ import { after, test } from 'node:test'
 
 import { readPluginVersion } from '../shared/plugin-version.ts'
 import { findFreePort, isRunning, stopProcess, useEmptyConfigFolder, waitUntil } from '../test-support/board-processes.ts'
-import { askPortHolder, ensureBoard } from './board-server.ts'
+import { askPortHolder, ensureBoard, stopRunningBoard } from './board-server.ts'
 
 const OLD_VERSION = '0.0.1'
 const startedProcessIds: (number | undefined)[] = []
@@ -72,5 +72,28 @@ test('another program on the port is reported, not stopped', async () => {
   const otherProgram = await startFakeServer(port, `'hello'`)
 
   await assert.rejects(ensureBoard({ port }), /Another program answers on port/)
+  assert.ok(otherProgram.pid !== undefined && isRunning(otherProgram.pid))
+})
+
+test('stop ends a running board and frees its port', async () => {
+  const port = await findFreePort()
+  const { startedProcessId } = await ensureBoard({ port })
+  startedProcessIds.push(startedProcessId)
+
+  assert.deepEqual(await stopRunningBoard({ port }), { wasRunning: true })
+  assert.deepEqual(await askPortHolder(port), { kind: 'free' })
+})
+
+test('stop with no board on the port reports that none was running', async () => {
+  const port = await findFreePort()
+
+  assert.deepEqual(await stopRunningBoard({ port }), { wasRunning: false })
+})
+
+test('stop leaves another program on the port running', async () => {
+  const port = await findFreePort()
+  const otherProgram = await startFakeServer(port, `'hello'`)
+
+  await assert.rejects(stopRunningBoard({ port }), /Another program answers on port/)
   assert.ok(otherProgram.pid !== undefined && isRunning(otherProgram.pid))
 })

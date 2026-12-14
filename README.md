@@ -80,6 +80,7 @@ The board shows nothing without `session-progress`, because it reads the files t
 ![The board with four sessions: one working with a coder agent, one waiting for an answer to a question, one in review and one done.](assets/session-board.png)
 
 - Start it with `/session-board:board`. It prints the address, which is http://127.0.0.1:4790 unless you set `BOARD_PORT`.
+- Stop it with `/session-board:stop`.
 - To start it with every session, run `/session-board:autostart on`. `/session-board:autostart off` turns that off again. It is off after an install.
 - Every account on the machine can read the board page, which shows each session's task and step titles.
 
