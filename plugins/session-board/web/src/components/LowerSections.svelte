@@ -2,8 +2,8 @@
   import { flip } from 'svelte/animate'
 
   import type { BoardSession, SessionGroup } from '../../../shared/board-session.ts'
-  import { moveMs, receiveSession, sendSession } from '../motion.ts'
-  import { blockedFirst } from '../session-facts.ts'
+  import { moveMs, receiveSession, sendSession } from '../browser/motion.ts'
+  import { blockedFirst } from '../facts/session-facts.ts'
   import SectionHead from './SectionHead.svelte'
   import SessionEntry from './SessionEntry.svelte'
 

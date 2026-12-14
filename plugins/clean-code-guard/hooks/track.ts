@@ -4,8 +4,9 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { commentMarkerFor, newContentOf } from './clean-code-shared.ts';
-import type { HookPayload } from './clean-code-shared.ts';
+import { commentMarkerFor } from '../checks/source-text.ts';
+import { newContentOf } from './hook-input.ts';
+import type { HookPayload } from './hook-input.ts';
 
 // A typed /clean-code never calls the Skill tool; it arrives as UserPromptExpansion with command_name.
 const CLEAN_CODE_SKILL = /(^|[:/])clean-code$/;

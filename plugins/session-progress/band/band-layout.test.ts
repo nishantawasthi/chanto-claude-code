@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { agentColor, formatBand, rowText, type Band, type BandSize } from './band-layout'
 import type { NeedsYouSession } from './needs-you'
-import { displayColumns, type ProgressStep, type RunningAgent, type SessionEntry } from './progress-model'
+import { displayColumns, type ProgressStep, type RunningAgent, type SessionEntry } from '../progress/progress-model'
 
 const NOW_MS = 1_800_000_000_000
 const SECOND_MS = 1_000

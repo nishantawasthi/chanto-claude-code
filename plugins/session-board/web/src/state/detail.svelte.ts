@@ -1,5 +1,5 @@
-import type { BoardSession } from '../../shared/board-session.ts'
-import { nameOf } from './session-facts.ts'
+import type { BoardSession } from '../../../shared/board-session.ts'
+import { nameOf } from '../facts/session-facts.ts'
 
 const GONE_NOTICE_SHOWN_MS = 5_000
 

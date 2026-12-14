@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Self-check for clean-code-guard.ts. Run: node clean-code-guard.test.ts
+// Self-check for guard.ts. Run: node guard.test.ts
 import assert from 'assert';
 import path from 'path';
 import { spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
-import type { ToolInput } from './clean-code-shared.ts';
+import type { ToolInput } from './hook-input.ts';
 
-const guard = path.join(import.meta.dirname, 'clean-code-guard.ts');
+const guard = path.join(import.meta.dirname, 'guard.ts');
 
 function run(toolName: string, toolInput: ToolInput, env: Record<string, string> = {}) {
   const result = spawnSync('node', [guard], {

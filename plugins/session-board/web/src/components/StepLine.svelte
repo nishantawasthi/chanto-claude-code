@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { BoardSession, StepState } from '../../../shared/board-session.ts'
-  import { board } from '../board.svelte.ts'
-  import { countDone } from '../session-facts.ts'
+  import { board } from '../state/board.svelte.ts'
+  import { countDone } from '../facts/session-facts.ts'
   import Icon from './Icon.svelte'
 
   let { session }: { session: BoardSession } = $props()

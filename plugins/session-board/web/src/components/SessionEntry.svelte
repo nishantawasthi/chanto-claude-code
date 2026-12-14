@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { BoardSession } from '../../../shared/board-session.ts'
-  import { board } from '../board.svelte.ts'
-  import { detail } from '../detail.svelte.ts'
-  import { ALERT_ICONS, alertKindOf, nameOf, needsYou } from '../session-facts.ts'
+  import { board } from '../state/board.svelte.ts'
+  import { detail } from '../state/detail.svelte.ts'
+  import { ALERT_ICONS, alertKindOf, nameOf, needsYou } from '../facts/session-facts.ts'
   import Icon from './Icon.svelte'
   import StepLine from './StepLine.svelte'
   import StepNow from './StepNow.svelte'

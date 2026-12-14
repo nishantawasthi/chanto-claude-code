@@ -1,7 +1,7 @@
 import { prefersReducedMotion } from 'svelte/motion'
 
-import type { BoardMessage, BoardSession } from '../../shared/board-session.ts'
-import { timelineEndMs } from './timeline.ts'
+import type { BoardMessage, BoardSession } from '../../../shared/board-session.ts'
+import { timelineEndMs } from '../facts/timeline.ts'
 
 const EVENTS_PATH = '/events'
 const RECONNECT_AFTER_MS = 3_000

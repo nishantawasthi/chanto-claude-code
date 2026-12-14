@@ -1,4 +1,4 @@
-import type { BoardSession, ProgressStep, SessionGroup, StepState } from '../../shared/board-session.ts'
+import type { BoardSession, ProgressStep, SessionGroup, StepState } from '../../../shared/board-session.ts'
 
 const SECOND_MS = 1000
 

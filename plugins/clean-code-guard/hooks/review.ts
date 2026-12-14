@@ -8,8 +8,8 @@
 
 import fs from 'fs';
 import path from 'path';
-import { stateDirectory, stateFileFor } from './clean-code-track.ts';
-import type { HookPayload } from './clean-code-shared.ts';
+import { stateDirectory, stateFileFor } from './track.ts';
+import type { HookPayload } from './hook-input.ts';
 
 type StateEntry = { t: number, agent: string | null, event?: string, file?: string, lines?: number };
 type WriteEntry = StateEntry & { file: string, lines: number };
@@ -18,7 +18,7 @@ const DEFAULT_REVIEW_LINE_THRESHOLD = 40;
 const ENTRY_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 const STATE_FILE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_FILES_LISTED = 6;
-const guardScriptPath = path.join(import.meta.dirname, 'clean-code-guard.ts');
+const guardScriptPath = path.join(import.meta.dirname, 'guard.ts');
 
 function reviewLineThreshold(): number {
   return Number(process.env.CLEAN_CODE_REVIEW_LINES) || DEFAULT_REVIEW_LINE_THRESHOLD;

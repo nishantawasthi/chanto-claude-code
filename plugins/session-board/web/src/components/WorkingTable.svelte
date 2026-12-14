@@ -2,9 +2,9 @@
   import { flip } from 'svelte/animate'
 
   import type { BoardSession } from '../../../shared/board-session.ts'
-  import { board, currentTimelineEndMs } from '../board.svelte.ts'
-  import { moveMs, receiveSession, sendSession } from '../motion.ts'
-  import { lastGridlineOffset, timelineShare } from '../timeline.ts'
+  import { board, currentTimelineEndMs } from '../state/board.svelte.ts'
+  import { moveMs, receiveSession, sendSession } from '../browser/motion.ts'
+  import { lastGridlineOffset, timelineShare } from '../facts/timeline.ts'
   import ClockAxis from './ClockAxis.svelte'
   import SectionHead from './SectionHead.svelte'
   import WorkingRow from './WorkingRow.svelte'

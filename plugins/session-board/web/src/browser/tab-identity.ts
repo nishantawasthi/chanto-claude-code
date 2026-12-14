@@ -1,4 +1,4 @@
-import type { AlertKind } from './session-facts.ts'
+import type { AlertKind } from '../facts/session-facts.ts'
 
 const MOST_SHOWN_COUNT = 9
 

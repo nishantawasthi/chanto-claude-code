@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { spawnSync } from 'child_process';
-import { findOversized, FILE_MAX_CODE_LINES, FUNCTION_MAX_CODE_LINES } from './clean-code-sizes.ts';
+import { findOversized, FILE_MAX_CODE_LINES, FUNCTION_MAX_CODE_LINES } from './sizes.ts';
 
 const statements = (count: number) => Array.from({ length: count }, (_, index) => `  const total${index} = ${index};`);
 const scriptFunction = (header: string, codeLineCount: number, extraBodyLines: string[] = []) =>
@@ -138,7 +138,7 @@ test('the scan reports size hits and the write guard does not', () => {
   const content = topLevelStatements(FILE_MAX_CODE_LINES + 1);
   fs.writeFileSync(scanTarget, content);
 
-  const guard = path.join(import.meta.dirname, 'clean-code-guard.ts');
+  const guard = path.join(import.meta.dirname, '..', 'hooks', 'guard.ts');
   const scanRun = spawnSync('node', [guard, '--scan', scanTarget], { encoding: 'utf8' });
   const guardRun = spawnSync('node', [guard], {
     input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: scanTarget, content } }),

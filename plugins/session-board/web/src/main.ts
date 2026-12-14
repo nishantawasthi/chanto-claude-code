@@ -1,7 +1,7 @@
 import { mount } from 'svelte'
 
 import App from './App.svelte'
-import { connectBoardFeed, startBoardClock } from './board.svelte.ts'
+import { connectBoardFeed, startBoardClock } from './state/board.svelte.ts'
 import './tokens.css'
 import './board.css'
 

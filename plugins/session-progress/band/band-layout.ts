@@ -9,7 +9,7 @@ import {
   type RunningAgent,
   type SessionEntry,
   type StepState,
-} from './progress-model'
+} from '../progress/progress-model'
 import type { NeedsYouSession } from './needs-you'
 
 export type BandSegment = { text: string; color?: string; isDim?: boolean; isBold?: boolean }
