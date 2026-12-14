@@ -126,7 +126,7 @@ const startSession = (source: string) => spawnSync('node', [path.join(import.met
   encoding: 'utf8',
   env: { ...process.env, CLEAN_CODE_GUARD: '', CLEAN_CODE_STATE_DIR: stateDirectory },
 });
-const startSubagent = (agentId: string) => runHook('clean-code-activate.ts', { hook_event_name: 'SubagentStart', agent_id: agentId, agent_type: 'coder' });
+const startSubagent = (agentId: string, agentType = 'coder') => runHook('clean-code-activate.ts', { hook_event_name: 'SubagentStart', agent_id: agentId, agent_type: agentType });
 const promptReminder = () => runHook('clean-code-activate.ts', { hook_event_name: 'UserPromptSubmit' });
 
 assert.strictEqual(guardDenial({ session_id: undefined }), null, 'without a session id the skill check is skipped');
@@ -173,6 +173,9 @@ assert.ok(subagentBrief.includes('CLEAN-CODE ACTIVE'), 'a subagent start injects
 assert.ok(subagentBrief.includes(path.join(import.meta.dirname, '..', 'skills', 'clean-code', 'tests.md')), 'the brief points to the skill files in the plugin folder');
 assert.ok(!subagentBrief.includes('CLAUDE_PLUGIN_ROOT'), 'the brief carries no unfilled placeholder');
 assert.strictEqual(guardDenial({ agent_id: 'agent-c' }), null, 'a subagent that received the brief is never denied');
+assert.strictEqual(startSubagent('agent-explore', 'Explore'), null, 'an agent that writes no code gets no brief');
+assert.ok(guardDenial({ agent_id: 'agent-explore' }).includes('no Skill tool'), 'an agent without the brief is asked for the skill once');
+assert.strictEqual(guardDenial({ agent_id: 'agent-explore' }), null, 'then its writes are let through');
 assert.ok(writeTo('/repo/crm/billing.py', 'tmp = 1\n', { agent_id: 'agent-c' }).includes('[names]'), 'content checks still run for a briefed subagent');
 assert.ok(guardDenial({ agent_id: 'agent-d' }).includes('no Skill tool'), 'the brief covers only the subagent that received it');
 assert.ok(guardDenial(), 'a subagent brief does not cover the main agent');
