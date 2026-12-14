@@ -1,4 +1,4 @@
-// Copied from SessionEntry in types/index.d.ts in the session-progress mod; the mod lives in another repo.
+// Copied from the session-progress plugin's progress file shape; a plugin install copies only its own folder.
 export const STEP_STATES = ['waiting', 'active', 'review', 'fixing', 'done', 'blocked'] as const
 
 export type StepState = (typeof STEP_STATES)[number]

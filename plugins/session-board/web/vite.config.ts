@@ -1,7 +1,7 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig } from 'vite'
 
-const BOARD_SERVER = 'http://127.0.0.1:4790'
+const BOARD_SERVER = `http://127.0.0.1:${process.env.BOARD_PORT || 4790}`
 
 export default defineConfig({
   plugins: [svelte()],

@@ -1,16 +1,18 @@
 import { watch } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { homedir } from 'node:os'
+import type { AddressInfo } from 'node:net'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { BOARD_HOST, boardPortFrom } from '../shared/board-port.mjs'
+import { readPluginVersion } from '../shared/plugin-version.mjs'
 import { isAllowedHost } from './allowed-host.ts'
 import { createBoardFeed } from './board-feed.ts'
 import { readBoardSessions } from './board-sessions.ts'
+import { progressFolderFrom } from './progress-folder.ts'
 
-const HOST = '127.0.0.1'
-const PORT = 4790
+const BOARD_IDENTITY_PATH = '/__board/info'
 // Stale and hidden marks change with time alone, so the folder is read again even when nothing in it changed.
 const REREAD_EVERY_MS = 5_000
 const WATCH_SETTLE_MS = 100
@@ -26,7 +28,9 @@ const CONTENT_TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
 }
 
-const progressFolder = process.env.SESSION_PROGRESS_FOLDER ?? join(homedir(), '.claude', 'session-progress')
+const requestedPort = boardPortFrom(process.env)
+const pluginVersion = readPluginVersion()
+const progressFolder = progressFolderFrom(process.env)
 const distFolder = fileURLToPath(new URL('../dist/', import.meta.url))
 const boardFeed = createBoardFeed({ readSessions: () => readBoardSessions(progressFolder, Date.now()), nowMs: Date.now })
 
@@ -52,6 +56,12 @@ function streamBoardEvents(request: IncomingMessage, response: ServerResponse) {
   request.on('close', removeClient)
 }
 
+// The launcher asks this to tell its own board, and which version runs, from another program on the port.
+function sendBoardIdentity(response: ServerResponse) {
+  response.writeHead(200, { 'Content-Type': 'application/json' })
+  response.end(JSON.stringify({ version: pluginVersion, processId: process.pid }))
+}
+
 async function isFile(filePath: string): Promise<boolean> {
   return stat(filePath).then(fileStats => fileStats.isFile(), () => false)
 }
@@ -71,19 +81,33 @@ async function serveDistFile(pathname: string, response: ServerResponse) {
 }
 
 const server = createServer((request, response) => {
-  if (!isAllowedHost(request.headers.host, PORT)) {
+  if (!isAllowedHost(request.headers.host, listeningPort())) {
     response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
     response.end('Forbidden host.')
     return
   }
 
-  const { pathname } = new URL(request.url ?? '/', `http://${HOST}`)
+  const { pathname } = new URL(request.url ?? '/', `http://${BOARD_HOST}`)
 
   if (pathname === '/events') streamBoardEvents(request, response)
+  else if (pathname === BOARD_IDENTITY_PATH) sendBoardIdentity(response)
   else void serveDistFile(pathname, response)
 })
 
-server.listen(PORT, HOST, () => console.log(`Session board on http://${HOST}:${PORT}, reading ${progressFolder}`))
-watchProgressFolder()
-setInterval(boardFeed.refresh, REREAD_EVERY_MS)
-void boardFeed.refresh()
+function listeningPort(): number {
+  return (server.address() as AddressInfo).port
+}
+
+function startBoard() {
+  console.log(`Session board on http://${BOARD_HOST}:${listeningPort()}, reading ${progressFolder}`)
+  watchProgressFolder()
+  setInterval(boardFeed.refresh, REREAD_EVERY_MS)
+  void boardFeed.refresh()
+}
+
+server.on('error', error => {
+  // Two sessions can start a board at once; the one that finds the port taken leaves it to the other.
+  if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') process.exit(0)
+  throw error
+})
+server.listen(requestedPort, BOARD_HOST, startBoard)
