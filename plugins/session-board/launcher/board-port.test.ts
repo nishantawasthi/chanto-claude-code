@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { boardPortFrom } from '../shared/board-port.mjs'
+import { boardPortFrom } from '../shared/board-port.ts'
 
 test('BOARD_PORT unset or empty gives the default port', () => {
   assert.equal(boardPortFrom({}), 4790)

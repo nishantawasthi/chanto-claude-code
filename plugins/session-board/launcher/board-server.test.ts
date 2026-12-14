@@ -3,9 +3,9 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { after, test } from 'node:test'
 
-import { readPluginVersion } from '../shared/plugin-version.mjs'
+import { readPluginVersion } from '../shared/plugin-version.ts'
 import { findFreePort, isRunning, stopProcess, useEmptyConfigFolder, waitUntil } from '../test-support/board-processes.ts'
-import { askPortHolder, ensureBoard } from './board-server.mjs'
+import { askPortHolder, ensureBoard } from './board-server.ts'
 
 const OLD_VERSION = '0.0.1'
 const startedProcessIds: (number | undefined)[] = []

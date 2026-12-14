@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
-import { BOARD_HOST } from '../shared/board-port.mjs'
-import { readPluginVersion } from '../shared/plugin-version.mjs'
+import { BOARD_HOST } from '../shared/board-port.ts'
+import { readPluginVersion } from '../shared/plugin-version.ts'
 
 const BOARD_IDENTITY_PATH = '/__board/info'
 const ASK_TIMEOUT_MS = 1_000
@@ -12,30 +12,21 @@ const STOP_TIMEOUT_MS = 5_000
 const POLL_EVERY_MS = 100
 const SERVER_PATH = fileURLToPath(new URL('../server/main.ts', import.meta.url))
 
-/** @typedef {{ kind: 'free' } | { kind: 'other-program' } | { kind: 'board', version: string, processId: number }} PortHolder */
+type BoardIdentity = { version: string, processId: number }
+type PortHolder = { kind: 'free' } | { kind: 'other-program' } | ({ kind: 'board' } & BoardIdentity)
 
-/** @param {number} port */
-export const boardAddress = port => `http://${BOARD_HOST}:${port}`
+export const boardAddress = (port: number) => `http://${BOARD_HOST}:${port}`
 
-/**
- * @param {unknown} answer
- * @returns {answer is { version: string, processId: number }}
- */
-function isBoardIdentity(answer) {
+function isBoardIdentity(answer: unknown): answer is BoardIdentity {
   if (typeof answer !== 'object' || answer === null) return false
 
-  const { version, processId } = /** @type {Record<string, unknown>} */ (answer)
-  return typeof version === 'string' && Number.isInteger(processId) && /** @type {number} */ (processId) > 0
+  const { version, processId } = answer as Record<string, unknown>
+  return typeof version === 'string' && Number.isInteger(processId) && (processId as number) > 0
 }
 
-/** @param {unknown} error */
-const isConnectionRefused = error => error instanceof Error && /** @type {NodeJS.ErrnoException | undefined} */ (error.cause)?.code === 'ECONNREFUSED'
+const isConnectionRefused = (error: unknown) => error instanceof Error && (error.cause as NodeJS.ErrnoException | undefined)?.code === 'ECONNREFUSED'
 
-/**
- * @param {number} port
- * @returns {Promise<PortHolder>}
- */
-export async function askPortHolder(port) {
+export async function askPortHolder(port: number): Promise<PortHolder> {
   try {
     const response = await fetch(`${boardAddress(port)}${BOARD_IDENTITY_PATH}`, { signal: AbortSignal.timeout(ASK_TIMEOUT_MS) })
     // A reply that is not JSON comes from some other program, which the kind below records.
@@ -47,12 +38,7 @@ export async function askPortHolder(port) {
   }
 }
 
-/**
- * @param {() => Promise<boolean>} isDone
- * @param {number} timeoutMs
- * @param {string} timeoutMessage
- */
-async function waitUntil(isDone, timeoutMs, timeoutMessage) {
+async function waitUntil(isDone: () => Promise<boolean>, timeoutMs: number, timeoutMessage: string) {
   const deadlineMs = Date.now() + timeoutMs
 
   while (Date.now() < deadlineMs) {
@@ -63,16 +49,12 @@ async function waitUntil(isDone, timeoutMs, timeoutMessage) {
   throw new Error(timeoutMessage)
 }
 
-/**
- * @param {number} processId
- * @param {number} port
- */
-async function stopBoard(processId, port) {
+async function stopBoard(processId: number, port: number) {
   try {
     process.kill(processId)
   } catch (error) {
     // Another launcher stopped the same old board first.
-    if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ESRCH') throw error
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
   }
 
   const isGone = async () => {
@@ -82,11 +64,7 @@ async function stopBoard(processId, port) {
   await waitUntil(isGone, STOP_TIMEOUT_MS, `The old board, process ${processId}, still holds port ${port}`)
 }
 
-/**
- * @param {number} port
- * @returns {number | undefined} the process id of the started server
- */
-function spawnServer(port) {
+function spawnServer(port: number): number | undefined {
   const server = spawn(process.execPath, [SERVER_PATH], {
     detached: true,
     stdio: 'ignore',
@@ -101,12 +79,8 @@ function spawnServer(port) {
 /**
  * Resolves once a board of this plugin's version answers on the port; startedProcessId is set only when this call started one.
  * Throws when another program holds the port or the board does not answer in time.
- * @param {{ port: number }} options
- * @returns {Promise<{ address: string, startedProcessId?: number }>}
  */
-export async function ensureBoard({ port }) {
-  if (!process.features.typescript) throw new Error(`The session board needs Node 22.18 or newer, which runs TypeScript files. This is Node ${process.version}.`)
-
+export async function ensureBoard({ port }: { port: number }): Promise<{ address: string, startedProcessId?: number }> {
   const version = readPluginVersion()
   const holder = await askPortHolder(port)
   if (holder.kind === 'other-program') throw new Error(`Another program answers on port ${port}. Set BOARD_PORT to a free port.`)

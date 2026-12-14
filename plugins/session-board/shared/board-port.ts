@@ -4,12 +4,8 @@ const DEFAULT_BOARD_PORT = 4790
 const LOWEST_PORT = 1
 const HIGHEST_PORT = 65_535
 
-/**
- * The port from BOARD_PORT, or 4790 when it is unset or empty.
- * @param {NodeJS.ProcessEnv} env
- * @returns {number}
- */
-export function boardPortFrom(env) {
+/** The port from BOARD_PORT, or 4790 when it is unset or empty. */
+export function boardPortFrom(env: NodeJS.ProcessEnv): number {
   const portText = env.BOARD_PORT
   if (!portText) return DEFAULT_BOARD_PORT
 

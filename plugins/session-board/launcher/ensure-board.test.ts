@@ -4,11 +4,11 @@ import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
-import { askPortHolder } from './board-server.mjs'
+import { askPortHolder } from './board-server.ts'
 import { findFreePort, stopProcess, useEmptyConfigFolder } from '../test-support/board-processes.ts'
 
 const runFile = promisify(execFile)
-const LAUNCHER_PATH = fileURLToPath(new URL('./ensure-board.mjs', import.meta.url))
+const LAUNCHER_PATH = fileURLToPath(new URL('./ensure-board.ts', import.meta.url))
 const startedProcessIds: number[] = []
 
 useEmptyConfigFolder()

@@ -7,12 +7,12 @@ import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
-import { askPortHolder } from '../launcher/board-server.mjs'
+import { askPortHolder } from '../launcher/board-server.ts'
 import { findFreePort, stopProcess, useEmptyConfigFolder } from '../test-support/board-processes.ts'
 
 const runFile = promisify(execFile)
-const HOOK_PATH = fileURLToPath(new URL('./start-board-if-autostart.mjs', import.meta.url))
-const AUTOSTART_PATH = fileURLToPath(new URL('../launcher/autostart.mjs', import.meta.url))
+const HOOK_PATH = fileURLToPath(new URL('./start-board-if-autostart.ts', import.meta.url))
+const AUTOSTART_PATH = fileURLToPath(new URL('../launcher/autostart.ts', import.meta.url))
 const startedProcessIds: number[] = []
 
 useEmptyConfigFolder()
