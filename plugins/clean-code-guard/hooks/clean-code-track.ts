@@ -38,6 +38,8 @@ function skillStateFileFor(sessionId: string): string {
 }
 
 function appendSkillEvent(payload: HookPayload, eventName: string): void {
+  if (!payload.session_id) return;
+
   const skillEvent = { t: Date.now(), agent: payload.agent_id || null, event: eventName };
   fs.mkdirSync(stateDirectory(), { recursive: true });
   fs.appendFileSync(skillStateFileFor(payload.session_id), JSON.stringify(skillEvent) + '\n');
@@ -45,6 +47,8 @@ function appendSkillEvent(payload: HookPayload, eventName: string): void {
 
 /** Event names recorded for the payload's own agent scope. A missing file is no events; an unreadable one throws. */
 function skillEventsOf(payload: HookPayload): string[] {
+  if (!payload.session_id) return [];
+
   const skillStateFile = skillStateFileFor(payload.session_id);
   if (!fs.existsSync(skillStateFile)) return [];
 
@@ -71,13 +75,14 @@ function recordHookEvent(input: string): void {
   if ((process.env.CLEAN_CODE_GUARD || '').toLowerCase() === 'off') return;
 
   const payload: HookPayload = JSON.parse(input.replace(/^﻿/, ''));
-  if (!payload.session_id) return;
 
   if (CLEAN_CODE_SKILL.test(invokedSkillNameOf(payload))) appendSkillEvent(payload, 'skillInvoked');
   else recordWrite(payload);
 }
 
 function recordWrite(payload: HookPayload): void {
+  if (!payload.session_id) return;
+
   const toolInput = payload.tool_input || {};
   const filePath = toolInput.file_path || toolInput.notebook_path || '';
   const toolName = payload.tool_name || '';

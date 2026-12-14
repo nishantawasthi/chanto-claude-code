@@ -22,7 +22,7 @@ type ParsedMarker = '//' | '#';
 type TextSpan = { start: number, end: number };
 
 type HookPayload = {
-  session_id: string,
+  session_id?: string,
   agent_id?: string,
   hook_event_name?: string,
   command_name?: string,
@@ -77,8 +77,7 @@ function isTestFile(filePath: string): boolean {
   return TEST_FILE.test(forwardSlashed(filePath));
 }
 
-function checksWalls(filePath: string): boolean {
-  const marker = commentMarkerFor(filePath);
+function checksWalls(filePath: string, marker: CommentMarker): marker is ParsedMarker {
   if (marker === '//') return true;
   return marker === '#' && PYTHON_EXTENSIONS.has(path.extname(filePath).toLowerCase());
 }

@@ -295,7 +295,7 @@ function findViolations(filePath: string, snippets: Snippet[], existingContent: 
       }
     }
 
-    if (checksWalls(filePath) && marker !== '--' && !isTest) {
+    if (checksWalls(filePath, marker) && !isTest) {
       for (const wall of findWalls(snippet.content, marker, { existingLines })) {
         violations.walls.push(`${rangeLabel(snippet, wall.startLine, wall.endLine)}: ${wall.statementCount} statements with no blank line`);
       }
@@ -374,16 +374,19 @@ function guardToolCall(input: string): void {
 function scanFiles(filePaths: string[]): number {
   let violationCount = 0;
 
+  const report = (filePath: string, category: string, hits: string[]) => {
+    for (const hit of hits) console.log(`${filePath} [${category}] ${hit}`);
+    violationCount += hits.length;
+  };
+
   for (const filePath of filePaths) {
     const content = readExisting(filePath);
-    const violations: Record<string, string[]> = findViolations(path.resolve(filePath), [{ content, firstLine: 1 }], '');
-    violations.size = findOversized(path.resolve(filePath), content)
-      .map(hit => `L${hit.line} ${hit.subject}: ${hit.lineCount} code lines (limit ${hit.limit})`);
+    const violations = findViolations(path.resolve(filePath), [{ content, firstLine: 1 }], '');
+    for (const category of VIOLATION_CATEGORIES) report(filePath, category, violations[category]);
 
-    for (const [category, hits] of Object.entries(violations)) {
-      for (const hit of hits) console.log(`${filePath} [${category}] ${hit}`);
-      violationCount += hits.length;
-    }
+    const sizeHits = findOversized(path.resolve(filePath), content)
+      .map(hit => `L${hit.line} ${hit.subject}: ${hit.lineCount} code lines (limit ${hit.limit})`);
+    report(filePath, 'size', sizeHits);
   }
   return violationCount;
 }

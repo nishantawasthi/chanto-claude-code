@@ -93,7 +93,7 @@ process.stdin.on('data', chunk => { input += chunk; });
 process.stdin.on('end', () => {
   if ((process.env.CLEAN_CODE_GUARD || '').toLowerCase() === 'off') process.exit(0);
 
-  let payload: HookPayload = { session_id: '' };
+  let payload: HookPayload = {};
   try { payload = JSON.parse(input.replace(/^﻿/, '')); } catch (error) { /* SessionStart output needs no payload */ }
 
   try {
