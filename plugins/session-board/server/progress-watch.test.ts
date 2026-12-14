@@ -17,8 +17,10 @@ function missingProgressFolder(): string {
 function watchedProgressFolder(folder: string, { isWatchRefused = false } = {}) {
   const watchers: FakeWatcher[] = []
   let changeCount = 0
+  let attemptCount = 0
 
   const watchFolder = (_folder: string, onChange: () => void) => {
+    attemptCount += 1
     if (isWatchRefused) throw new Error('watch refused')
 
     const watcher = Object.assign(new EventEmitter(), { isClosed: false, close() {}, fireChange: onChange })
@@ -34,6 +36,7 @@ function watchedProgressFolder(folder: string, { isWatchRefused = false } = {}) 
     keepWatching: progressWatch.keepWatching,
     openWatchers: () => watchers.filter(watcher => !watcher.isClosed),
     startedCount: () => watchers.length,
+    attemptCount: () => attemptCount,
     changeCount: () => changeCount,
   }
 }
@@ -98,7 +101,25 @@ test('a watcher error is logged and the next reread watches again', async t => {
   assert.equal(board.startedCount(), 2)
 })
 
-test('a folder that cannot be watched is logged once and left to the reread', async t => {
+test('a watcher that keeps breaking is logged once until a watch lasts a reread', async t => {
+  const loggedErrors = silenceErrors(t)
+  const folder = missingProgressFolder()
+  const board = watchedProgressFolder(folder)
+  mkdirSync(folder)
+  await board.keepWatching()
+
+  board.openWatchers()[0].emit('error', new Error('watch broke'))
+  await board.keepWatching()
+  board.openWatchers()[0].emit('error', new Error('watch broke again'))
+  assert.equal(loggedErrors.mock.callCount(), 1)
+
+  await board.keepWatching()
+  await board.keepWatching()
+  board.openWatchers()[0].emit('error', new Error('watch broke later'))
+  assert.equal(loggedErrors.mock.callCount(), 2)
+})
+
+test('a folder that cannot be watched is tried on every reread and logged once', async t => {
   const loggedErrors = silenceErrors(t)
   const folder = missingProgressFolder()
   const board = watchedProgressFolder(folder, { isWatchRefused: true })
@@ -108,5 +129,6 @@ test('a folder that cannot be watched is logged once and left to the reread', as
   await board.keepWatching()
 
   assert.equal(board.openWatchers().length, 0)
+  assert.equal(board.attemptCount(), 2)
   assert.equal(loggedErrors.mock.callCount(), 1)
 })
