@@ -55,22 +55,22 @@ test('the progress folder is inside CLAUDE_CONFIG_DIR when that is set', () => {
   expect(folder).toBe('/config/claude/session-progress')
 })
 
-test('the progress folder is inside .claude in HOME when CLAUDE_CONFIG_DIR is unset or empty', () => {
-  expect(progressFolder({ HOME, USERPROFILE: 'C:\\Users\\tester' })).toBe(FOLDER)
-  expect(progressFolder({ CLAUDE_CONFIG_DIR: '', HOME })).toBe(FOLDER)
+test('the progress folder is inside .claude in HOME when CLAUDE_CONFIG_DIR and USERPROFILE are unset or empty', () => {
+  expect(progressFolder({ HOME })).toBe(FOLDER)
+  expect(progressFolder({ CLAUDE_CONFIG_DIR: '', HOME, USERPROFILE: '' })).toBe(FOLDER)
 })
 
-test('the progress folder is inside .claude in USERPROFILE on Windows, where HOME is unset or empty', () => {
+test('the progress folder is inside .claude in USERPROFILE on Windows, even when Git Bash sets HOME to another drive', () => {
   const expectedFolder = 'C:\\Users\\tester\\.claude\\session-progress'
 
-  expect(progressFolder({ USERPROFILE: 'C:\\Users\\tester' })).toBe(expectedFolder)
+  expect(progressFolder({ USERPROFILE: 'C:\\Users\\tester', HOME: 'H:\\' })).toBe(expectedFolder)
   expect(progressFolder({ CLAUDE_CONFIG_DIR: '', HOME: '', USERPROFILE: 'C:\\Users\\tester\\' })).toBe(expectedFolder)
 })
 
 test('the progress folder names all three variables when none is set', () => {
   const findFolder = () => progressFolder({ CLAUDE_CONFIG_DIR: '', HOME: '' })
 
-  expect(findFolder).toThrow(/CLAUDE_CONFIG_DIR, HOME and USERPROFILE/)
+  expect(findFolder).toThrow('Set CLAUDE_CONFIG_DIR, USERPROFILE or HOME to find the progress folder.')
 })
 
 test('an entry is written as JSON to its session file', async () => {

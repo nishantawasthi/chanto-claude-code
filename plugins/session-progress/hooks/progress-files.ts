@@ -33,10 +33,10 @@ function isSet(value: string | undefined): value is string {
 // session-board keeps a copy of this rule, because an install copies only its own plugin folder; both test the same cases.
 export function progressFolder({ CLAUDE_CONFIG_DIR, HOME, USERPROFILE }: ProgressFolderEnvironment): string {
   if (isSet(CLAUDE_CONFIG_DIR)) return joinPath(CLAUDE_CONFIG_DIR, PROGRESS_FOLDER_NAME)
-  if (isSet(HOME)) return joinPath(HOME, CLAUDE_FOLDER_NAME, PROGRESS_FOLDER_NAME)
   if (isSet(USERPROFILE)) return joinPath(USERPROFILE, CLAUDE_FOLDER_NAME, PROGRESS_FOLDER_NAME)
+  if (isSet(HOME)) return joinPath(HOME, CLAUDE_FOLDER_NAME, PROGRESS_FOLDER_NAME)
 
-  throw new Error('CLAUDE_CONFIG_DIR, HOME and USERPROFILE are all unset, so the progress folder has no place')
+  throw new Error('Set CLAUDE_CONFIG_DIR, USERPROFILE or HOME to find the progress folder.')
 }
 
 async function readProgressFolder($: ProgressFilesHost): Promise<string> {
