@@ -9,4 +9,4 @@ assets/tapes/*.gif
 assets/tapes/*.png
 
 # The project docs are a clone of the private chanto-docs repo, so they stay out of this public one.
-/docs/
+/docs

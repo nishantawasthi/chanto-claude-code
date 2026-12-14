@@ -58,7 +58,15 @@ Specs and plans never move once written. When one is finished or replaced, its `
 
 ## Public repos
 
-A public repo keeps its `docs/` folder in a private companion repo, named after it with `-docs` at the end, cloned into `docs/` and listed in the public repo's `.gitignore`. Plans, open work and decisions are written for the team, and anything pushed to a public repo stays readable in its history. The paths stay the same, so the rest of this layout holds. Docs are committed in the companion repo, apart from the code's pull request, and a worktree of the public repo has no `docs/`, so a session reads and changes them in the main checkout.
+A public repo keeps its docs somewhere private. Plans, open work and decisions are written for the team, and anything pushed to a public repo stays readable in its history. The path stays `docs/`, so the rest of this layout holds, and the public repo's `.gitignore` lists `/docs`. Pick the place that fits:
+
+| Where the docs live | How `docs/` reaches them | What it costs |
+|---|---|---|
+| A private companion repo, such as `<repo>-docs` | Clone it into `docs/` | One more repo to commit and push |
+| A folder in a private repo you already have | Make `docs/` a link to that folder | Windows makes folder links only with Developer Mode on |
+| This machine only | Keep `docs/` as a plain ignored folder | No backup and no history |
+
+Docs are committed wherever they live, apart from the code's pull request. A worktree of the public repo has no `docs/`, so a session reads and changes the docs in the main checkout.
 
 ## Open work in groups
 
