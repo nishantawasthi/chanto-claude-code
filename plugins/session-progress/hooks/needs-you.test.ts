@@ -1,0 +1,75 @@
+import { expect, test } from 'claude-code/testing'
+
+import { groupOf, sessionsNeedingYou } from './needs-you'
+import type { ProgressStep, SessionEntry } from './progress-model'
+
+const NOW_MS = 1_800_000_000_000
+const MINUTE_MS = 60_000
+const OWN_SESSION_ID = 'session-own'
+
+const BLOCKED_STEPS: ProgressStep[] = [
+  { title: 'Plan', state: 'done' },
+  { title: 'Your call on rounding', state: 'blocked' },
+]
+const DONE_STEPS: ProgressStep[] = [{ title: 'Plan', state: 'done' }]
+
+function sessionEntry(sessionId: string, overrides: Partial<SessionEntry> = {}): SessionEntry {
+  return {
+    sessionId,
+    sessionName: sessionId,
+    isBusy: false,
+    task: 'Task',
+    steps: [{ title: 'Plan', state: 'active' }],
+    agents: [],
+    heartbeatAtMs: NOW_MS,
+    ...overrides,
+  }
+}
+
+test('groups follow the shared rules, done before stale before working', () => {
+  const agent = { id: 'agent-1', agentType: 'coder', description: 'Build', startedAtMs: NOW_MS }
+
+  expect(groupOf(sessionEntry('a', { steps: DONE_STEPS, heartbeatAtMs: NOW_MS - 5 * MINUTE_MS }), NOW_MS)).toBe('done')
+  expect(groupOf(sessionEntry('a', { isBusy: true, heartbeatAtMs: NOW_MS - 3 * MINUTE_MS }), NOW_MS)).toBe('stale')
+  expect(groupOf(sessionEntry('a', { isBusy: true }), NOW_MS)).toBe('working')
+  expect(groupOf(sessionEntry('a', { agents: [agent] }), NOW_MS)).toBe('working')
+  expect(groupOf(sessionEntry('a'), NOW_MS)).toBe('idle')
+  expect(groupOf(sessionEntry('a', { task: undefined, steps: [] }), NOW_MS)).toBe('idle')
+})
+
+test('a session with a blocked step needs him', () => {
+  const entries = [sessionEntry('blocked', { steps: BLOCKED_STEPS }), sessionEntry('fine')]
+
+  expect(sessionsNeedingYou(entries, OWN_SESSION_ID, NOW_MS)).toEqual([{ sessionName: 'blocked', kind: 'blocked' }])
+})
+
+test('a session quiet for over 2 minutes needs him, and quiet wins over blocked', () => {
+  const entries = [
+    sessionEntry('quiet', { heartbeatAtMs: NOW_MS - 2 * MINUTE_MS - 1 }),
+    sessionEntry('quiet-and-blocked', { steps: BLOCKED_STEPS, heartbeatAtMs: NOW_MS - 3 * MINUTE_MS }),
+    sessionEntry('just-heard', { heartbeatAtMs: NOW_MS - 2 * MINUTE_MS }),
+  ]
+
+  expect(sessionsNeedingYou(entries, OWN_SESSION_ID, NOW_MS)).toEqual([
+    { sessionName: 'quiet', kind: 'quiet' },
+    { sessionName: 'quiet-and-blocked', kind: 'quiet' },
+  ])
+})
+
+test('a done session never needs him, even gone quiet', () => {
+  const entries = [sessionEntry('done', { steps: DONE_STEPS, heartbeatAtMs: NOW_MS - 5 * MINUTE_MS })]
+
+  expect(sessionsNeedingYou(entries, OWN_SESSION_ID, NOW_MS)).toEqual([])
+})
+
+test('his own session is left out', () => {
+  const entries = [sessionEntry(OWN_SESSION_ID, { steps: BLOCKED_STEPS, heartbeatAtMs: NOW_MS - 5 * MINUTE_MS })]
+
+  expect(sessionsNeedingYou(entries, OWN_SESSION_ID, NOW_MS)).toEqual([])
+})
+
+test('a session hidden after 10 minutes without a heartbeat is left out', () => {
+  const entries = [sessionEntry('hidden', { heartbeatAtMs: NOW_MS - 10 * MINUTE_MS - 1 })]
+
+  expect(sessionsNeedingYou(entries, OWN_SESSION_ID, NOW_MS)).toEqual([])
+})

@@ -1,0 +1,6 @@
+{
+  "name": "session-progress",
+  "version": "0.2.1",
+  "description": "Shows the session task steps above the prompt and in a pane.",
+  "types": "./types/index.d.ts"
+}
