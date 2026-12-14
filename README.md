@@ -15,11 +15,6 @@
 | [`session-progress`](#session-progress) | Shows the current task and its steps above the prompt | yes |
 | [`session-board`](#session-board) | A local web page with the progress of every running session | yes |
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-dark.svg">
-  <img alt="chanto in numbers: 5 plugins, each installs on its own. 201 tests, run on every change. 3 systems in CI: macOS, Ubuntu and Windows. 0 background processes started by an install." src="assets/stats-light.svg" width="880">
-</picture>
-
 > [!TIP]
 > These steps are written so that a person or their Claude can follow them. If you are Claude helping someone install, ask which plugins they want, check Node first, then run the commands below.
 
