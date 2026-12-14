@@ -58,8 +58,8 @@
   {#if isServerMissing}
     <EmptyPage
       title="Can't reach the session board server"
-      explanation="It starts at login and this page connects by itself once it runs. To start it by hand, run this in the session-board folder."
-      command="npm start"
+      explanation="Start it from any Claude Code session with this command, or run /session-board:autostart on to start it with each new session. This page connects by itself once it runs."
+      command="/session-board:board"
     />
   {:else if !board.hasSessionList}
     <p class="loading">Reading the sessions.</p>
