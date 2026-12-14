@@ -3,6 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import {
   deleteGoneEntries,
   deleteSessionEntry,
+  progressFolder,
   readSessionEntries,
   writeSessionEntry,
   type ProgressFilesHost,
@@ -17,7 +18,7 @@ const FOLDER = `${HOME}/.claude/session-progress`
 function sessionEntry(overrides: Partial<SessionEntry> = {}): SessionEntry {
   return {
     sessionId: 'session-1',
-    sessionName: 'homepage',
+    sessionName: 'orders',
     isBusy: false,
     steps: [],
     agents: [],
@@ -39,12 +40,8 @@ function hostWithFiles(files: Map<string, string>, modifiedAtMs = NOW_MS): Progr
       read: async (path: string) => files.get(path) ?? Promise.reject(new Error(`read ${path} failed: ENOENT`)),
       list: async () =>
         [...files.keys()].map(path => ({ name: nameOf(path), kind: 'file', size: 0, mtimeMs: modifiedAtMs, isLink: false })),
-    },
-    process: {
-      run: async ([command, flag, path]: readonly string[]) => {
-        const isForcedRemove = command === 'rm' && flag === '-f' && path !== undefined
-        if (isForcedRemove) files.delete(path)
-        return { exitCode: 0, stdout: '', stderr: '' }
+      remove: async (path: string) => {
+        if (!files.delete(path)) throw new Error(`remove ${path} failed: ENOENT`)
       },
     },
   }
@@ -52,10 +49,34 @@ function hostWithFiles(files: Map<string, string>, modifiedAtMs = NOW_MS): Progr
   return host as unknown as ProgressFilesHost
 }
 
+test('the progress folder is inside CLAUDE_CONFIG_DIR when that is set', () => {
+  const folder = progressFolder({ CLAUDE_CONFIG_DIR: '/config/claude', HOME, USERPROFILE: 'C:\\Users\\tester' })
+
+  expect(folder).toBe('/config/claude/session-progress')
+})
+
+test('the progress folder is inside .claude in HOME when CLAUDE_CONFIG_DIR is unset or empty', () => {
+  expect(progressFolder({ HOME, USERPROFILE: 'C:\\Users\\tester' })).toBe(FOLDER)
+  expect(progressFolder({ CLAUDE_CONFIG_DIR: '', HOME })).toBe(FOLDER)
+})
+
+test('the progress folder is inside .claude in USERPROFILE on Windows, where HOME is unset or empty', () => {
+  const expectedFolder = 'C:\\Users\\tester\\.claude\\session-progress'
+
+  expect(progressFolder({ USERPROFILE: 'C:\\Users\\tester' })).toBe(expectedFolder)
+  expect(progressFolder({ CLAUDE_CONFIG_DIR: '', HOME: '', USERPROFILE: 'C:\\Users\\tester\\' })).toBe(expectedFolder)
+})
+
+test('the progress folder names all three variables when none is set', () => {
+  const findFolder = () => progressFolder({ CLAUDE_CONFIG_DIR: '', HOME: '' })
+
+  expect(findFolder).toThrow(/CLAUDE_CONFIG_DIR, HOME and USERPROFILE/)
+})
+
 test('an entry is written as JSON to its session file', async () => {
   const files = new Map<string, string>()
   const host = hostWithFiles(files)
-  const entry = sessionEntry({ task: 'Keyboard-first Mac', steps: [{ title: 'Plan', state: 'active' }] })
+  const entry = sessionEntry({ task: 'Ship the invoice export', steps: [{ title: 'Plan', state: 'active' }] })
 
   await writeSessionEntry(host, entry)
 
@@ -70,6 +91,24 @@ test('deleting an entry removes its session file', async () => {
   await deleteSessionEntry(host, 'session-1')
 
   expect(files.has(`${FOLDER}/session-1.json`)).toBe(false)
+})
+
+test('deleting an entry removes only its own session file', async () => {
+  const files = new Map<string, string>()
+  const host = hostWithFiles(files)
+
+  await writeSessionEntry(host, sessionEntry())
+  await writeSessionEntry(host, sessionEntry({ sessionId: 'session-2' }))
+  await deleteSessionEntry(host, 'session-1')
+
+  expect([...files.keys()]).toEqual([`${FOLDER}/session-2.json`])
+})
+
+test('deleting a file that fails for another reason than a missing file throws', async () => {
+  const host = hostWithFiles(new Map())
+  const lockedHost = { ...host, fs: { ...host.fs, remove: async () => Promise.reject(new Error('remove failed: EBUSY')) } }
+
+  await expect(deleteSessionEntry(lockedHost, 'session-1')).rejects.toThrow(/EBUSY/)
 })
 
 test('deleting a missing file does not throw', async () => {

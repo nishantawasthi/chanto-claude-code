@@ -66,7 +66,7 @@ function oneShotGate(): OneShotGate {
 
 function answerEngine(on: On, environment: Record<string, string> = {}): AnsweredEngine {
   const files = new Map<string, string>()
-  const terminal = { windowName: 'acme' }
+  const terminal = { windowName: 'orders' }
   const session = { id: SESSION_ID }
   const writeGate = oneShotGate()
   const sessionIdGate = oneShotGate()
@@ -82,7 +82,7 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
     await sessionIdGate.pass()
     return { value: answeredId }
   })
-  on('session.cwd', () => ({ value: '/work/acme' }))
+  on('session.cwd', () => ({ value: '/work/orders' }))
 
   on('tool.register', () => ({ value: { tool: PROGRESS_TOOL } }))
   on('command.register', () => ({ value: { command: 'progress' } }))
@@ -96,9 +96,12 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
     files.set(e.path, e.text)
     return { value: undefined }
   })
+  on('fs.remove', (_, e) => {
+    if (!files.delete(e.path)) throw new Error(`remove ${e.path} failed: ENOENT`)
+    return { value: undefined }
+  })
   on('process.run', (_, e) => {
-    const [command, , path] = e.argv
-    if (command === 'rm' && path !== undefined) files.delete(path)
+    const [command] = e.argv
     const stdout = command === 'tmux' ? `${terminal.windowName}\tmain:1` : ''
     return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
@@ -121,7 +124,7 @@ function storedEntry(files: Map<string, string>, path = PROGRESS_FILE): Record<s
 }
 
 async function startSession($: Engine): Promise<void> {
-  await $.session.start({ cwd: '/work/acme', surface: 'terminal', isInteractive: true })
+  await $.session.start({ cwd: '/work/orders', surface: 'terminal', isInteractive: true })
 }
 
 async function bandRows($: Engine, props: { isWorking?: boolean; maxRows?: number } = {}): Promise<string[]> {
@@ -200,7 +203,7 @@ test('the heartbeat restarts 30 s after a second session.start', async ($, on) =
 test('the heartbeat picks up a renamed tmux window', async ($, on) => {
   const { files, clock, terminal } = answerEngine(on, { TMUX: '/tmp/tmux-501/default', TMUX_PANE: '%1' })
   await startSession($)
-  expect(storedEntry(files)?.sessionName).toBe('acme')
+  expect(storedEntry(files)?.sessionName).toBe('orders')
 
   terminal.windowName = 'invoices'
   await clock.advance(HEARTBEAT_MS)
@@ -271,6 +274,13 @@ test('session start deletes a crashed session file and keeps its own and a fresh
   expect(files.has(crashedFile)).toBe(false)
   expect(files.has(NEXT_PROGRESS_FILE)).toBe(true)
   expect(files.has(PROGRESS_FILE)).toBe(true)
+})
+
+test('the progress file lands in CLAUDE_CONFIG_DIR when that is set', async ($, on) => {
+  const { files } = answerEngine(on, { CLAUDE_CONFIG_DIR: '/config/claude' })
+  await startSession($)
+
+  expect([...files.keys()]).toEqual(['/config/claude/session-progress/session-1.json'])
 })
 
 test('ending the session removes its progress file', async ($, on) => {
@@ -391,13 +401,13 @@ test('another session with a blocked step shows in the Needs you line, read ever
   expect(await bandRows($)).toHaveLength(1)
 
   const blockedSteps = [{ title: 'Your call on rounding', state: 'blocked' }]
-  const otherEntry = { sessionId: 'other', sessionName: 'acme-open-work', isBusy: false, task: 'Batch 12', steps: blockedSteps, agents: [] }
+  const otherEntry = { sessionId: 'other', sessionName: 'stores-open-work', isBusy: false, task: 'Batch 12', steps: blockedSteps, agents: [] }
   files.set(`${PROGRESS_FOLDER}/other.json`, JSON.stringify({ ...otherEntry, heartbeatAtMs: START_MS }))
   await clock.advance(9_000)
   expect(await bandRows($)).toHaveLength(1)
 
   await clock.advance(1_000)
-  expect((await bandRows($)).at(-1)).toBe('▲ Needs you  ■ acme-open-work blocked')
+  expect((await bandRows($)).at(-1)).toBe('▲ Needs you  ■ stores-open-work blocked')
 })
 
 test('its own blocked step never puts its session in the Needs you line', async ($, on) => {

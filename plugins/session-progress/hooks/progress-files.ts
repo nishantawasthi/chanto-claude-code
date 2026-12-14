@@ -4,8 +4,13 @@ import { STEP_STATES, type SessionEntry } from './progress-model'
 
 const PROGRESS_FILE_SUFFIX = '.json'
 const GONE_AFTER_MS = 10 * 60_000
+const CLAUDE_FOLDER_NAME = '.claude'
+const PROGRESS_FOLDER_NAME = 'session-progress'
+const MISSING_FILE_CODE = /\bENOENT\b/
 
-export type ProgressFilesHost = Pick<EngineInterface, 'env' | 'fs' | 'process'>
+export type ProgressFilesHost = Pick<EngineInterface, 'env' | 'fs'>
+
+export type ProgressFolderEnvironment = { CLAUDE_CONFIG_DIR?: string; HOME?: string; USERPROFILE?: string }
 
 type ListedProgressFile = { name: string; kind: string; mtimeMs: number }
 
@@ -13,22 +18,51 @@ function isProgressFile(listedFile: ListedProgressFile): boolean {
   return listedFile.kind === 'file' && listedFile.name.endsWith(PROGRESS_FILE_SUFFIX)
 }
 
-async function progressFolder($: ProgressFilesHost): Promise<string> {
-  const home = await $.env.get('HOME')
-  if (home === undefined) throw new Error('HOME is unset, so the progress folder has no place')
+// Hooks run without Node, so there is no path.join; a folder written with backslashes is a Windows one and keeps them.
+function joinPath(folder: string, ...names: string[]): string {
+  const separator = folder.includes('\\') && !folder.includes('/') ? '\\' : '/'
+  const trimmedFolder = folder.replace(/[\\/]+$/, '')
 
-  return `${home}/.claude/session-progress`
+  return [trimmedFolder, ...names].join(separator)
 }
 
-// $.fs has no delete, so the file goes through rm; -f keeps a missing file from failing.
+function isSet(value: string | undefined): value is string {
+  return value !== undefined && value !== ''
+}
+
+// session-board keeps a copy of this rule, because an install copies only its own plugin folder; both test the same cases.
+export function progressFolder({ CLAUDE_CONFIG_DIR, HOME, USERPROFILE }: ProgressFolderEnvironment): string {
+  if (isSet(CLAUDE_CONFIG_DIR)) return joinPath(CLAUDE_CONFIG_DIR, PROGRESS_FOLDER_NAME)
+  if (isSet(HOME)) return joinPath(HOME, CLAUDE_FOLDER_NAME, PROGRESS_FOLDER_NAME)
+  if (isSet(USERPROFILE)) return joinPath(USERPROFILE, CLAUDE_FOLDER_NAME, PROGRESS_FOLDER_NAME)
+
+  throw new Error('CLAUDE_CONFIG_DIR, HOME and USERPROFILE are all unset, so the progress folder has no place')
+}
+
+async function readProgressFolder($: ProgressFilesHost): Promise<string> {
+  const [CLAUDE_CONFIG_DIR, HOME, USERPROFILE] = await Promise.all([
+    $.env.get('CLAUDE_CONFIG_DIR'),
+    $.env.get('HOME'),
+    $.env.get('USERPROFILE'),
+  ])
+
+  return progressFolder({ CLAUDE_CONFIG_DIR, HOME, USERPROFILE })
+}
+
+function isMissingFileError(error: unknown): boolean {
+  return error instanceof Error && MISSING_FILE_CODE.test(error.message)
+}
+
 async function deleteProgressFile($: ProgressFilesHost, folder: string, fileName: string): Promise<void> {
-  await $.process.run(['rm', '-f', `${folder}/${fileName}`])
+  await $.fs.remove(joinPath(folder, fileName)).catch((error: unknown) => {
+    if (!isMissingFileError(error)) throw error
+  })
 }
 
 // shortcut: a plain write, since $.fs has no rename; a reader skips a half written file and shows it on the next refresh.
 export async function writeSessionEntry($: ProgressFilesHost, entry: SessionEntry): Promise<void> {
-  const folder = await progressFolder($)
-  await $.fs.write(`${folder}/${entry.sessionId}${PROGRESS_FILE_SUFFIX}`, JSON.stringify(entry))
+  const folder = await readProgressFolder($)
+  await $.fs.write(joinPath(folder, `${entry.sessionId}${PROGRESS_FILE_SUFFIX}`), JSON.stringify(entry))
 }
 
 function parseHeartbeatAtMs(text: string): number | undefined {
@@ -41,13 +75,13 @@ function parseHeartbeatAtMs(text: string): number | undefined {
 }
 
 async function lastSignOfLifeMs($: ProgressFilesHost, folder: string, listedFile: ListedProgressFile): Promise<number> {
-  const text = await $.fs.read(`${folder}/${listedFile.name}`).catch(() => '')
+  const text = await $.fs.read(joinPath(folder, listedFile.name)).catch(() => '')
 
   return parseHeartbeatAtMs(text) ?? listedFile.mtimeMs
 }
 
 export async function deleteGoneEntries($: ProgressFilesHost, keptSessionId: string, nowMs: number): Promise<void> {
-  const folder = await progressFolder($)
+  const folder = await readProgressFolder($)
   const keptFileName = `${keptSessionId}${PROGRESS_FILE_SUFFIX}`
   const otherProgressFiles = (await $.fs.list(folder).catch(() => [])).filter(
     listedFile => isProgressFile(listedFile) && listedFile.name !== keptFileName,
@@ -98,13 +132,13 @@ function parseSessionEntry(text: string): SessionEntry | undefined {
 }
 
 export async function readSessionEntries($: ProgressFilesHost): Promise<SessionEntry[]> {
-  const folder = await progressFolder($)
+  const folder = await readProgressFolder($)
   const progressFiles = (await $.fs.list(folder).catch(() => [])).filter(isProgressFile)
-  const texts = await Promise.all(progressFiles.map(listedFile => $.fs.read(`${folder}/${listedFile.name}`).catch(() => '')))
+  const texts = await Promise.all(progressFiles.map(listedFile => $.fs.read(joinPath(folder, listedFile.name)).catch(() => '')))
 
   return texts.map(parseSessionEntry).filter(entry => entry !== undefined)
 }
 
 export async function deleteSessionEntry($: ProgressFilesHost, sessionId: string): Promise<void> {
-  await deleteProgressFile($, await progressFolder($), `${sessionId}${PROGRESS_FILE_SUFFIX}`)
+  await deleteProgressFile($, await readProgressFolder($), `${sessionId}${PROGRESS_FILE_SUFFIX}`)
 }
