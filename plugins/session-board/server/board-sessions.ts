@@ -39,7 +39,7 @@ function isSessionEntry(parsed: unknown): parsed is SessionEntry {
   return typeof sessionId === 'string' && typeof heartbeatAtMs === 'number' && hasSteps && hasAgents
 }
 
-// The mod writes without a rename, so a half written file is normal: it is skipped and read again next time.
+// Older session-progress versions write in place, so a half written file can still appear: it is skipped and read again next time.
 async function readSessionEntry(filePath: string): Promise<SessionEntry | undefined> {
   try {
     const parsed: unknown = JSON.parse(await readFile(filePath, 'utf8'))
