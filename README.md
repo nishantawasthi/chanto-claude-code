@@ -15,7 +15,10 @@
 | [`session-progress`](#session-progress) | Shows the current task and its steps above the prompt | yes |
 | [`session-board`](#session-board) | A local web page with the progress of every running session | yes |
 
-Each plugin installs on its own, and none starts anything in the background after an install.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-dark.svg">
+  <img alt="chanto in numbers: 5 plugins, each installs on its own. 201 tests, run on every change. 3 systems in CI: macOS, Ubuntu and Windows. 0 background processes started by an install." src="assets/stats-light.svg" width="880">
+</picture>
 
 > [!TIP]
 > These steps are written so that a person or their Claude can follow them. If you are Claude helping someone install, ask which plugins they want, check Node first, then run the commands below.
@@ -83,12 +86,17 @@ New versions load in the next session.
 A skill with coding rules, and hooks that enforce them. Before Claude first writes code in a session, the guard asks it to load the `clean-code-guard:clean-code` skill. After that it turns down any write that breaks a rule and names the lines.
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-clean-code-guard-dark.svg">
+  <img alt="clean-code-guard in numbers: 12 statements in a row make a wall. 50 code lines at most in one function. 500 code lines at most in one file. After 40 new lines, Claude runs a scan." src="assets/stats-clean-code-guard-light.svg" width="880">
+</picture>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/terminal-dark.svg">
   <img alt="A Claude Code session. Claude writes a function with the vague names data and item and a comment that repeats the code. clean-code-guard turns the write down and marks the three lines. Claude renames them, drops the comment, and the write is saved." src="assets/terminal-light.svg" width="880">
 </picture>
 
 <details>
-<summary>The same in a recorded session</summary>
+<summary>The same in a real recorded session</summary>
 
 <br>
 
@@ -120,7 +128,24 @@ A subagent gets a short brief of the rules when it starts. Agents that write no 
 
 An output style. Turn it on with `/output-style clear-replies:Clear replies`, or under Output style in `/config`. Both save it for the current project in `.claude/settings.local.json`. For every project, add `"outputStyle": "clear-replies:Clear replies"` to `settings.json` in your Claude config folder.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-clear-replies-dark.svg">
+  <img alt="clear-replies in numbers: 1 to 3 sentences in each paragraph. 5 status emojis, from done to waiting. After about 150k tokens it suggests a fresh session. 0 lines after Next actions." src="assets/stats-clear-replies-light.svg" width="880">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/replies-dark.svg">
+  <img alt="The same question, keep invoice amounts in cents or use decimals, answered twice side by side. The default style explains first and gives the answer in its last lines. Clear replies gives the answer on its first line, then a small table, when to switch, and next actions." src="assets/replies-light.svg" width="880">
+</picture>
+
+<details>
+<summary>A real screenshot</summary>
+
+<br>
+
 ![The same question answered in the default style on the left and in Clear replies on the right. Clear replies opens with the answer, compares the two options in a table and ends with next actions.](assets/clear-replies-comparison.png)
+
+</details>
 
 <br>
 
@@ -130,7 +155,24 @@ An output style. Turn it on with `/output-style clear-replies:Clear replies`, or
 
 Ask Claude to set up or tidy a repo's docs. It loads the `agent-ready-docs:project-docs` skill and follows its layout.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-agent-ready-docs-dark.svg">
+  <img alt="agent-ready-docs in numbers: 5 core files in docs in every repo. 7 templates to copy when a file is added. 6 more folders, made only on first need. 5 lines at most in each file's Summary." src="assets/stats-agent-ready-docs-light.svg" width="880">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/docs-dark.svg">
+  <img alt="Claude is asked to set up the docs for a repo and loads the project-docs skill. The docs tree appears file by file, each with a short note: CLAUDE.md at the root, then docs with README.md, start-here.md, architecture.md, decisions.md, open-work.md, one dated spec and one dated plan." src="assets/docs-light.svg" width="880">
+</picture>
+
+<details>
+<summary>A real screenshot</summary>
+
+<br>
+
 ![The docs of a demo repo: CLAUDE.md at the root, and a docs folder with README.md, start-here.md, architecture.md, decisions.md, open-work.md, and one dated spec and one dated plan.](assets/docs-layout.png)
+
+</details>
 
 <br>
 
@@ -140,7 +182,24 @@ Ask Claude to set up or tidy a repo's docs. It loads the `agent-ready-docs:proje
 
 Claude reports its task and steps with the `progress` tool, and they show above the prompt. `/progress` lists every live session.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-session-progress-dark.svg">
+  <img alt="session-progress in numbers: 6 step states, from waiting to blocked. 1 file per session in your config folder. The band stays 60 seconds after the task is done. A silent session's file is deleted after 10 minutes." src="assets/stats-session-progress-light.svg" width="880">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/progress-dark.svg">
+  <img alt="Claude reports a task called CSV export for invoices with five steps. As it reads, writes, edits and runs the tests, the band above the prompt fills in from 0 of 5 to 5 of 5, shows a code-reviewer agent during the review step, and ends on Done." src="assets/progress-light.svg" width="880">
+</picture>
+
+<details>
+<summary>A real screenshot</summary>
+
+<br>
+
 ![Claude reports a task with five steps. The band above the prompt shows the task name, two of five steps done and the step in progress.](assets/session-progress-band.png)
+
+</details>
 
 Each session writes its steps to one file in the `session-progress` folder inside your Claude config folder: `CLAUDE_CONFIG_DIR` when it is set, and `.claude` in your home folder otherwise.
 
@@ -152,7 +211,24 @@ Each session writes its steps to one file in the `session-progress` folder insid
 
 A page at http://127.0.0.1:4790 with every running session. It reads the files that `session-progress` writes, so it shows nothing without that plugin.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-session-board-dark.svg">
+  <img alt="session-board in numbers: port 4790 on 127.0.0.1, or set BOARD_PORT. 5 seconds between rereads, and changes show at once. After 2 minutes of silence a session counts as gone quiet. After 10 minutes the board hides it." src="assets/stats-session-board-light.svg" width="880">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/board-dark.svg">
+  <img alt="The board page with four sessions. invoice-export moves through its steps with a coder agent. refund-rules waits for an answer, gets it and starts working. search-page finishes its review and moves to Done, beside docs-cleanup, which is already done." src="assets/board-light.svg" width="880">
+</picture>
+
+<details>
+<summary>A real screenshot</summary>
+
+<br>
+
 ![The board with four sessions: one working with a coder agent, one waiting for an answer to a question, one in review and one done.](assets/session-board.png)
+
+</details>
 
 | Command | What it does |
 |---|---|

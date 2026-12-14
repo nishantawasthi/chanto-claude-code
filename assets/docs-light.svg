@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="476" viewBox="0 0 880 476" role="img" aria-labelledby="t"><title id="t">A Claude Code session in a demo invoices repo. Asked to set up the docs, Claude loads the agent-ready-docs project-docs skill and lays out the docs file by file: CLAUDE.md at the root, then a docs folder with README.md, start-here.md, architecture.md, decisions.md, open-work.md, a specs folder with one dated spec and a plans folder with one dated plan, each with a short note of what it holds.</title><style>
+text{font-family:ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;font-size:14.5px;fill:#1f2328}
+.title{font:500 12.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;fill:#59636e}
+.m{fill:#59636e}.head{font-weight:700}.dir{fill:#0550ae;font-weight:700}
+.note{font:400 13.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;fill:#59636e}
+.status{font:500 14px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;fill:#1a7f37}
+.rail{fill:none;stroke:#8c959f;stroke-width:1.2}
+@keyframes typing{0%,1.88%{transform:translateX(0);opacity:1}11.88%{transform:translateX(256.3px);opacity:1}12%,100%{transform:translateX(256.3px);opacity:0}}#typing{opacity:0;animation:typing 16s steps(29,end) infinite}
+@keyframes caret{0%,1.88%{transform:translateX(0)}11.88%,100%{transform:translateX(252.3px)}}@keyframes blink{50%{fill-opacity:0}}#caret{transform:translateX(252.3px);animation:caret 16s steps(29,end) infinite,blink 1s step-end infinite}
+.x{animation:16s cubic-bezier(.2,.7,.2,1) infinite}
+@keyframes k0{0%,16.88%{opacity:0}17.63%,100%{opacity:1}}.k0{opacity:1;animation-name:k0}
+@keyframes k1{0%,21.25%{opacity:0}21.56%{opacity:1}30%,100%{opacity:0}}.k1{opacity:0;animation-name:k1}
+@keyframes k2{0%,23.13%{opacity:0}25%,100%{opacity:1}}.k2{opacity:1;animation-name:k2}
+@keyframes k3{0%,21.25%{opacity:0}22%,100%{opacity:1}}.k3{opacity:1;animation-name:k3}
+@keyframes k4{0%,25.62%{opacity:0}26.38%,100%{opacity:1}}.k4{opacity:1;animation-name:k4}
+@keyframes k5{0%,30%{opacity:0}30.31%{opacity:1}38.75%,100%{opacity:0}}.k5{opacity:0;animation-name:k5}
+@keyframes k6{0%,31.87%{opacity:0}33.75%,100%{opacity:1}}.k6{opacity:1;animation-name:k6}
+@keyframes k7{0%,30%{opacity:0}30.75%,100%{opacity:1}}.k7{opacity:1;animation-name:k7}
+@keyframes k8{0%,34.38%{opacity:0}34.69%{opacity:1}43.13%,100%{opacity:0}}.k8{opacity:0;animation-name:k8}
+@keyframes k9{0%,36.25%{opacity:0}38.13%,100%{opacity:1}}.k9{opacity:1;animation-name:k9}
+@keyframes ka{0%,34.38%{opacity:0}35.13%,100%{opacity:1}}.ka{opacity:1;animation-name:ka}
+@keyframes kb{0%,38.75%{opacity:0}39.06%{opacity:1}47.5%,100%{opacity:0}}.kb{opacity:0;animation-name:kb}
+@keyframes kc{0%,40.63%{opacity:0}42.5%,100%{opacity:1}}.kc{opacity:1;animation-name:kc}
+@keyframes kd{0%,38.75%{opacity:0}39.5%,100%{opacity:1}}.kd{opacity:1;animation-name:kd}
+@keyframes ke{0%,43.13%{opacity:0}43.44%{opacity:1}51.87%,100%{opacity:0}}.ke{opacity:0;animation-name:ke}
+@keyframes kf{0%,45%{opacity:0}46.87%,100%{opacity:1}}.kf{opacity:1;animation-name:kf}
+@keyframes kg{0%,43.13%{opacity:0}43.88%,100%{opacity:1}}.kg{opacity:1;animation-name:kg}
+@keyframes kh{0%,47.5%{opacity:0}47.81%{opacity:1}56.25%,100%{opacity:0}}.kh{opacity:0;animation-name:kh}
+@keyframes ki{0%,49.38%{opacity:0}51.25%,100%{opacity:1}}.ki{opacity:1;animation-name:ki}
+@keyframes kj{0%,47.5%{opacity:0}48.25%,100%{opacity:1}}.kj{opacity:1;animation-name:kj}
+@keyframes kk{0%,51.88%{opacity:0}52.63%,100%{opacity:1}}.kk{opacity:1;animation-name:kk}
+@keyframes kl{0%,56.25%{opacity:0}56.56%{opacity:1}65%,100%{opacity:0}}.kl{opacity:0;animation-name:kl}
+@keyframes km{0%,58.13%{opacity:0}60%,100%{opacity:1}}.km{opacity:1;animation-name:km}
+@keyframes kn{0%,56.25%{opacity:0}57%,100%{opacity:1}}.kn{opacity:1;animation-name:kn}
+@keyframes ko{0%,60.62%{opacity:0}61.37%,100%{opacity:1}}.ko{opacity:1;animation-name:ko}
+@keyframes kp{0%,65%{opacity:0}65.31%{opacity:1}73.75%,100%{opacity:0}}.kp{opacity:0;animation-name:kp}
+@keyframes kq{0%,66.88%{opacity:0}68.75%,100%{opacity:1}}.kq{opacity:1;animation-name:kq}
+@keyframes kr{0%,65%{opacity:0}65.75%,100%{opacity:1}}.kr{opacity:1;animation-name:kr}
+@keyframes ks{0%,14.37%{opacity:0}15.13%,100%{opacity:1}}.ks{opacity:1;animation-name:ks}
+@keyframes kt{0%,70.63%{opacity:0}72.5%,100%{opacity:1}}.kt{opacity:1;animation-name:kt}
+@keyframes ku{0%,94.38%{opacity:1}98.13%,100%{opacity:0}}.ku{opacity:1;animation-name:ku}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style><rect x="0.5" y="0.5" width="879" height="475" rx="10" fill="#f6f8fa" stroke="#d1d9e0"/><path d="M10.5,0.5H869.5A10,10 0 0 1 879.5,10.5V34H0.5V10.5A10,10 0 0 1 10.5,0.5Z" fill="#eaeef2"/><path d="M0.5,34H879.5" stroke="#d1d9e0"/><text class="title" x="440" y="22" text-anchor="middle">claude in ~/invoices</text><g class="x ku"><text x="24" y="70"><tspan class="m">&gt;</tspan> set up the docs for this repo</text><rect id="typing" x="40" y="52" width="266.3" height="26" fill="#f6f8fa"/><rect id="caret" x="42" y="55" width="8" height="19" fill="#1f2328"/><g class="x ks"><circle cx="30" cy="103" r="4.5" fill="#59636e"/><circle class="x kt" cx="30" cy="103" r="4.5" fill="#1a7f37"/><text class="head" x="44" y="108">Skill<tspan class="m" font-weight="400">(agent-ready-docs:project-docs)</tspan></text></g><g class="x k0"><text x="44" y="146" class="dir">invoices/</text></g><g class="x k3"><path d="M50,149V165H64" class="rail"/><rect class="x k1" x="66" y="153" width="278" height="23" rx="3" fill="rgba(26,127,55,0.13)"/><text x="70" y="170">CLAUDE.md</text><g class="x k2"><text x="360" y="170" class="note">the stack, the commands, the folders, the repo rules</text></g></g><g class="x k4"><path d="M50,165V189H64" class="rail"/><text x="70" y="194" class="dir">docs/</text></g><g class="x k7"><path d="M76,197V213H90" class="rail"/><rect class="x k5" x="92" y="201" width="252" height="23" rx="3" fill="rgba(26,127,55,0.13)"/><text x="96" y="218">README.md</text><g class="x k6"><text x="360" y="218" class="note">the map of every doc, and which file wins</text></g></g><g class="x ka"><path d="M76,213V237H90" class="rail"/><rect class="x k8" x="92" y="225" width="252" height="23" rx="3" fill="rgba(26,127,55,0.13)"/><text x="96" y="242">start-here.md</text><g class="x k9"><text x="360" y="242" class="note">what we build, for whom and why</text></g></g><g class="x kd"><path d="M76,237V261H90" class="rail"/><rect class="x kb" x="92" y="249" width="252" height="23" rx="3" fill="rgba(26,127,55,0.13)"/><text x="96" y="266">architecture.md</text><g class="x kc"><text x="360" y="266" class="note">how the parts fit and how data moves</text></g></g><g class="x kg"><path d="M76,261V285H90" class="rail"/><rect class="x ke" x="92" y="273" width="252" height="23" rx="3" fill="rgba(26,127,55,0.13)"/><text x="96" y="290">decisions.md</text><g class="x kf"><text x="360" y="290" class="note">dated choices, newest first</text></g></g><g class="x kj"><path d="M76,285V309H90" class="rail"/><rect class="x kh" x="92" y="297" width="252" height="23" rx="3" fill="rgba(26,127,55,0.13)"/><text x="96" y="314">open-work.md</text><g class="x ki"><text x="360" y="314" class="note">next up in groups, later, polish</text></g></g><g class="x kk"><path d="M76,309V333H90" class="rail"/><text x="96" y="338" class="dir">specs/</text></g><g class="x kn"><path d="M102,341V357H116" class="rail"/><rect class="x kl" x="118" y="345" width="226" height="23" rx="3" fill="rgba(26,127,55,0.13)"/><text x="122" y="362">2026-12-01-csv-export.md</text><g class="x km"><text x="360" y="362" class="note">one design from a design talk</text></g></g><g class="x ko"><path d="M76,333V381H90" class="rail"/><text x="96" y="386" class="dir">plans/</text></g><g class="x kr"><path d="M102,389V405H116" class="rail"/><rect class="x kp" x="118" y="393" width="226" height="23" rx="3" fill="rgba(26,127,55,0.13)"/><text x="122" y="410">2026-12-02-csv-export.md</text><g class="x kq"><text x="360" y="410" class="note">one build plan with its progress</text></g></g><g class="x kt"><path d="M40,440V451H50" fill="none" stroke="#59636e" stroke-width="1.5"/><text class="status" x="58" y="456">Wrote 8 files in the shared layout</text></g></g></svg>

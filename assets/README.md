@@ -13,6 +13,8 @@ The images in this folder show each plugin at work in a demo project. The tapes 
 | `session-board.png` | A browser screenshot of the board with four made-up sessions |
 | `header-light.svg`, `header-dark.svg` | Hand-written SVG with CSS animation. The ちゃんと stroke paths come from KanjiVG, CC BY-SA 3.0, credited in the file and in the README |
 | `terminal-light.svg`, `terminal-dark.svg` | Hand-written SVG with CSS animation of a staged session, looping every 18 seconds |
+| `replies-*.svg`, `docs-*.svg`, `progress-*.svg`, `board-*.svg` | Hand-written SVG with CSS animation of a staged demo, each looping every 15 to 19 seconds. The board page has no light theme, so only the window frame changes in the light version |
+| `stats-*.svg` | Hand-written SVG cards of numbers taken from the code. Update the test count in `stats-*.svg` when a release changes it |
 
 ## The demo folder
 
