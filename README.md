@@ -150,7 +150,10 @@ An output style. Turn it on with `/output-style clear-replies:Clear replies`, or
 
 Ask Claude to set up or tidy a repo's docs. It loads the `agent-ready-docs:project-docs` skill and follows its layout.
 
-Two commands work on that layout. `/agent-ready-docs:where-are-we` shows every line of work in the repo in one table, with its state, its pull request and its next step. `/agent-ready-docs:handoff` saves where the work stands in the plan and prints a prompt to paste into a fresh session.
+| Command | What it does |
+|---|---|
+| `/agent-ready-docs:where-are-we` | Shows every line of work in the repo in one table, with its state, its pull request and its next step |
+| `/agent-ready-docs:handoff` | Saves where the work stands in the plan and prints a prompt to paste into a fresh session |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-agent-ready-docs-dark.svg">
@@ -177,7 +180,11 @@ Two commands work on that layout. `/agent-ready-docs:where-are-we` shows every l
 
 ## session-progress
 
-Claude reports its task and steps with the `progress` tool, and they show above the prompt. `/progress` lists every live session.
+Claude reports its task and steps with the `progress` tool, and they show above the prompt.
+
+| Command | What it does |
+|---|---|
+| `/progress` | Lists every live session |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-session-progress-dark.svg">
