@@ -26,7 +26,7 @@ Install Node:
 - Windows: `winget install OpenJS.NodeJS.LTS`, or the installer from nodejs.org. Open a new terminal afterwards so it finds `node`.
 - Linux: the version in your package manager is often older than 22.18. Use the binaries from nodejs.org or a version manager such as [fnm](https://github.com/Schniz/fnm).
 
-Check it with `node --version`. It should print `v22.18.0` or higher.
+Check it with `node --version`. It should print `v22.18.0` or higher. On an older Node the plugins with code fail to load with `ERR_UNKNOWN_FILE_EXTENSION` and the `clean-code-guard` checks are off, so update Node.
 
 ## Install
 
