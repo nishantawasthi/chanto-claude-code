@@ -1,0 +1,9 @@
+{
+  "name": "clear-replies",
+  "version": "0.1.0",
+  "description": "An output style for short replies in plain words that lead with the answer and end with next actions. Pick it with /output-style.",
+  "author": {
+    "name": "nishantawasthi"
+  },
+  "license": "MIT"
+}

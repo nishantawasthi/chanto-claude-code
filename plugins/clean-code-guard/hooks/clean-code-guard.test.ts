@@ -1,0 +1,333 @@
+#!/usr/bin/env node
+// Self-check for clean-code-guard.ts. Run: node clean-code-guard.test.ts
+import assert from 'assert';
+import path from 'path';
+import { spawnSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import type { ToolInput } from './clean-code-shared.ts';
+
+const guard = path.join(import.meta.dirname, 'clean-code-guard.ts');
+
+function run(toolName: string, toolInput: ToolInput, env: Record<string, string> = {}) {
+  const result = spawnSync('node', [guard], {
+    input: JSON.stringify({ tool_name: toolName, tool_input: toolInput }),
+    encoding: 'utf8',
+    env: { ...process.env, CLEAN_CODE_GUARD: '', ...env },
+  });
+  assert.strictEqual(result.status, 0, `exit code ${result.status}: ${result.stderr}`);
+  return result.stdout ? JSON.parse(result.stdout).hookSpecificOutput.permissionDecisionReason : null;
+}
+
+const write = (file: string, content: string) => run('Write', { file_path: file, content });
+
+const denied = [
+  ['narration', 'a.ts', '// fetch the user\nconst user = await fetchUser(id)'],
+  ['echo', 'a.ts', '// fetch user\nfetchUser()'],
+  ['changelog', 'a.ts', 'const timeoutMs = 5000 // added timeout'],
+  ['banner', 'a.ts', '// ==== helpers ====\nfunction f() {}'],
+  ['banner words', 'a.py', '# --- Imports ---\nimport os'],
+  ['placeholder', 'a.ts', 'function f() {\n  // ... rest of code\n}'],
+  ['step', 'a.py', '# Step 1: parse input\nrows = parse(raw)'],
+  ['docstring echo', 'a.ts', '/**\n * Returns the user by id.\n */\nfunction getUserById(id: string) {}'],
+  ['we narration', 'a.go', '// here we need to check the error\nif err != nil {}'],
+  ['this function', 'a.py', 'def f():\n    """This function parses the config."""\n    pass'],
+  ['sql', 'a.sql', '-- get all users\nSELECT * FROM users;'],
+];
+
+for (const [name, file, content] of denied) {
+  const reason = write(file, content);
+  assert.ok(reason && reason.startsWith('clean-code:'), `should deny [${name}]: ${content}`);
+}
+const multiEditReason = run('MultiEdit', { file_path: 'a.ts', edits: [{ old_string: 'x', new_string: 'y' }, { old_string: 'a', new_string: '// loop through the items\nfor (const item of items) {}' }] });
+assert.ok(multiEditReason, 'multiedit should be denied');
+
+const allowed = [
+  ['directive', 'a.ts', '// eslint-disable-next-line no-console\nconsole.log(1)'],
+  ['ts directive', 'a.ts', '// @ts-expect-error legacy type\nfoo()'],
+  ['noqa', 'a.py', 'import os  # noqa: F401'],
+  ['why with link', 'a.ts', '// Stripe returns 402 for soft declines, see https://stripe.com/docs/declines\nif (status === 402) retry()'],
+  ['why', 'a.ts', '// EU VAT: threshold is per calendar year, not rolling 12 months\nconst isOverThreshold = revenue > VAT_THRESHOLD'],
+  ['url in string', 'a.ts', 'const url = "https://x.example/api"'],
+  ['css color', 'a.ts', 'const color = "#fff"'],
+  ['floor div', 'a.py', 'half = total // 2'],
+  ['ticketed todo', 'a.ts', '// TODO(jdoe): remove after PROJ-123 ships\nlegacy()'],
+  ['shebang', 'a.sh', '#!/bin/bash\necho hi'],
+  ['license', 'a.ts', '// Copyright 2026 Example Corp. Licensed under MIT.\nexport {}'],
+  ['jsdoc contract', 'a.ts', '/**\n * @throws RangeError when amountCents is negative\n */\nfunction charge(amountCents: number) {}'],
+  ['clean code', 'a.ts', 'export function isEligibleForRefund(order: Order) {\n  return order.priorRefundAttempts < MAX_REFUND_ATTEMPTS\n}'],
+];
+
+for (const [name, file, content] of allowed) {
+  assert.strictEqual(write(file, content), null, `should allow [${name}]: ${content}`);
+}
+assert.strictEqual(run('Edit', { file_path: 'a.ts', old_string: 'x', new_string: 'const users = await listUsers()' }), null);
+
+const skipped = [
+  ['markdown', 'README.md', '# Added\n- fetch the user'],
+  ['json', 'a.json', '{"a": 1}'],
+  ['node_modules', '/repo/node_modules/x/a.ts', '// fetch the user\nfetchUser()'],
+  ['node_modules on Windows', 'C:\\repo\\node_modules\\x\\a.ts', '// fetch the user\nfetchUser()'],
+  ['migration', '/repo/migrations/001.sql', '-- create the table\nCREATE TABLE a (id int);'],
+  ['dts', 'a.d.ts', '// fetch the user\nfetchUser()'],
+];
+for (const [name, file, content] of skipped) {
+  assert.strictEqual(write(file, content), null, `should skip [${name}]`);
+}
+assert.strictEqual(run('Write', { file_path: 'a.ts', content: '// fetch the user\nfetchUser()' }, { CLEAN_CODE_GUARD: 'off' }), null, 'env bypass');
+assert.strictEqual(spawnSync('node', [guard], { input: 'not json', encoding: 'utf8' }).status, 0, 'bad input exits 0');
+
+const scratchDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'clean-code-guard-'));
+
+function reasonFor(file: string, content: string, env?: Record<string, string>) {
+  return run('Write', { file_path: file, content }, env);
+}
+
+function assertDenied(label: string, file: string, content: string, expectedFragment?: string) {
+  const reason = reasonFor(file, content);
+  assert.ok(reason, `should deny [${label}]`);
+  if (expectedFragment) assert.ok(reason.includes(expectedFragment), `[${label}] reason lacks "${expectedFragment}":\n${reason}`);
+}
+
+function assertAllowed(label: string, file: string, content: string, env?: Record<string, string>) {
+  const reason = reasonFor(file, content, env);
+  assert.strictEqual(reason, null, `should allow [${label}]:\n${reason}`);
+}
+
+const numberedLines = (count: number, makeLine: (index: number) => string) => Array.from({ length: count }, (_, index) => makeLine(index)).join('\n');
+
+const tsWall = `export async function closeMonth(orgId: string) {
+${numberedLines(20, index => `  const ledgerTotal${index} = await ledger.totalFor(orgId, ${index});`)}
+  return ledgerTotal19;
+}`;
+const pythonWall = `def close_month(org_id):
+${numberedLines(20, index => `    ledger_total_${index} = ledger.total_for(org_id, ${index})`)}
+    return ledger_total_19`;
+const expressWall = `router.post('/jobs', async (req: Request, res: Response) => {
+  const { name } = req.body;
+  if (!name) {
+    res.status(400).json({ error: 'name required' });
+    return;
+  }
+  const job = await jobs.create(name);
+  await audit.record(job.id);
+  const owner = await users.find(job.ownerId);
+  await mailer.notify(owner.email);
+  metrics.increment('jobs.created');
+  logger.info('job created');
+  const queue = await queues.forOrg(job.orgId);
+  await queue.push(job.id);
+  cache.invalidate(job.orgId);
+  res.status(201);
+  res.json(job);
+});`;
+const assignments = (count: number) => numberedLines(count, index => `    this.field${index} = field${index};`);
+const constructorOf = (count: number) => `class Job {\n  constructor(${numberedLines(count, index => `field${index}`).split('\n').join(', ')}) {\n${assignments(count)}\n  }\n}`;
+
+assertDenied('wall ts', 'a.ts', tsWall, 'statements with no blank line');
+assertDenied('wall py', 'a.py', pythonWall, 'statements with no blank line');
+assertDenied('wall express', 'a.ts', expressWall, '[walls]');
+assertDenied('wall constructor 13', 'a.ts', constructorOf(13), '[walls]');
+assertAllowed('constructor 11', 'a.ts', constructorOf(11));
+
+assertAllowed('jsx return', 'a.tsx', `export function InvoiceTable({ rows, onSelect }: InvoiceTableProps) {
+  return (
+    <Table>
+      <TableHeader
+        columns={columns}
+        sortable
+        data-testid="invoice-table"
+        onRowClick={() => {
+          onSelect(selectedRowId);
+        }}
+      />
+      {rows.map((row) => (
+        <TableRow key={row.id}>
+          <TableCell>{row.name}</TableCell>
+          <TableCell>{row.amount}</TableCell>
+          <TableCell>{row.status}</TableCell>
+          <TableCell>{row.dueDate}</TableCell>
+          <TableCell>{row.owner}</TableCell>
+          <TableCell>{row.createdAt}</TableCell>
+          <TableCell>{row.updatedAt}</TableCell>
+        </TableRow>
+      ))}
+      <TableFooter>
+        <TableCell>{totalLabel}</TableCell>
+      </TableFooter>
+    </Table>
+  );
+}`);
+assertAllowed('object literal', 'a.ts', `export const STATUS_LABELS = {\n${numberedLines(30, index => `  status${index}: 'Status ${index}',`)}\n} as const;`);
+assertAllowed('import block', 'a.ts', `${numberedLines(16, index => `import { Widget${index} } from './widget-${index}';`)}\nimport {\n  Panel,\n  Drawer,\n} from './layout';\nimport type { Invoice } from './types';`);
+assertAllowed('styled template', 'a.ts', `const PrimaryButton = styled.button\`\n${numberedLines(14, index => `  margin-${index}: ${index}px;`)}\n\`;`);
+assertAllowed('paragraphed function', 'a.ts', `export async function closeMonth(orgId: string) {
+  const org = await orgs.find(orgId);
+  if (!org) throw new NotFoundError(orgId);
+
+  const invoices = await invoiceRepository.listOpen(orgId);
+  let totalCents = 0;
+  for (const invoice of invoices) {
+    totalCents += invoice.amountCents;
+  }
+
+  const taxCents = Math.round(totalCents * TAX_RATE);
+  const summary = { totalCents, taxCents };
+
+  switch (org.plan) {
+    case 'free': return summary;
+    case 'team': await notifyTeam(org); break;
+    case 'enterprise': await notifyAccountManager(org); break;
+    default: break;
+  }
+
+  try {
+    await ledger.close(orgId, summary);
+  } catch (error) {
+    await alerts.raise(orgId, error);
+  }
+
+  return summary;
+}`);
+assertAllowed('test file walls skipped', 'a.spec.ts', tsWall);
+
+assertDenied('destructure data', 'a.tsx', "const { data, isLoading } = useQuery(['subs'], fetchSubs);", 'data (destructured without rename)');
+const parameterReason = reasonFor('a.ts', 'export async function syncInvoices(data: InvoiceBatch, info: SyncInfo): Promise<void> {\n  const result = await send(data);\n}');
+for (const name of ['data (parameter)', 'info (parameter)', 'result (variable)']) assert.ok(parameterReason.includes(name), `params lack ${name}:\n${parameterReason}`);
+assert.ok(!parameterReason.includes('SyncInfo'), 'type names are not checked');
+const arrowReason = reasonFor('a.tsx', 'items.forEach(item => { total += item.priceCents; });\nconst doubled = values.map((val) => val * 2);\nconst [data, setData] = useState<Row[]>([]);');
+for (const name of ['item', 'val', 'data (array', 'setData']) assert.ok(arrowReason.includes(name), `arrows lack ${name}:\n${arrowReason}`);
+const pythonNamesReason = reasonFor('a.py', 'def load_rows(path, data=None):\n    tmp = read(path)\n    for item in tmp:\n        pass\n\nclass RowManager:\n    pass');
+for (const name of ['data', 'tmp', 'item', 'RowManager']) assert.ok(pythonNamesReason.includes(name), `python lacks ${name}:\n${pythonNamesReason}`);
+assertAllowed('drf serializer parameters', 'serializers.py', `class CustomerSerializer(serializers.ModelSerializer):
+    def create(self, validated_data):
+        return Customer.objects.create(**validated_data)
+
+    def update(self, instance, validated_data):
+        return super().update(instance, validated_data)
+
+    def to_internal_value(self, data):
+        return super().to_internal_value(data)
+
+    def run_validation(self, data=empty):
+        return super().run_validation(data)`);
+assertAllowed('drf and admin obj parameter', 'admin.py', `class IsOwner(permissions.BasePermission):
+    def has_object_permission(self, request, view, obj):
+        return obj.owner_id == request.user.id
+
+class CustomerAdmin(admin.ModelAdmin):
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_staff`);
+assertAllowed('django managers', 'models.py', `class CustomerManager(models.Manager):
+    pass
+
+class StaffManager(BaseUserManager):
+    pass
+
+class ActiveCustomerManager(models.Manager.from_queryset(CustomerQuerySet)):
+    pass`);
+assertAllowed('overridden framework methods', 'views.py', `class CustomerDetailView(DetailView):
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(**kwargs)
+
+    def get_object(self, queryset=None):
+        return super().get_object(queryset)
+
+class CustomerTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.customer = Customer.objects.create()`);
+
+const pythonLocalsReason = reasonFor('views.py', `class CustomerSerializer(serializers.ModelSerializer):
+    def create(self, validated_data):
+        data = dict(validated_data)
+        result = Customer.objects.create(**data)
+        obj = result
+        return obj
+
+    def validate(self, data):
+        cleaned_data = super().validate(data)
+        validated_data = cleaned_data
+        return validated_data`);
+for (const name of ['L3 data (variable)', 'L4 result (variable)', 'L5 obj (variable)', 'L8 data (parameter)',
+  'L9 cleaned_data (variable)', 'L10 validated_data (variable)']) {
+  assert.ok(pythonLocalsReason.includes(name), `python locals lack ${name}:\n${pythonLocalsReason}`);
+}
+assert.ok(!pythonLocalsReason.includes('L2 '), `method parameter validated_data is imposed:\n${pythonLocalsReason}`);
+
+const pythonFunctionsReason = reasonFor('services.py', `def describe(obj):
+    return str(obj)
+
+def build_customer(validated_data):
+    return Customer(**validated_data)
+
+def get_context_data():
+    return {}
+
+class CustomerService:
+    def get_customer_data(self):
+        return self.customer`);
+for (const name of ['L1 obj (parameter)', 'L4 validated_data (parameter)', 'L7 get_context_data (function)',
+  'L11 get_customer_data (function)']) {
+  assert.ok(pythonFunctionsReason.includes(name), `python functions lack ${name}:\n${pythonFunctionsReason}`);
+}
+
+const pythonClassesReason = reasonFor('models.py', 'class RowManager(Base):\n    pass\n\nclass CacheManager(ManagerMixin):\n    pass\n\nclass CustomerHelper(models.Manager):\n    pass');
+for (const name of ['RowManager', 'CacheManager', 'CustomerHelper']) assert.ok(pythonClassesReason.includes(`${name} (class)`), `python classes lack ${name}:\n${pythonClassesReason}`);
+
+assertDenied('function suffix', 'a.ts','export function fetchUserData(userId: string) {\n  return api.get(userId);\n}', 'fetchUserData (function)');
+
+assertAllowed('rename and keys', 'a.tsx', "const { data: subscriberRows } = useQuery(['subs'], fetchSubs);\nconst payload = { data: subscriberRows };\nsend({ data: payload });");
+assertAllowed('strings and access', 'a.ts', 'const message = "data loaded into tmp";\nlogger.info(response.data, job.info);');
+assertAllowed('express', 'a.ts', "router.get('/jobs', (req, res) => { res.json(jobs); });\napp.use((err: Error, req: Request, res: Response, next: NextFunction) => next(err));");
+assertAllowed('imports and handlers', 'a.tsx', "import { data } from './fixtures';\nconst handleClick = () => setOpen(true);\nconst { t } = useTranslation();\nfor (const invoice of invoices) total += invoice.amountCents;");
+assertAllowed('return type annotation', 'a.ts', 'const loadUser = async (userId: string): Promise<UserData> => api.get(userId);');
+assertAllowed('python keyword argument', 'a.py', 'response = requests.post(\n    url,\n    data=body,\n)\nself.data = 1');
+assertAllowed('domain term and converter', 'a.ts', 'export function toObject(masterData: MasterData) {\n  const selectedMasterData = pick(masterData);\n  return selectedMasterData;\n}');
+assertAllowed('test file result','a.spec.ts', "const res = await request(app).get('/jobs');\nconst result = parse(res.body);");
+
+const legacyFile = path.join(scratchDirectory, 'legacy.ts');
+fs.writeFileSync(legacyFile, 'export async function handler() {\n  const res = await next();\n  return res;\n}\n');
+assert.strictEqual(run('Edit', { file_path: legacyFile, old_string: '  return res;', new_string: '  const res2 = res;\n  return res;' }), null, 'existing names are the file convention');
+const editReason = run('Edit', { file_path: legacyFile, old_string: '  return res;', new_string: '  const tmp = res;\n  return tmp;' });
+assert.ok(editReason && editReason.includes('L3 tmp'), `edit reports absolute line:\n${editReason}`);
+
+assertDenied('bare todo', 'a.ts', '// TODO: implement\nexport {}', 'ownerless todo');
+assertDenied('fixme python', 'a.py', '# FIXME later\nrows = []', 'ownerless todo');
+assertDenied('trailing hack', 'a.ts', 'retry() // HACK', 'ownerless todo');
+assertAllowed('owned todos', 'a.ts', '// TODO(jdoe): remove after PROJ-123 ships\n// FIXME: see ABC-42\nexport {}');
+assertAllowed('python owned todo', 'a.py', '# TODO @jdoe\nrows = []');
+
+for (const [label, file, content] of [
+  ['declaration', 'a.ts', '// const legacy = await fetchLegacy();\nexport {}'],
+  ['if block', 'a.ts', '// if (user.isTrial) {\nexport {}'],
+  ['closing brace', 'a.ts', '// }\nexport {}'],
+  ['python print', 'a.py', '# print(rows)\nrows = []'],
+  ['python assignment', 'a.py', '# rows = load_rows(path)\nrows = []'],
+  ['jsx', 'a.tsx', '{/* <OldBanner /> */}'],
+]) assertDenied(`commented-out ${label}`, file, content, 'commented-out code');
+
+assertAllowed('prose with braces', 'a.ts', '// Format: { THEME_NAME: CSS_SELECTOR }\nexport const THEMES = { light: "" };');
+assertAllowed('prose with semicolon', 'a.ts', '/**\n * Kept in place so existing clients keep working;\n * new integrations must use the v5 endpoint.\n */\nexport class LegacyController {}');
+assertAllowed('prose why','a.ts', '// for legal reasons invoices are kept 7 years\nexport const RETENTION_YEARS = 7;');
+assertAllowed('jsdoc example', 'a.ts', '/**\n * Amounts are integer cents.\n * @example\n * const total = sumCents(invoices);\n */\nexport function sumCents(invoices: Invoice[]) {}');
+assertAllowed('jsdoc tags', 'a.ts', '/**\n * @returns {Promise<void>}\n * See {@link Invoice}\n */\nexport async function closeLedger() {}');
+
+const whyComment = '// VAT threshold resets per calendar year';
+const denseFile = numberedLines(9, index => `${index % 2 === 0 ? whyComment.replace('VAT', `VAT${index}`) + '\n' : ''}export const rate${index}A = ${index};\nexport const rate${index}B = ${index};\nexport const rate${index}C = ${index};\nexport const rate${index}D = ${index};\nexport const rate${index}E = ${index};\n`);
+assertDenied('comment density', 'a.ts', denseFile, '[density]');
+assertAllowed('density kill switch', 'a.ts', denseFile, { CLEAN_CODE_DENSITY: 'off' });
+assert.strictEqual(run('Write', { file_path: 'a.ts', content: tsWall }, { CLEAN_CODE_GUARD: 'comments' }), null, 'comments-only mode skips walls');
+
+const scanTarget = path.join(scratchDirectory, 'scan-target.ts');
+fs.writeFileSync(scanTarget, 'const tmp = 1;\n');
+const scanRun = spawnSync('node', [guard, '--scan', scanTarget], { encoding: 'utf8' });
+assert.strictEqual(scanRun.status, 1, 'scan exits 1 on hits');
+assert.ok(scanRun.stdout.includes('[names] L1 tmp'), `scan output: ${scanRun.stdout}`);
+
+fs.rmSync(scratchDirectory, { recursive: true, force: true });
+
+console.log('ok: v2 and v3 cases pass');

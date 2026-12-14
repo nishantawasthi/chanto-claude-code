@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/start-board-if-autostart.ts"
+            ],
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

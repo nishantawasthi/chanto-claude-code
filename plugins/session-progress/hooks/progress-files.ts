@@ -1,0 +1,144 @@
+import type { EngineInterface } from 'claude-code'
+
+import { STEP_STATES, type SessionEntry } from './progress-model'
+
+const PROGRESS_FILE_SUFFIX = '.json'
+const GONE_AFTER_MS = 10 * 60_000
+const CLAUDE_FOLDER_NAME = '.claude'
+const PROGRESS_FOLDER_NAME = 'session-progress'
+const MISSING_FILE_CODE = /\bENOENT\b/
+
+export type ProgressFilesHost = Pick<EngineInterface, 'env' | 'fs'>
+
+export type ProgressFolderEnvironment = { CLAUDE_CONFIG_DIR?: string; HOME?: string; USERPROFILE?: string }
+
+type ListedProgressFile = { name: string; kind: string; mtimeMs: number }
+
+function isProgressFile(listedFile: ListedProgressFile): boolean {
+  return listedFile.kind === 'file' && listedFile.name.endsWith(PROGRESS_FILE_SUFFIX)
+}
+
+// Hooks run without Node, so there is no path.join; a folder written with backslashes is a Windows one and keeps them.
+function joinPath(folder: string, ...names: string[]): string {
+  const separator = folder.includes('\\') && !folder.includes('/') ? '\\' : '/'
+  const trimmedFolder = folder.replace(/[\\/]+$/, '')
+
+  return [trimmedFolder, ...names].join(separator)
+}
+
+function isSet(value: string | undefined): value is string {
+  return value !== undefined && value !== ''
+}
+
+// session-board keeps a copy of this rule, because an install copies only its own plugin folder; both test the same cases.
+export function progressFolder({ CLAUDE_CONFIG_DIR, HOME, USERPROFILE }: ProgressFolderEnvironment): string {
+  if (isSet(CLAUDE_CONFIG_DIR)) return joinPath(CLAUDE_CONFIG_DIR, PROGRESS_FOLDER_NAME)
+  if (isSet(USERPROFILE)) return joinPath(USERPROFILE, CLAUDE_FOLDER_NAME, PROGRESS_FOLDER_NAME)
+  if (isSet(HOME)) return joinPath(HOME, CLAUDE_FOLDER_NAME, PROGRESS_FOLDER_NAME)
+
+  throw new Error('Set CLAUDE_CONFIG_DIR, USERPROFILE or HOME to find the progress folder.')
+}
+
+async function readProgressFolder($: ProgressFilesHost): Promise<string> {
+  const [CLAUDE_CONFIG_DIR, HOME, USERPROFILE] = await Promise.all([
+    $.env.get('CLAUDE_CONFIG_DIR'),
+    $.env.get('HOME'),
+    $.env.get('USERPROFILE'),
+  ])
+
+  return progressFolder({ CLAUDE_CONFIG_DIR, HOME, USERPROFILE })
+}
+
+function isMissingFileError(error: unknown): boolean {
+  return error instanceof Error && MISSING_FILE_CODE.test(error.message)
+}
+
+async function deleteProgressFile($: ProgressFilesHost, folder: string, fileName: string): Promise<void> {
+  await $.fs.remove(joinPath(folder, fileName)).catch((error: unknown) => {
+    if (!isMissingFileError(error)) throw error
+  })
+}
+
+// shortcut: a plain write, since $.fs has no rename; a reader skips a half written file and shows it on the next refresh.
+export async function writeSessionEntry($: ProgressFilesHost, entry: SessionEntry): Promise<void> {
+  const folder = await readProgressFolder($)
+  await $.fs.write(joinPath(folder, `${entry.sessionId}${PROGRESS_FILE_SUFFIX}`), JSON.stringify(entry))
+}
+
+function parseHeartbeatAtMs(text: string): number | undefined {
+  try {
+    const { heartbeatAtMs } = JSON.parse(text) as { heartbeatAtMs?: unknown }
+    return typeof heartbeatAtMs === 'number' && Number.isFinite(heartbeatAtMs) ? heartbeatAtMs : undefined
+  } catch {
+    return undefined
+  }
+}
+
+async function lastSignOfLifeMs($: ProgressFilesHost, folder: string, listedFile: ListedProgressFile): Promise<number> {
+  const text = await $.fs.read(joinPath(folder, listedFile.name)).catch(() => '')
+
+  return parseHeartbeatAtMs(text) ?? listedFile.mtimeMs
+}
+
+export async function deleteGoneEntries($: ProgressFilesHost, keptSessionId: string, nowMs: number): Promise<void> {
+  const folder = await readProgressFolder($)
+  const keptFileName = `${keptSessionId}${PROGRESS_FILE_SUFFIX}`
+  const otherProgressFiles = (await $.fs.list(folder).catch(() => [])).filter(
+    listedFile => isProgressFile(listedFile) && listedFile.name !== keptFileName,
+  )
+
+  const goneFlags = await Promise.all(
+    otherProgressFiles.map(async listedFile => nowMs - (await lastSignOfLifeMs($, folder, listedFile)) > GONE_AFTER_MS),
+  )
+  const goneFiles = otherProgressFiles.filter((_, index) => goneFlags[index])
+
+  await Promise.all(goneFiles.map(goneFile => deleteProgressFile($, folder, goneFile.name)))
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isProgressStep(step: unknown): boolean {
+  return isRecord(step) && typeof step.title === 'string' && typeof step.state === 'string' && STEP_STATES.includes(step.state)
+}
+
+function isRunningAgent(agent: unknown): boolean {
+  return (
+    isRecord(agent) &&
+    typeof agent.id === 'string' &&
+    typeof agent.agentType === 'string' &&
+    typeof agent.description === 'string' &&
+    typeof agent.startedAtMs === 'number'
+  )
+}
+
+// A half written or malformed file is left out until the next read.
+function parseSessionEntry(text: string): SessionEntry | undefined {
+  try {
+    const candidate = JSON.parse(text) as Partial<SessionEntry> | null
+    const isSessionEntry =
+      typeof candidate?.sessionId === 'string' &&
+      typeof candidate.sessionName === 'string' &&
+      typeof candidate.heartbeatAtMs === 'number' &&
+      Array.isArray(candidate.steps) &&
+      candidate.steps.every(isProgressStep) &&
+      Array.isArray(candidate.agents) &&
+      candidate.agents.every(isRunningAgent)
+    return isSessionEntry ? (candidate as SessionEntry) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export async function readSessionEntries($: ProgressFilesHost): Promise<SessionEntry[]> {
+  const folder = await readProgressFolder($)
+  const progressFiles = (await $.fs.list(folder).catch(() => [])).filter(isProgressFile)
+  const texts = await Promise.all(progressFiles.map(listedFile => $.fs.read(joinPath(folder, listedFile.name)).catch(() => '')))
+
+  return texts.map(parseSessionEntry).filter(entry => entry !== undefined)
+}
+
+export async function deleteSessionEntry($: ProgressFilesHost, sessionId: string): Promise<void> {
+  await deleteProgressFile($, await readProgressFolder($), `${sessionId}${PROGRESS_FILE_SUFFIX}`)
+}

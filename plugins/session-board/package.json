@@ -1,0 +1,22 @@
+{
+  "name": "session-board",
+  "private": true,
+  "description": "One page showing every Claude Code session, fed by the session-progress files.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node --watch server/main.ts",
+    "dev:web": "pnpm --dir web run dev",
+    "build": "pnpm --dir web run build && node page-build/stamp-page-sources.ts",
+    "start": "node server/main.ts",
+    "board": "node launcher/ensure-board.ts",
+    "test": "node --test \"server/**/*.test.ts\" \"launcher/**/*.test.ts\" \"hooks/**/*.test.ts\" \"page-build/**/*.test.ts\" \"web/src/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json && pnpm --dir web run check"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "typescript": "^7.0.2"
+  }
+}

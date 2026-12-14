@@ -1,0 +1,36 @@
+{
+  "name": "chanto",
+  "owner": {
+    "name": "nishantawasthi"
+  },
+  "metadata": {
+    "description": "Claude Code plugins for careful, plain work: coding rules with hooks, a plain reply style, one docs layout, and session progress."
+  },
+  "plugins": [
+    {
+      "name": "clean-code-guard",
+      "source": "./plugins/clean-code-guard",
+      "description": "A coding rules skill, with hooks that stop vague names, narrating comments, walls of code and swallowed errors before they are written."
+    },
+    {
+      "name": "clear-replies",
+      "source": "./plugins/clear-replies",
+      "description": "An output style for short replies in plain words that lead with the answer and end with next actions."
+    },
+    {
+      "name": "agent-ready-docs",
+      "source": "./plugins/agent-ready-docs",
+      "description": "One docs layout for every repo, with a template for each file, so people and agents find each fact in one read."
+    },
+    {
+      "name": "session-progress",
+      "source": "./plugins/session-progress",
+      "description": "Shows the session's task and its steps above the prompt, and writes them to one file per session."
+    },
+    {
+      "name": "session-board",
+      "source": "./plugins/session-board",
+      "description": "A local web page with the progress of every running Claude Code session. Needs session-progress."
+    }
+  ]
+}

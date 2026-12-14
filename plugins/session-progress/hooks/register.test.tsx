@@ -1,0 +1,478 @@
+import { expect, mock, test } from 'claude-code/testing'
+import type { Engine, MockClock } from 'claude-code/testing'
+import type { On } from 'claude-code'
+
+const START_MS = 1_800_000_000_000
+const HEARTBEAT_MS = 30_000
+const SESSION_ID = 'session-1'
+const NEXT_SESSION_ID = 'session-2'
+const PROGRESS_FOLDER = '/home/tester/.claude/session-progress'
+const PROGRESS_FILE = `${PROGRESS_FOLDER}/${SESSION_ID}.json`
+const NEXT_PROGRESS_FILE = `${PROGRESS_FOLDER}/${NEXT_SESSION_ID}.json`
+const PROGRESS_TOOL = 'mcp__session-progress__progress'
+const ENGINE = { plugin: 'engine', tier: 'core' } as const
+
+const BAND = {
+  plugin: 'session-progress',
+  component: 'AbovePrompt',
+  surface: 'terminal',
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: false,
+    maxRows: 4,
+    bodyColumns: 120,
+    scroll: { offset: 0, bodyRows: 4 },
+    view: {},
+  },
+} as const
+
+const SHIP_UPDATE = {
+  task: 'Ship the invoice export',
+  steps: [
+    { title: 'Write the query', state: 'done' },
+    { title: 'Review the query', state: 'review' },
+  ],
+}
+
+// On Windows the engine hands fs handlers native paths such as D:\config\claude\x.json; keys stay POSIX so the tests read the same everywhere.
+function posixKey(nativePath: string): string {
+  return nativePath.replace(/^[A-Za-z]:/, '').replaceAll('\\', '/')
+}
+
+type AnsweredEngine = {
+  files: Map<string, string>
+  clock: MockClock
+  terminal: { windowName: string; cwd: string }
+  lockedFiles: Set<string>
+  toolDescriptions: string[]
+  session: { id: string }
+  holdNextWrite: () => () => void
+  holdNextSessionId: () => () => void
+  holdNextSessionIdLookup: () => () => void
+}
+
+type OneShotGate = { holdNext: () => () => void; pass: () => Promise<void> }
+
+function oneShotGate(): OneShotGate {
+  let heldUntil: Promise<void> | undefined
+
+  const holdNext = () => {
+    let release = () => {}
+    heldUntil = new Promise(resolve => (release = resolve))
+    return release
+  }
+  const pass = async () => {
+    const holdToWaitFor = heldUntil
+    heldUntil = undefined
+    await holdToWaitFor
+  }
+
+  return { holdNext, pass }
+}
+
+function answerEngine(on: On, environment: Record<string, string> = {}): AnsweredEngine {
+  const files = new Map<string, string>()
+  const terminal = { windowName: 'orders', cwd: '/work/orders' }
+  const lockedFiles = new Set<string>()
+  const toolDescriptions: string[] = []
+  const session = { id: SESSION_ID }
+  const writeGate = oneShotGate()
+  const sessionIdGate = oneShotGate()
+  const sessionIdLookupGate = oneShotGate()
+
+  const clock = mock.clock(on, { now: START_MS })
+  mock.env(on, { HOME: '/home/tester', ...environment })
+
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.id', async () => {
+    await sessionIdLookupGate.pass()
+    const answeredId = session.id
+    await sessionIdGate.pass()
+    return { value: answeredId }
+  })
+  on('session.cwd', () => ({ value: terminal.cwd }))
+
+  on('tool.register', (_, e) => {
+    toolDescriptions.push(e.description)
+    return { value: { tool: PROGRESS_TOOL } }
+  })
+  on('command.register', () => ({ value: { command: 'progress' } }))
+
+  on('fs.list', () => ({
+    value: [...files.keys()].map(path => ({ name: path.slice(PROGRESS_FOLDER.length + 1), kind: 'file', size: 0, mtimeMs: START_MS, isLink: false })),
+  }))
+  on('fs.read', (_, e) => ({ value: files.get(posixKey(e.path)) ?? '' }))
+  on('fs.write', async (_, e) => {
+    await writeGate.pass()
+    files.set(posixKey(e.path), e.text)
+    return { value: undefined }
+  })
+  on('fs.remove', (_, e) => {
+    const key = posixKey(e.path)
+    if (lockedFiles.has(key)) return { deny: `remove ${e.path} failed: EBUSY` }
+    if (!files.delete(key)) return { deny: `remove ${e.path} failed: ENOENT` }
+
+    return { value: undefined }
+  })
+  on('process.run', (_, e) => {
+    const [command] = e.argv
+    const stdout = command === 'tmux' ? `${terminal.windowName}\tmain:1` : ''
+    return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+
+  return {
+    files,
+    clock,
+    terminal,
+    lockedFiles,
+    toolDescriptions,
+    session,
+    holdNextWrite: writeGate.holdNext,
+    holdNextSessionId: sessionIdGate.holdNext,
+    holdNextSessionIdLookup: sessionIdLookupGate.holdNext,
+  }
+}
+
+function storedEntry(files: Map<string, string>, path = PROGRESS_FILE): Record<string, unknown> | undefined {
+  const text = files.get(path)
+
+  return text === undefined ? undefined : JSON.parse(text)
+}
+
+async function startSession($: Engine): Promise<void> {
+  await $.session.start({ cwd: '/work/orders', surface: 'terminal', isInteractive: true })
+}
+
+async function bandRows($: Engine, props: { isWorking?: boolean; maxRows?: number } = {}): Promise<string[]> {
+  const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, ...props } })
+  const rowTexts = (await band.findAll({ type: 'Text' }))
+    .filter(element => element.props.wrap === 'truncate-end')
+    .map(element => element.text)
+  await band.unmount()
+
+  return rowTexts
+}
+
+async function bandText($: Engine, props: { isWorking?: boolean } = {}): Promise<string | undefined> {
+  return (await bandRows($, props))[0]
+}
+
+test('a progress call shows the task in the band', async ($, on) => {
+  answerEngine(on)
+  await startSession($)
+
+  const answer = await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+
+  expect(answer.result).toBe('Shown: Ship the invoice export, 2 steps.')
+  expect(await bandText($)).toMatch(/Ship the invoice export {2}●─◎ 1\/2 {2}🔍 Review the query/)
+})
+
+test('a subagent progress call is refused and leaves the band as it was', async ($, on) => {
+  answerEngine(on)
+  await startSession($)
+  await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+
+  const answer = await $.tool.call({ tool: PROGRESS_TOOL, task: 'Hijack', steps: [], agentId: 'agent-7' })
+
+  expect(answer.isError).toBe(true)
+  expect(answer.text).toMatch(/main session/)
+  expect(await bandText($)).toMatch(/Ship the invoice export/)
+})
+
+test('a spawned agent is listed until it reports back', async ($, on) => {
+  const { files } = answerEngine(on)
+  on('agent.spawn', () => ({ model: 'sonnet', agentId: 'agent-7' }))
+  on('agent.report', (_, e) => ({ text: e.text }))
+  await startSession($)
+
+  await $.agent.spawn({
+    tool_use_id: 'call-1',
+    prompt: 'Review the diff',
+    description: 'review the diff',
+    subagentType: 'code-reviewer',
+    provider: ENGINE,
+    parentModel: 'opus',
+    background: false,
+    fork: false,
+  })
+  expect(JSON.parse(files.get(PROGRESS_FILE) ?? '{}').agents).toEqual([
+    expect.objectContaining({ id: 'agent-7', agentType: 'code-reviewer' }),
+  ])
+
+  await $.agent.report({ agentId: 'agent-7', subagentType: 'code-reviewer', provider: ENGINE, status: 'completed', text: 'ok' })
+  expect(JSON.parse(files.get(PROGRESS_FILE) ?? '{}').agents).toEqual([])
+})
+
+test('the heartbeat restarts 30 s after a second session.start', async ($, on) => {
+  const { files, clock } = answerEngine(on)
+  await startSession($)
+  await clock.advance(10_000)
+
+  await startSession($)
+  await clock.advance(HEARTBEAT_MS - 5_000)
+  expect(storedEntry(files)?.heartbeatAtMs).toBe(START_MS + 10_000)
+
+  await clock.advance(5_000)
+  expect(storedEntry(files)?.heartbeatAtMs).toBe(START_MS + 10_000 + HEARTBEAT_MS)
+})
+
+test('the heartbeat picks up a renamed tmux window', async ($, on) => {
+  const { files, clock, terminal } = answerEngine(on, { TMUX: '/tmp/tmux-501/default', TMUX_PANE: '%1' })
+  await startSession($)
+  expect(storedEntry(files)?.sessionName).toBe('orders')
+
+  terminal.windowName = 'invoices'
+  await clock.advance(HEARTBEAT_MS)
+
+  expect(storedEntry(files)?.sessionName).toBe('invoices')
+})
+
+test('the entry records the REX_BLOCK terminal block the session runs in', async ($, on) => {
+  const { files } = answerEngine(on, { REX_BLOCK: 'block:01a2' })
+  await startSession($)
+
+  expect(storedEntry(files)?.rexBlock).toBe('block:01a2')
+})
+
+test('a session without REX_BLOCK has no terminal block', async ($, on) => {
+  const { files } = answerEngine(on)
+  await startSession($)
+
+  expect(storedEntry(files)).not.toHaveProperty('rexBlock')
+})
+
+test('a subagent is not offered the progress tool', async ($, on) => {
+  answerEngine(on)
+  on('tool.offer', () => ({ isOffered: true }))
+  await startSession($)
+
+  const offerTo = (agent: { agentId?: string; subagentType?: string }) =>
+    $.tool.offer({ tool: PROGRESS_TOOL, provider: ENGINE, for: 'list', ...agent })
+
+  expect((await offerTo({ agentId: 'agent-7', subagentType: 'code-reviewer' })).isOffered).toBe(false)
+  expect((await offerTo({})).isOffered).toBe(true)
+})
+
+test('the band marks the step idle once no turn runs', async ($, on) => {
+  answerEngine(on)
+  await startSession($)
+  await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+
+  expect(await bandText($)).toMatch(/Review the query idle$/)
+  expect(await bandText($, { isWorking: true })).toMatch(/Review the query$/)
+})
+
+test('a later save never lands before an earlier one', async ($, on) => {
+  const { files, clock, holdNextWrite } = answerEngine(on)
+  await startSession($)
+
+  const releaseFirstWrite = holdNextWrite()
+  const firstCall = $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+  await clock.settle()
+  const secondCall = $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE, task: 'Ship the invoice import' })
+  await clock.settle()
+
+  releaseFirstWrite()
+  await Promise.all([firstCall, secondCall])
+
+  expect(storedEntry(files)?.task).toBe('Ship the invoice import')
+})
+
+test('session start deletes a crashed session file and keeps its own and a fresh one', async ($, on) => {
+  const { files, clock } = answerEngine(on)
+  const crashedFile = `${PROGRESS_FOLDER}/crashed.json`
+  files.set(crashedFile, JSON.stringify({ sessionId: 'crashed', heartbeatAtMs: START_MS - 11 * 60_000 }))
+  files.set(NEXT_PROGRESS_FILE, JSON.stringify({ sessionId: NEXT_SESSION_ID, heartbeatAtMs: START_MS }))
+
+  await startSession($)
+  await clock.advance(1)
+
+  expect(files.has(crashedFile)).toBe(false)
+  expect(files.has(NEXT_PROGRESS_FILE)).toBe(true)
+  expect(files.has(PROGRESS_FILE)).toBe(true)
+})
+
+test('the progress file lands in CLAUDE_CONFIG_DIR when that is set', async ($, on) => {
+  const { files } = answerEngine(on, { CLAUDE_CONFIG_DIR: '/config/claude' })
+  await startSession($)
+
+  expect([...files.keys()]).toEqual(['/config/claude/session-progress/session-1.json'])
+})
+
+test('the progress tool tells the model when to call it and what to send', async ($, on) => {
+  const { toolDescriptions } = answerEngine(on)
+
+  await startSession($)
+
+  expect(toolDescriptions).toEqual([
+    "Shows this session's task and its steps to the user. Call it once when the plan forms, then each time a step changes, and send the whole list each time.",
+  ])
+})
+
+test('a session in a Windows folder is named after that folder', async ($, on) => {
+  const { files, terminal } = answerEngine(on)
+  terminal.cwd = 'C:\\work\\orders'
+
+  await startSession($)
+
+  expect(storedEntry(files)?.sessionName).toBe('orders')
+})
+
+test('a gone session file that cannot be deleted is logged with the session id', async ($, on) => {
+  const { files, clock, lockedFiles } = answerEngine(on)
+  const crashedFile = `${PROGRESS_FOLDER}/crashed.json`
+  const debugLines: string[] = []
+  files.set(crashedFile, JSON.stringify({ sessionId: 'crashed', heartbeatAtMs: START_MS - 11 * 60_000 }))
+  lockedFiles.add(crashedFile)
+  on('ui.log', (_, e) => {
+    debugLines.push(`${e.to}: ${e.text}`)
+    return { value: undefined }
+  })
+
+  await startSession($)
+  await clock.advance(1)
+
+  expect(debugLines).toEqual([
+    expect.stringMatching(/^debug: session-progress could not delete the files of gone sessions for session session-1: .*crashed\.json failed: EBUSY$/),
+  ])
+  expect(files.has(crashedFile)).toBe(true)
+})
+
+test('ending the session removes its progress file', async ($, on) => {
+  const { files } = answerEngine(on)
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  await startSession($)
+  expect(files.has(PROGRESS_FILE)).toBe(true)
+
+  await $.session.end({ reason: 'prompt_input_exit', sessionId: SESSION_ID, resume: { id: SESSION_ID } })
+
+  expect(files.has(PROGRESS_FILE)).toBe(false)
+})
+
+test('nothing writes the file again after the session exits', async ($, on) => {
+  const { files, clock } = answerEngine(on)
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  on('agent.report', (_, e) => ({ text: e.text }))
+  await startSession($)
+
+  await $.session.end({ reason: 'prompt_input_exit', sessionId: SESSION_ID, resume: { id: SESSION_ID } })
+  await $.agent.report({ agentId: 'agent-7', subagentType: 'code-reviewer', provider: ENGINE, status: 'completed', text: 'ok' })
+  await clock.advance(HEARTBEAT_MS)
+
+  expect(files.has(PROGRESS_FILE)).toBe(false)
+})
+
+for (const reason of ['clear', 'resume'] as const) {
+  test(`a ${reason} saves the next conversation at once and keeps its heartbeat`, async ($, on) => {
+    const { files, clock, session } = answerEngine(on)
+    on('session.end', (_, e) => {
+      session.id = NEXT_SESSION_ID
+      return { sessionId: e.sessionId }
+    })
+    await startSession($)
+    await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+
+    await $.session.end({ reason, sessionId: SESSION_ID, resume: { id: SESSION_ID } })
+    expect(files.has(PROGRESS_FILE)).toBe(false)
+    expect(storedEntry(files, NEXT_PROGRESS_FILE)).toMatchObject({ sessionId: NEXT_SESSION_ID, steps: [] })
+    expect(storedEntry(files, NEXT_PROGRESS_FILE)?.task).toBeUndefined()
+    expect(await bandText($)).toBeUndefined()
+
+    await clock.advance(HEARTBEAT_MS)
+    expect(files.has(PROGRESS_FILE)).toBe(false)
+    expect(storedEntry(files, NEXT_PROGRESS_FILE)?.heartbeatAtMs).toBe(START_MS + HEARTBEAT_MS)
+  })
+}
+
+test('a heartbeat in flight across a clear does not carry the old task into the next conversation', async ($, on) => {
+  const { files, clock, session, holdNextSessionId } = answerEngine(on)
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  await startSession($)
+  await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+
+  const releaseOldSessionId = holdNextSessionId()
+  await clock.advance(HEARTBEAT_MS)
+  await $.session.end({ reason: 'clear', sessionId: SESSION_ID, resume: { id: SESSION_ID } })
+  session.id = NEXT_SESSION_ID
+  releaseOldSessionId()
+  await clock.advance(HEARTBEAT_MS)
+
+  expect(files.has(PROGRESS_FILE)).toBe(false)
+  expect(storedEntry(files, NEXT_PROGRESS_FILE)?.task).toBeUndefined()
+})
+
+test('a heartbeat whose session id answer arrives after a clear saves no old task under the new id', async ($, on) => {
+  const { files, clock, session, holdNextSessionIdLookup } = answerEngine(on)
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  await startSession($)
+  await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+
+  const releaseSessionIdLookup = holdNextSessionIdLookup()
+  await clock.advance(HEARTBEAT_MS)
+  await $.session.end({ reason: 'clear', sessionId: SESSION_ID, resume: { id: SESSION_ID } })
+  session.id = NEXT_SESSION_ID
+  releaseSessionIdLookup()
+  await clock.settle()
+
+  expect(storedEntry(files, NEXT_PROGRESS_FILE)).toMatchObject({ sessionId: NEXT_SESSION_ID, steps: [] })
+  expect(storedEntry(files, NEXT_PROGRESS_FILE)?.task).toBeUndefined()
+})
+
+test('the band sits on a tinted background of its own', async ($, on) => {
+  answerEngine(on)
+  await startSession($)
+  await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+
+  const band = await $.ui.mount(BAND)
+  const panel = await band.find({ type: 'Box' })
+  await band.unmount()
+
+  expect(panel?.props.backgroundColor).toBe('#282C37')
+})
+
+test('a blank row sits above the band unless the slot has room for one row only', async ($, on) => {
+  answerEngine(on)
+  await startSession($)
+  await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+
+  const gapRowsAt = async (maxRows: number) => {
+    const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, maxRows } })
+    const panel = await band.find({ type: 'Box' })
+    await band.unmount()
+
+    return panel?.props.marginTop
+  }
+
+  expect(await gapRowsAt(4)).toBe(1)
+  expect(await gapRowsAt(1)).toBe(0)
+  expect(await bandRows($, { maxRows: 1 })).toHaveLength(1)
+})
+
+test('another session with a blocked step shows in the Needs you line, read every 10 seconds', async ($, on) => {
+  const { files, clock } = answerEngine(on)
+  await startSession($)
+  await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+  await clock.settle()
+  expect(await bandRows($)).toHaveLength(1)
+
+  const blockedSteps = [{ title: 'Your call on rounding', state: 'blocked' }]
+  const otherEntry = { sessionId: 'other', sessionName: 'stores-open-work', isBusy: false, task: 'Batch 12', steps: blockedSteps, agents: [] }
+  files.set(`${PROGRESS_FOLDER}/other.json`, JSON.stringify({ ...otherEntry, heartbeatAtMs: START_MS }))
+  await clock.advance(9_000)
+  expect(await bandRows($)).toHaveLength(1)
+
+  await clock.advance(1_000)
+  expect((await bandRows($)).at(-1)).toBe('▲ Needs you  ■ stores-open-work blocked')
+})
+
+test('its own blocked step never puts its session in the Needs you line', async ($, on) => {
+  const { files, clock } = answerEngine(on)
+  await startSession($)
+  await $.tool.call({ tool: PROGRESS_TOOL, task: 'Ship it', steps: [{ title: 'Your call', state: 'blocked' }] })
+
+  await clock.advance(10_000)
+
+  expect(storedEntry(files)?.steps).toEqual([{ title: 'Your call', state: 'blocked' }])
+  expect((await bandRows($)).some(row => row.includes('Needs you'))).toBe(false)
+})
