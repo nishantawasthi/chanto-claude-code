@@ -89,6 +89,10 @@ claude plugin marketplace remove chanto
 
 CI runs every plugin's tests on macOS, Ubuntu and Windows, with Node 22.18 and the current LTS. Claude Code itself loading these plugins has been tried on macOS only.
 
+## Work on the plugins
+
+The repo uses pnpm 12 and Node 22.18 or newer. Run `pnpm install` at the root once, then `pnpm test` and `pnpm run typecheck` in a plugin folder. `claude plugin validate .` at the root checks the marketplace.
+
 ## License
 
 MIT
