@@ -3,7 +3,7 @@
 // Bypass for one session: CLEAN_CODE_GUARD=off claude. Comment checks only: CLEAN_CODE_GUARD=comments.
 
 import path from 'path';
-import { commentMarkerFor, isTestFile, checksWalls, checksNames, newContentOf, readExisting } from './clean-code-shared.ts';
+import { blankStringLiterals, commentMarkerFor, isTestFile, checksWalls, checksNames, newContentOf, readExisting } from './clean-code-shared.ts';
 import { findBadNames } from './clean-code-names.ts';
 import { findWalls } from './clean-code-walls.ts';
 import { findSwallowedErrors } from './clean-code-errors.ts';
@@ -90,7 +90,7 @@ const INSTRUCTIONS: Record<ViolationCategory, string> = {
     'bug, ticket, person, or constraint.',
   errors: 'These handlers drop the error, so a failure passes silently. Throw a typed error, log the operation, ' +
     'the record ids and the cause (never personal data or secrets), or add a comment on or above the handler ' +
-    'saying why ignoring it is correct.',
+    'saying why ignoring it is correct. A comment that only says the error is ignored is not a reason.',
 };
 
 function escapeRegex(text: string): string {
@@ -165,7 +165,8 @@ function nextCodeLineAfter(lines: string[], index: number, marker: CommentMarker
 }
 
 function findSlop(content: string, marker: CommentMarker): SlopHit[] {
-  const lines = content.split('\n');
+  const originalLines = content.split('\n');
+  const lines = blankStringLiterals(content, marker).split('\n');
   const hits: SlopHit[] = [];
   let isInsideExample = false;
   let isInsideFence = false;
@@ -193,7 +194,7 @@ function findSlop(content: string, marker: CommentMarker): SlopHit[] {
     let ruleName = rule && rule[0];
     if (!ruleName && !isExampleCode && looksLikeCommentedOutCode(raw, marker)) ruleName = 'commented-out code';
     if (!ruleName && echoesNextCode(text, nextCodeLineAfter(lines, index, marker))) ruleName = 'restates the code below it';
-    if (ruleName) hits.push({ line: index + 1, text: line.trim(), rule: ruleName });
+    if (ruleName) hits.push({ line: index + 1, text: originalLines[index].trim(), rule: ruleName });
   }
   return hits;
 }
@@ -229,7 +230,7 @@ function commentUnitsOf(lines: string[], marker: CommentMarker): { units: Commen
 function findDenseComments(content: string, marker: CommentMarker, { existingLines = new Set<string>() } = {}): DenseComments[] {
   if ((process.env.CLEAN_CODE_DENSITY || '').toLowerCase() === 'off') return [];
 
-  const { units, codeLineCount } = commentUnitsOf(content.split('\n'), marker);
+  const { units, codeLineCount } = commentUnitsOf(blankStringLiterals(content, marker).split('\n'), marker);
   if (codeLineCount < DENSITY_FLOOR_LINES) return [];
 
   const countedUnits = units.filter(unit => {

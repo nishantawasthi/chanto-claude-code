@@ -82,6 +82,20 @@ for (const [shape, content] of handledPython) {
   });
 }
 
+const ignoringOnlyComments = [
+  ['in a catch block', 'try { run(); } catch (error) { /* ignore */ }', '//'],
+  ['above a promise catch', '// intentionally ignored\nload().catch(() => {});', '//'],
+  ['trailing a try catch line', 'try { run(); } catch {} // swallow the error', '//'],
+  ['in a Python handler', 'try:\n    run()\nexcept KeyError:\n    # ignore errors\n    pass', '#'],
+  ['trailing a Python pass', 'try:\n    run()\nexcept KeyError:\n    pass  # safe to ignore', '#'],
+] as const;
+
+for (const [place, content, marker] of ignoringOnlyComments) {
+  test(`a comment that only says the error is ignored is no reason: ${place}`, () => {
+    assert.strictEqual(findSwallowedErrors(content, marker).length, 1);
+  });
+}
+
 test('a comment on the line above a handler does not cover a handler two lines below', () => {
   assert.strictEqual(findSwallowedErrors('// prefetch only\n\nload().catch(() => {});', '//').length, 1);
 });
