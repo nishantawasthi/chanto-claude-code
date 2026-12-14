@@ -38,6 +38,10 @@ const denied = [
   ['after a division that starts a line', 'a.ts', "const ratio = total\n  / count // fetch the user's name"],
   ['after a tag, holding a tag', 'a.tsx', "const avatar = <Avatar /> // fetch the user's <b> name"],
   ['after text in an inline tag', 'a.tsx', "const notice = <p>Don't <b>you're</b> ok</p> // fetch the user's name"],
+  ['block comment in the middle of a jsx line', 'a.tsx', 'const rows = <p>a</p>{/* fetch the user */}<p>b</p>'],
+  ['second jsx comment on a line', 'a.tsx', 'const rows = <p>a</p>{/* VAT resets per calendar year */}<p>b</p>{/* fetch the user */}'],
+  ['after jsx text that follows an expression', 'a.tsx', "const notice = <p>{name} don't</p> // fetch the user's name"],
+  ['after returned jsx text that follows an expression', 'a.tsx', "function Notice() {\n  return <p>{name} don't</p> // fetch the user's name\n}"],
 ];
 
 for (const [name, file, content] of denied) {
@@ -58,6 +62,7 @@ const allowed = [
   ['noqa', 'a.py', 'import os  # noqa: F401'],
   ['why with link', 'a.ts', '// Stripe returns 402 for soft declines, see https://stripe.com/docs/declines\nif (status === 402) retry()'],
   ['why', 'a.ts', '// EU VAT: threshold is per calendar year, not rolling 12 months\nconst isOverThreshold = revenue > VAT_THRESHOLD'],
+  ['comment marker in a string after jsx text that follows an expression', 'a.tsx', "const notice = <p>{name} don't</p>, hint = 'x // fetch the user'"],
   ['url in string', 'a.ts', 'const url = "https://x.example/api"'],
   ['css color', 'a.ts', 'const color = "#fff"'],
   ['floor div', 'a.py', 'half = total // 2'],

@@ -4,6 +4,7 @@ import type { CommentMarker } from './source-text.ts';
 type SlopHit = { line: number, text: string, rule: string };
 type CommentLine = { trimmed: string, commentText: string };
 type CommentUnit = { firstLine: number, lines: CommentLine[] };
+type CommentContext = { line: string, nextCodeLine: string | undefined, isExampleCode: boolean };
 type DenseComments = { line: number, commentCount: number, codeLineCount: number, allowance: number };
 
 const DENSITY_FLOOR_LINES = 40;
@@ -43,6 +44,8 @@ const PYTHON_CODE_SHAPE = /^(?:(?:def|class)\s+\w+.*:\s*$|for\s+\w+(?:\s*,\s*\w+
 const CODE_SHAPE_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = { '//': SCRIPT_CODE_SHAPE, '#': PYTHON_CODE_SHAPE };
 
 const COMMENT_LINE_START: Record<CommentMarker, RegExp> = { '//': /^(\/\/|\/\*|\*|\{\/\*)/, '#': /^(#|"""|''')/, '--': /^--/ };
+const SLASH_COMMENT_LINE_START = /^(\/\/|\/\*|\*)/;
+const JSX_COMMENT = /\{\/\*\s?((?:(?!\*\/)[^\n])*?)\s*\*\/\}/g;
 
 const STOP_WORDS = new Set(['the', 'a', 'an', 'this', 'that', 'of', 'to', 'for', 'by', 'and', 'or', 'with',
   'from', 'in', 'on', 'is', 'are', 'it', 'its', 'as', 'at', 'be', 'if', 'we', 'our', 'into', 'then',
@@ -73,6 +76,21 @@ function commentTextOf(line: string, marker: CommentMarker): string | null {
 
   const trailingMatch = line.match(new RegExp('\\s' + escaped + '\\s+(.*)$'));
   return trailingMatch ? trailingMatch[1] : null;
+}
+
+/** Every comment on a line: a comment line, or each JSX comment in braces on a line of code and a trailing comment after the last one. */
+function commentTextsOf(line: string, marker: CommentMarker): string[] {
+  const isJsxCandidate = marker === '//' && !SLASH_COMMENT_LINE_START.test(line.trim());
+  const jsxComments = isJsxCandidate ? [...line.matchAll(JSX_COMMENT)] : [];
+  if (jsxComments.length === 0) {
+    const commentText = commentTextOf(line, marker);
+    return commentText === null ? [] : [commentText];
+  }
+
+  const lastJsxComment = jsxComments[jsxComments.length - 1];
+  const trailingText = commentTextOf(line.slice(lastJsxComment.index + lastJsxComment[0].length), marker);
+  const jsxCommentTexts = jsxComments.map(([, commentText]) => commentText);
+  return trailingText === null ? jsxCommentTexts : [...jsxCommentTexts, trailingText];
 }
 
 function normalize(text: string): string {
@@ -120,6 +138,19 @@ function nextCodeLineAfter(lines: string[], index: number, marker: CommentMarker
   return lines[next];
 }
 
+function slopRuleOf(commentText: string, marker: CommentMarker, { line, nextCodeLine, isExampleCode }: CommentContext): string | null {
+  const trimmed = commentText.trim();
+  const text = normalize(commentText);
+  if (isAllowed(commentText, line)) return null;
+  if (!text && !/^[=\-*#_~]{4,}/.test(trimmed)) return null;
+
+  const rule = DENY.find(([, pattern]) => pattern.test(text) || pattern.test(trimmed));
+  if (rule) return rule[0];
+  if (!isExampleCode && looksLikeCommentedOutCode(commentText, marker)) return 'commented-out code';
+  if (echoesNextCode(text, nextCodeLine)) return 'restates the code below it';
+  return null;
+}
+
 function findSlop(content: string, marker: CommentMarker): SlopHit[] {
   const originalLines = content.split('\n');
   const lines = blankStringLiterals(content, marker).split('\n');
@@ -129,28 +160,22 @@ function findSlop(content: string, marker: CommentMarker): SlopHit[] {
   let isInsideDoctest = false;
 
   for (const [index, line] of lines.entries()) {
-    const raw = commentTextOf(line, marker);
-    if (raw === null) {
+    const commentTexts = commentTextsOf(line, marker);
+    if (commentTexts.length === 0) {
       isInsideExample = false;
       continue;
     }
 
-    const rawTrimmed = raw.trim();
-    if (/^@example\b/.test(rawTrimmed)) isInsideExample = true;
-    else if (/^@\w+/.test(rawTrimmed) || line.includes('*/')) isInsideExample = false;
-    if (rawTrimmed.startsWith('```')) isInsideFence = !isInsideFence;
-    isInsideDoctest = rawTrimmed.startsWith('>>>') || (isInsideDoctest && rawTrimmed.startsWith('...'));
-    if (isAllowed(raw, line)) continue;
+    const firstTrimmed = commentTexts[0].trim();
+    if (/^@example\b/.test(firstTrimmed)) isInsideExample = true;
+    else if (/^@\w+/.test(firstTrimmed) || line.includes('*/')) isInsideExample = false;
+    if (firstTrimmed.startsWith('```')) isInsideFence = !isInsideFence;
+    isInsideDoctest = firstTrimmed.startsWith('>>>') || (isInsideDoctest && firstTrimmed.startsWith('...'));
 
-    const text = normalize(raw);
-    if (!text && !/^[=\-*#_~]{4,}/.test(rawTrimmed)) continue;
-
-    const rule = DENY.find(([, pattern]) => pattern.test(text) || pattern.test(rawTrimmed));
     const isExampleCode = isInsideExample || isInsideFence || isInsideDoctest;
-    let ruleName = rule && rule[0];
-    if (!ruleName && !isExampleCode && looksLikeCommentedOutCode(raw, marker)) ruleName = 'commented-out code';
-    if (!ruleName && echoesNextCode(text, nextCodeLineAfter(lines, index, marker))) ruleName = 'restates the code below it';
-    if (ruleName) hits.push({ line: index + 1, text: originalLines[index].trim(), rule: ruleName });
+    const context = { line, nextCodeLine: nextCodeLineAfter(lines, index, marker), isExampleCode };
+    const rules = commentTexts.map(commentText => slopRuleOf(commentText, marker, context)).filter(rule => rule !== null);
+    hits.push(...rules.map(rule => ({ line: index + 1, text: originalLines[index].trim(), rule })));
   }
   return hits;
 }
@@ -162,19 +187,19 @@ function commentUnitsOf(lines: string[], marker: CommentMarker): { units: Commen
 
   for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();
-    const commentText = trimmed === '' ? null : commentTextOf(line, marker);
-    const isCommentOnly = commentText !== null && COMMENT_LINE_START[marker].test(trimmed);
+    const commentLines = (trimmed === '' ? [] : commentTextsOf(line, marker)).map(commentText => ({ trimmed, commentText }));
+    const isCommentOnly = commentLines.length > 0 && COMMENT_LINE_START[marker].test(trimmed);
 
     if (isCommentOnly) {
       if (!currentBlock) units.push(currentBlock = { firstLine: index + 1, lines: [] });
-      currentBlock.lines.push({ trimmed, commentText });
+      currentBlock.lines.push(...commentLines);
       continue;
     }
 
     currentBlock = null;
     if (trimmed === '') continue;
     codeLineCount++;
-    if (commentText !== null) units.push({ firstLine: index + 1, lines: [{ trimmed, commentText }] });
+    units.push(...commentLines.map(commentLine => ({ firstLine: index + 1, lines: [commentLine] })));
   }
   return { units, codeLineCount };
 }

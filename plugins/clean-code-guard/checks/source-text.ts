@@ -50,18 +50,26 @@ function blankOut(text: string): string {
 /** A regex literal starts where an operand may, such as after `=`, `(` or `return`; a slash after a value is division. */
 const SLASH_NON_CODE = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|(?<=(?:^|[(,=:[!&|?{};]|\breturn)\s*)\/(?![/*>])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/(?!\/)[a-z]*/gm;
 const HASH_NON_CODE = /"""[\s\S]*?"""|'''[\s\S]*?'''|#[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g;
-const NON_CODE_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = { '//': SLASH_NON_CODE, '#': HASH_NON_CODE };
 
 /**
- * Text between JSX tags on one line, such as `Don't panic` in `<p>Don't panic</p>`, so its quotes and slashes are not
- * read as strings or comments. Text inside a pair of matching tags always counts. Otherwise an opening tag never
- * follows a name or a closing bracket, where a generic such as `Promise<T>` does, and the text ends at a tag or a
- * `{`. The text stops before a ` //` comment, and a backtick stays, so template literals still pair.
+ * Text between JSX tags on one line, such as `Don't panic` in `<p>Don't panic</p>` or ` don't` in
+ * `<p>{name} don't</p>`, so its quotes and slashes are not read as strings or comments. Text inside a pair of matching
+ * tags always counts. Otherwise an opening tag never follows a name or a closing bracket, where a generic such as
+ * `Promise<T>` does, and the text ends at a tag or a `{`. Between the tag and the text there may be up to
+ * JSX_EXPRESSIONS_MAX `{expression}` groups without nested braces, each with text before it; the caps keep a long line
+ * of code from making every position scan back to the line start. The text stops before a ` //` comment, and a
+ * backtick stays, so template literals still pair.
  */
 const JSX_TEXT_RUN = String.raw`(?:(?!\s\/[/*])[^<>{}\`\n])+`;
-const JSX_TEXT_IN_TAG_PAIR = String.raw`(?<=<(?<tag>[A-Za-z][\w.:-]*)(?:=>|[^<>\n])*>)${JSX_TEXT_RUN}(?=<\/\k<tag>\s*>)`;
-const JSX_TEXT_AFTER_TAG = String.raw`(?<=(?:(?<![\w$)\]]\s*)(?:<[A-Za-z][\w.:-]*(?:=>|[^<>\n])*|<)|<\/[A-Za-z][\w.:-]*\s*)>)${JSX_TEXT_RUN}(?=<\/?[A-Za-z>]|\{)`;
-const LITERAL_OR_COMMENT_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = {
+const JSX_EXPRESSIONS_MAX = 8;
+const JSX_SPAN_MAX_CHARACTERS = 200;
+const JSX_TEXT_THEN_EXPRESSIONS = String.raw`(?:[^<>{}\n]{0,${JSX_SPAN_MAX_CHARACTERS}}\{[^{}\n]{0,${JSX_SPAN_MAX_CHARACTERS}}\}){0,${JSX_EXPRESSIONS_MAX}}`;
+const JSX_EXPRESSIONS_THEN_TEXT = String.raw`(?:\{[^{}\n]{0,${JSX_SPAN_MAX_CHARACTERS}}\}[^<>{}\n]{0,${JSX_SPAN_MAX_CHARACTERS}}){0,${JSX_EXPRESSIONS_MAX}}`;
+const JSX_OPENING_TAG = String.raw`<(?<tag>[A-Za-z][\w.:-]*)(?:=>|[^<>\n])*>`;
+const JSX_TAG_END = String.raw`(?:(?<![\w$)\]]\s*)(?:<[A-Za-z][\w.:-]*(?:=>|[^<>\n])*|<)|<\/[A-Za-z][\w.:-]*\s*)>`;
+const JSX_TEXT_IN_TAG_PAIR = String.raw`(?<=${JSX_OPENING_TAG}${JSX_TEXT_THEN_EXPRESSIONS})${JSX_TEXT_RUN}(?=${JSX_EXPRESSIONS_THEN_TEXT}<\/\k<tag>\s*>)`;
+const JSX_TEXT_AFTER_TAG = String.raw`(?<=${JSX_TAG_END}${JSX_TEXT_THEN_EXPRESSIONS})${JSX_TEXT_RUN}(?=<\/?[A-Za-z>]|\{)`;
+const NON_CODE_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = {
   '//': new RegExp(`${JSX_TEXT_IN_TAG_PAIR}|${JSX_TEXT_AFTER_TAG}|${SLASH_NON_CODE.source}`, 'gm'),
   '#': HASH_NON_CODE,
 };
@@ -103,14 +111,14 @@ const TRIPLE_QUOTED = /^[rRuUbB]?("""|''')/;
  * column positions are preserved.
  */
 function blankStringLiterals(content: string, marker: CommentMarker): string {
-  const nonCode = LITERAL_OR_COMMENT_BY_MARKER[marker];
+  const nonCode = NON_CODE_BY_MARKER[marker];
   const commentOpener = COMMENT_OPENER_BY_MARKER[marker];
   if (!nonCode || !commentOpener) return content;
 
   return content.replace(nonCode, text => commentOpener.test(text) || TRIPLE_QUOTED.test(text) ? text : blankOut(text));
 }
 
-/** Replaces comments, strings, and import statements with spaces; line and column positions are preserved. */
+/** Replaces comments, strings, JSX text, and import statements with spaces; line and column positions are preserved. */
 function stripNonCode(content: string, marker: CommentMarker): string {
   const nonCode = NON_CODE_BY_MARKER[marker];
   const imports = IMPORTS_BY_MARKER[marker];

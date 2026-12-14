@@ -26,6 +26,7 @@ const swallowingScripts = [
   ['promise catch with empty block', 'load().catch(() => {});'],
   ['promise catch returning undefined', 'load().catch(() => undefined);'],
   ['promise catch returning null', 'load().catch((error) => null);'],
+  ['between jsx texts holding apostrophes', "const actions = <div><p>Don't</p><button onClick={() => { try { run(); } catch {} }}>it's</button></div>;"],
 ];
 
 for (const [shape, content] of swallowingScripts) {
@@ -61,8 +62,7 @@ const handledScripts = [
   ['ticket reference only', 'try { run(); } catch { /* #123 */ }'],
   ['class method named catch', 'class Pending {\n  catch(onRejected) {}\n}'],
   ['method named catch after another method', 'class Pending {\n  then(onResolved) { return onResolved; }\n  catch(onRejected) {}\n}'],
-  ['catch called on an object', 'promise.catch(function () {});'],
-];
+  ['catch called on an object', 'promise.catch(function () {});'],];
 
 for (const [shape, content] of handledScripts) {
   test(`allows a script handler: ${shape}`, () => {
