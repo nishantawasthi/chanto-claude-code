@@ -35,6 +35,11 @@ const SHIP_UPDATE = {
   ],
 }
 
+// On Windows the engine hands fs handlers native paths such as D:\config\claude\x.json; keys stay POSIX so the tests read the same everywhere.
+function posixKey(nativePath: string): string {
+  return nativePath.replace(/^[A-Za-z]:/, '').replaceAll('\\', '/')
+}
+
 type AnsweredEngine = {
   files: Map<string, string>
   clock: MockClock
@@ -97,15 +102,16 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
   on('fs.list', () => ({
     value: [...files.keys()].map(path => ({ name: path.slice(PROGRESS_FOLDER.length + 1), kind: 'file', size: 0, mtimeMs: START_MS, isLink: false })),
   }))
-  on('fs.read', (_, e) => ({ value: files.get(e.path) ?? '' }))
+  on('fs.read', (_, e) => ({ value: files.get(posixKey(e.path)) ?? '' }))
   on('fs.write', async (_, e) => {
     await writeGate.pass()
-    files.set(e.path, e.text)
+    files.set(posixKey(e.path), e.text)
     return { value: undefined }
   })
   on('fs.remove', (_, e) => {
-    if (lockedFiles.has(e.path)) return { deny: `remove ${e.path} failed: EBUSY` }
-    if (!files.delete(e.path)) return { deny: `remove ${e.path} failed: ENOENT` }
+    const key = posixKey(e.path)
+    if (lockedFiles.has(key)) return { deny: `remove ${e.path} failed: EBUSY` }
+    if (!files.delete(key)) return { deny: `remove ${e.path} failed: ENOENT` }
 
     return { value: undefined }
   })
