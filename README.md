@@ -96,16 +96,19 @@ A skill with coding rules, and hooks that enforce them. Before Claude first writ
 
 </details>
 
-| Rule | Turned down when |
+| Rule | Turned down on every write when |
 |---|---|
 | Walls of code | 12 or more statements in a row with no blank line |
 | Vague names | A declaration is named `data`, `result`, `item` or similar, or ends in `Data`, `Info` or `Helper` |
 | Narrating comments | A comment narrates the code, a TODO has no owner, or code is commented out |
 | Swallowed errors | An empty `catch` or `except` has no comment saying why |
-| Long functions | A function passes 50 lines, blanks and comments not counted (JS, TS, Python) |
-| Big files | A file passes 500 lines |
 
-The last two are checked by a scan that Claude runs after it writes 40 or more new lines.
+After Claude writes 40 or more new lines, it runs a scan that also names these, counting code lines only:
+
+| Rule | Named by the scan when |
+|---|---|
+| Long functions | A function passes 50 lines (JS, TS, Python) |
+| Big files | A file passes 500 lines |
 
 A subagent gets a short brief of the rules when it starts. Agents that write no code start without it: `Explore`, `Plan`, `claude-code-guide`, `statusline-setup`, `researcher`, `ui-reviewer` and `web-fetch`.
 
