@@ -52,6 +52,7 @@ const typedHeaders = [
   ['a method return type with braces', '  run(a): { ok: boolean } {', 'function run'],
   ['a union return type with braces', '  run(a): { ok: true } | { ok: false } {', 'function run'],
   ['a generic return type with braces', '  run(a): Promise<{ ok: boolean }> {', 'function run'],
+  ['a conditional return type with braces', '  run<T>(a: T): T extends string ? { ok: true } : { ok: false } {', 'function run'],
 ];
 
 for (const [shape, header, subject] of typedHeaders) {
@@ -101,6 +102,12 @@ test('a docstring and a bare triple-quoted string are not code lines', () => {
 test('a triple-quoted string assigned to a name is a code line', () => {
   const body = Array.from({ length: FUNCTION_MAX_CODE_LINES - 2 }, (_, index) => `    total_${index} = ${index}`);
   const content = ['def long_step():', '    query = """', '    select 1', '    """', ...body].join('\n');
+  assert.deepStrictEqual(subjectsOf('a.py', content), ['function long_step']);
+});
+
+test('the closing quotes of an assigned string do not hide the function after it', () => {
+  const assignedString = ['query = """', 'select 1', '"""', ''];
+  const content = [...assignedString, pythonFunction(FUNCTION_MAX_CODE_LINES + 1), '', 'NOTE = """done"""'].join('\n');
   assert.deepStrictEqual(subjectsOf('a.py', content), ['function long_step']);
 });
 
