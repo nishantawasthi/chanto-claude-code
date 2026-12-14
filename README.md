@@ -51,7 +51,7 @@ Its hooks work from the first session. Before Claude writes code for the first t
 
 ### clear-replies
 
-Pick Clear replies as the output style in `/config`.
+Run `/output-style clear-replies:Clear replies`, or pick `clear-replies:Clear replies` under Output style in `/config`. Both save the choice for the current project, in `.claude/settings.local.json`. To use it in every project, add `"outputStyle": "clear-replies:Clear replies"` to `settings.json` in your Claude config folder.
 
 ### agent-ready-docs
 
