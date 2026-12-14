@@ -108,6 +108,14 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
     files.set(posixKey(e.path), e.text)
     return { value: undefined }
   })
+  on('fs.rename', (_, e) => {
+    const text = files.get(posixKey(e.from))
+    if (text === undefined) return { deny: `rename ${e.from} failed: ENOENT` }
+
+    files.set(posixKey(e.to), text)
+    files.delete(posixKey(e.from))
+    return { value: undefined }
+  })
   on('fs.remove', (_, e) => {
     const key = posixKey(e.path)
     if (lockedFiles.has(key)) return { deny: `remove ${e.path} failed: EBUSY` }

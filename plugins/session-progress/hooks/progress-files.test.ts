@@ -43,10 +43,33 @@ function hostWithFiles(files: Map<string, string>, modifiedAtMs = NOW_MS): Progr
       remove: async (path: string) => {
         if (!files.delete(path)) throw new Error(`remove ${path} failed: ENOENT`)
       },
+      rename: async (from: string, to: string) => {
+        const text = files.get(from)
+        if (text === undefined) throw new Error(`rename ${from} failed: ENOENT`)
+
+        files.set(to, text)
+        files.delete(from)
+      },
     },
   }
 
   return host as unknown as ProgressFilesHost
+}
+
+function hostWithHeldRename(files: Map<string, string>) {
+  const host = hostWithFiles(files)
+  let releaseRename = () => {}
+  let markRenameReached = () => {}
+  const renameReleased = new Promise<void>(resolve => (releaseRename = resolve))
+  const renameReached = new Promise<void>(resolve => (markRenameReached = resolve))
+
+  const heldRename = async (from: string, to: string) => {
+    markRenameReached()
+    await renameReleased
+    await host.fs.rename(from, to)
+  }
+
+  return { host: { ...host, fs: { ...host.fs, rename: heldRename } }, renameReached, releaseRename }
 }
 
 test('the progress folder is inside CLAUDE_CONFIG_DIR when that is set', () => {
@@ -81,6 +104,21 @@ test('an entry is written as JSON to its session file', async () => {
   await writeSessionEntry(host, entry)
 
   expect(JSON.parse(files.get(`${FOLDER}/session-1.json`) ?? '')).toEqual(entry)
+})
+
+test('while an entry is being written, readers get the last whole entry and never the file being written', async () => {
+  const files = new Map<string, string>()
+  const { host, renameReached, releaseRename } = hostWithHeldRename(files)
+  await writeSessionEntry(hostWithFiles(files), sessionEntry({ task: 'Batch 11' }))
+
+  const writing = writeSessionEntry(host, sessionEntry({ task: 'Batch 12' }))
+  await renameReached
+  expect(await readSessionEntries(host)).toEqual([sessionEntry({ task: 'Batch 11' })])
+
+  releaseRename()
+  await writing
+  expect(await readSessionEntries(host)).toEqual([sessionEntry({ task: 'Batch 12' })])
+  expect([...files.keys()]).toEqual([`${FOLDER}/session-1.json`])
 })
 
 test('deleting an entry removes its session file', async () => {
@@ -150,6 +188,16 @@ test('an unparsable file is kept while young and deleted once its modification t
   expect(files.size).toBe(0)
 })
 
+test('a file left half written by a stopped session is kept while young and deleted once its modification time is old', async () => {
+  const files = new Map([[`${FOLDER}/session-9.json.writing`, '{"sessionId":']])
+
+  await deleteGoneEntries(hostWithFiles(files, NOW_MS - 1 * MINUTE_MS), 'session-1', NOW_MS)
+  expect(files.size).toBe(1)
+
+  await deleteGoneEntries(hostWithFiles(files, NOW_MS - 11 * MINUTE_MS), 'session-1', NOW_MS)
+  expect(files.size).toBe(0)
+})
+
 test('a gone file is deleted by its listed name, whatever session id it holds', async () => {
   const files = new Map([[`${FOLDER}/renamed.json`, JSON.stringify(sessionEntry({ sessionId: '../elsewhere', heartbeatAtMs: 0 }))]])
 
@@ -169,9 +217,10 @@ test('reading the entries skips a file whose step or agent is not an object of t
   expect(await readSessionEntries(hostWithFiles(files))).toEqual([])
 })
 
-test('reading the entries skips a half written file and a file that is not JSON', async () => {
+test('reading the entries skips a half written file, a file left being written and a file that is not JSON', async () => {
   const files = new Map([
     [`${FOLDER}/half-written.json`, '{"sessionId":'],
+    [`${FOLDER}/session-9.json.writing`, JSON.stringify(sessionEntry({ sessionId: 'session-9' }))],
     [`${FOLDER}/notes.txt`, JSON.stringify(sessionEntry({ sessionId: 'notes' }))],
   ])
   const host = hostWithFiles(files)

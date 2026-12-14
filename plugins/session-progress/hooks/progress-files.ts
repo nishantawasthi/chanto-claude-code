@@ -3,6 +3,8 @@ import type { EngineInterface } from 'claude-code'
 import { STEP_STATES, type SessionEntry } from './progress-model'
 
 const PROGRESS_FILE_SUFFIX = '.json'
+// Ends past the progress suffix, so neither this plugin nor the session board lists a file still being written.
+const WRITING_FILE_SUFFIX = `${PROGRESS_FILE_SUFFIX}.writing`
 const GONE_AFTER_MS = 10 * 60_000
 const CLAUDE_FOLDER_NAME = '.claude'
 const PROGRESS_FOLDER_NAME = 'session-progress'
@@ -16,6 +18,10 @@ type ListedProgressFile = { name: string; kind: string; mtimeMs: number }
 
 function isProgressFile(listedFile: ListedProgressFile): boolean {
   return listedFile.kind === 'file' && listedFile.name.endsWith(PROGRESS_FILE_SUFFIX)
+}
+
+function isWritingFile(listedFile: ListedProgressFile): boolean {
+  return listedFile.kind === 'file' && listedFile.name.endsWith(WRITING_FILE_SUFFIX)
 }
 
 // Hooks run without Node, so there is no path.join; a folder written with backslashes is a Windows one and keeps them.
@@ -53,16 +59,19 @@ function isMissingFileError(error: unknown): boolean {
   return error instanceof Error && MISSING_FILE_CODE.test(error.message)
 }
 
-async function deleteProgressFile($: ProgressFilesHost, folder: string, fileName: string): Promise<void> {
+async function deleteFileIfPresent($: ProgressFilesHost, folder: string, fileName: string): Promise<void> {
   await $.fs.remove(joinPath(folder, fileName)).catch((error: unknown) => {
     if (!isMissingFileError(error)) throw error
   })
 }
 
-// shortcut: a plain write, since $.fs has no rename; a reader skips a half written file and shows it on the next refresh.
+// The rename stays inside the progress folder, because a rename across volumes fails on Windows.
 export async function writeSessionEntry($: ProgressFilesHost, entry: SessionEntry): Promise<void> {
   const folder = await readProgressFolder($)
-  await $.fs.write(joinPath(folder, `${entry.sessionId}${PROGRESS_FILE_SUFFIX}`), JSON.stringify(entry))
+  const writingPath = joinPath(folder, `${entry.sessionId}${WRITING_FILE_SUFFIX}`)
+
+  await $.fs.write(writingPath, JSON.stringify(entry))
+  await $.fs.rename(writingPath, joinPath(folder, `${entry.sessionId}${PROGRESS_FILE_SUFFIX}`))
 }
 
 function parseHeartbeatAtMs(text: string): number | undefined {
@@ -83,16 +92,16 @@ async function lastSignOfLifeMs($: ProgressFilesHost, folder: string, listedFile
 export async function deleteGoneEntries($: ProgressFilesHost, keptSessionId: string, nowMs: number): Promise<void> {
   const folder = await readProgressFolder($)
   const keptFileName = `${keptSessionId}${PROGRESS_FILE_SUFFIX}`
-  const otherProgressFiles = (await $.fs.list(folder).catch(() => [])).filter(
-    listedFile => isProgressFile(listedFile) && listedFile.name !== keptFileName,
-  )
+  const listedFiles = await $.fs.list(folder).catch(() => [])
+  const otherProgressFiles = listedFiles.filter(listedFile => isProgressFile(listedFile) && listedFile.name !== keptFileName)
 
   const goneFlags = await Promise.all(
     otherProgressFiles.map(async listedFile => nowMs - (await lastSignOfLifeMs($, folder, listedFile)) > GONE_AFTER_MS),
   )
-  const goneFiles = otherProgressFiles.filter((_, index) => goneFlags[index])
+  const goneProgressFiles = otherProgressFiles.filter((_, index) => goneFlags[index])
+  const leftWritingFiles = listedFiles.filter(listedFile => isWritingFile(listedFile) && nowMs - listedFile.mtimeMs > GONE_AFTER_MS)
 
-  await Promise.all(goneFiles.map(goneFile => deleteProgressFile($, folder, goneFile.name)))
+  await Promise.all([...goneProgressFiles, ...leftWritingFiles].map(goneFile => deleteFileIfPresent($, folder, goneFile.name)))
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -140,5 +149,5 @@ export async function readSessionEntries($: ProgressFilesHost): Promise<SessionE
 }
 
 export async function deleteSessionEntry($: ProgressFilesHost, sessionId: string): Promise<void> {
-  await deleteProgressFile($, await readProgressFolder($), `${sessionId}${PROGRESS_FILE_SUFFIX}`)
+  await deleteFileIfPresent($, await readProgressFolder($), `${sessionId}${PROGRESS_FILE_SUFFIX}`)
 }
