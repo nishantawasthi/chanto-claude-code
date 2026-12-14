@@ -14,7 +14,7 @@ The five images in this folder show each plugin at work in a demo project. The t
 
 ## The demo folder
 
-The tapes read one environment variable, `CHANTO_DEMO`, the folder that holds the demo. Set it up once:
+Recording needs vhs, ImageMagick and, for the docs tree, eza. The tapes read one environment variable, `CHANTO_DEMO`, the folder that holds the demo. Set it up once:
 
 1. `demo-config/`: a Claude config folder for the demo. Its `settings.json` enables the five plugins from `chanto`, adds the marketplace from this checkout with `"source": "directory"`, sets `"theme": "dark"`, and allows `mcp__session-progress__progress`. Log in once with `CLAUDE_CONFIG_DIR="$CHANTO_DEMO/demo-config" claude`, then set `lspRecommendationDisabled` to `true` in its `.claude.json` so no pop-up covers the recording.
 2. `invoice-app/`: a git repo with a `package.json` and `src/invoices.ts`, which holds an `Invoice` type with `amountCents` and an `unpaidInvoices` function.

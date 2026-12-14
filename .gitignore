@@ -3,3 +3,7 @@ node_modules/
 *.log
 .env
 .env.*
+
+# Raw vhs output still shows the Claude Code header and status lines; only the cropped images are committed.
+assets/tapes/*.gif
+assets/tapes/*.png

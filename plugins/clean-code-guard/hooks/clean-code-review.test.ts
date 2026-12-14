@@ -175,6 +175,7 @@ assert.ok(!subagentBrief.includes('CLAUDE_PLUGIN_ROOT'), 'the brief carries no u
 assert.strictEqual(guardDenial({ agent_id: 'agent-c' }), null, 'a subagent that received the brief is never denied');
 assert.strictEqual(startSubagent('agent-explore', 'Explore'), null, 'an agent that writes no code gets no brief');
 assert.ok(guardDenial({ agent_id: 'agent-explore' }).includes('no Skill tool'), 'an agent without the brief is asked for the skill once');
+assert.strictEqual(guardDenial({ agent_id: 'agent-explore' }), null, 'then its writes are let through');
 assert.ok(writeTo('/repo/crm/billing.py', 'tmp = 1\n', { agent_id: 'agent-c' }).includes('[names]'), 'content checks still run for a briefed subagent');
 assert.ok(guardDenial({ agent_id: 'agent-d' }).includes('no Skill tool'), 'the brief covers only the subagent that received it');
 assert.ok(guardDenial(), 'a subagent brief does not cover the main agent');

@@ -16,7 +16,6 @@ const skillPath = path.join(skillDirectory, 'SKILL.md');
 const PLUGIN_ROOT_WITH_TAIL = /\$\{CLAUDE_PLUGIN_ROOT\}([^\s`"']*)/g;
 const BANNER = 'CLEAN-CODE ACTIVE: rules below apply to every line of code written or edited in this session.\n\n';
 // These agents read, search or judge and write no code, so the brief would only fill their context.
-// A listed agent that writes code anyway is asked for the skill once, like any agent without the brief.
 const AGENT_TYPES_WITHOUT_CODE = new Set(['Explore', 'Plan', 'claude-code-guide', 'statusline-setup', 'researcher', 'ui-reviewer', 'web-fetch']);
 const FRESH_SESSION_SOURCES = new Set(['startup', 'clear']);
 // Compaction can drop the skill text from context, so the guard asks for it again before more code is written.
