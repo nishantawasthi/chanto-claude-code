@@ -1,5 +1,5 @@
 ---
-description: Stop the session board this plugin started
+description: Stop the running session board
 disable-model-invocation: true
 allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/launcher/stop-board.ts")
 ---

@@ -57,6 +57,8 @@ const handledScripts = [
   ['trailing comment on a promise catch line', 'load().catch(() => null); // missing user is fine'],
   ['trailing comment on a try catch line', 'try { run(); } catch {} // cache is optional'],
   ['comment on the line above a promise catch', '// prefetch only\nload().catch(() => {});'],
+  ['reason in Japanese', 'try { run(); } catch { /* プリフェッチのみなので失敗しても問題ない */ }'],
+  ['ticket reference only', 'try { run(); } catch { /* #123 */ }'],
   ['class method named catch', 'class Pending {\n  catch(onRejected) {}\n}'],
   ['method named catch after another method', 'class Pending {\n  then(onResolved) { return onResolved; }\n  catch(onRejected) {}\n}'],
   ['catch called on an object', 'promise.catch(function () {});'],

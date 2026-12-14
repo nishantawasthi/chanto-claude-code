@@ -8,7 +8,7 @@ const EMPTY_CATCH_BLOCK = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g;
 const IGNORING_PROMISE_CATCH = /\.catch\(\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>\s*(?:\{\s*\}|undefined\b|null\b)\s*\)/g;
 const PYTHON_EXCEPT = /^(\s*)except\b[^:]*:(.*)$/;
 const PYTHON_IGNORE_STATEMENT = /^(pass|\.\.\.)$/;
-const COMMENT_WORD = /[a-z]+/g;
+const COMMENT_WORD = /[\p{L}\p{N}]+/gu;
 const IGNORING_WORDS = new Set([
   'ignore', 'ignored', 'ignores', 'ignoring', 'swallow', 'swallowed', 'swallows', 'swallowing', 'suppress', 'suppressed',
   'skip', 'skipped', 'silently', 'intentionally', 'deliberately', 'purposely', 'on', 'purpose', 'just', 'noop', 'no', 'op',
