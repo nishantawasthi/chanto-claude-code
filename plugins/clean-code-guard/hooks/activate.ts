@@ -6,8 +6,8 @@
 
 import fs from 'fs';
 import path from 'path';
-import { stateFileFor, skillStateFileFor, appendSkillEvent, skillEventsOf } from './clean-code-track.ts';
-import type { HookPayload } from './clean-code-shared.ts';
+import { stateFileFor, skillStateFileFor, appendSkillEvent, skillEventsOf } from './track.ts';
+import type { HookPayload } from './hook-input.ts';
 
 const pluginRoot = path.join(import.meta.dirname, '..');
 const skillDirectory = path.join(pluginRoot, 'skills', 'clean-code');

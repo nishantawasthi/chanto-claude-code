@@ -1,4 +1,4 @@
-import type { ParsedMarker } from './clean-code-shared.ts';
+import type { ParsedMarker } from './source-text.ts';
 
 type LineKind = 'statement' | 'blank' | 'scaffolding';
 type StatementRun = { lines: string[], statementCount: number, firstLine: number, lastLine: number };

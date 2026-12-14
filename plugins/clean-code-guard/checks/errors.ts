@@ -1,5 +1,5 @@
-import { commentRangesOf, indentedBlockEndIndex, stripNonCode } from './clean-code-shared.ts';
-import type { CommentMarker, TextSpan } from './clean-code-shared.ts';
+import { commentRangesOf, indentedBlockEndIndex, stripNonCode } from './source-text.ts';
+import type { CommentMarker, TextSpan } from './source-text.ts';
 
 type LineBounds = { content: string, commentRanges: TextSpan[], lineStart: number, lineEnd: number };
 type SwallowedError = { line: number, text: string };

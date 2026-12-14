@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert';
 import path from 'path';
 import { spawnSync } from 'child_process';
-import { findSwallowedErrors } from './clean-code-errors.ts';
-import type { CommentMarker } from './clean-code-shared.ts';
+import { findSwallowedErrors } from './errors.ts';
+import type { CommentMarker } from './source-text.ts';
 
-const guard = path.join(import.meta.dirname, 'clean-code-guard.ts');
+const guard = path.join(import.meta.dirname, '..', 'hooks', 'guard.ts');
 
 function denialFor(filePath: string, content: string, env: Record<string, string> = {}) {
   const guardRun = spawnSync('node', [guard], {

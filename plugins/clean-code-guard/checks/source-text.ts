@@ -1,4 +1,3 @@
-import fs from 'fs';
 import path from 'path';
 
 const SKIP_EXTENSIONS = new Set([
@@ -21,41 +20,7 @@ type CommentMarker = keyof typeof MARKER_BY_EXTENSION;
 type ParsedMarker = '//' | '#';
 type TextSpan = { start: number, end: number };
 
-type HookPayload = {
-  session_id?: string,
-  agent_id?: string,
-  agent_type?: string,
-  hook_event_name?: string,
-  command_name?: string,
-  tool_name?: string,
-  tool_input?: ToolInput & { skill?: string },
-  source?: string,
-  cwd?: string,
-  stop_hook_active?: boolean,
-  last_assistant_message?: string,
-};
-
-type TextEdit = { old_string?: string, new_string?: string };
-
-type ToolInput = TextEdit & {
-  file_path?: string,
-  notebook_path?: string,
-  path?: string,
-  content?: string,
-  edits?: TextEdit[],
-  edit_mode?: string,
-  mode?: string,
-  new_source?: string,
-  source?: string,
-};
-
-const PYTHON_EXTENSIONS = new Set(['.py', '.pyi']);
-const NAME_CHECKED_EXTENSIONS = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts',
-  '.vue', '.svelte', '.astro', '.py', '.pyi']);
-
 const TEST_FILE = /\.(spec|test|e2e-spec)\.[cm]?[jt]sx?$|(^|\/)(__tests__|e2e|tests?)\/|(^|\/)test_[^/]*\.py$|_test\.py$|(^|\/)conftest\.py$/;
-
-const MAX_EXISTING_BYTES = 1024 * 1024;
 
 /** Windows paths arrive with backslashes; the path patterns are written with forward slashes. */
 function forwardSlashed(filePath: string): string {
@@ -76,32 +41,6 @@ function commentMarkerFor(filePath: string): CommentMarker | null {
 
 function isTestFile(filePath: string): boolean {
   return TEST_FILE.test(forwardSlashed(filePath));
-}
-
-function checksWalls(filePath: string, marker: CommentMarker): marker is ParsedMarker {
-  if (marker === '//') return true;
-  return marker === '#' && PYTHON_EXTENSIONS.has(path.extname(filePath).toLowerCase());
-}
-
-function checksNames(filePath: string): boolean {
-  return commentMarkerFor(filePath) !== null && NAME_CHECKED_EXTENSIONS.has(path.extname(filePath).toLowerCase());
-}
-
-function newContentOf(toolName: string, toolInput: ToolInput): string[] {
-  if (toolName === 'Write') return [toolInput.content || ''];
-  if (toolName === 'Edit') return [toolInput.new_string || ''];
-  if (toolName === 'MultiEdit') return (toolInput.edits || []).map(edit => edit.new_string || '');
-  if (toolName === 'NotebookEdit') return toolInput.edit_mode === 'delete' || toolInput.mode === 'delete' ? [] : [toolInput.new_source || toolInput.source || ''];
-  return [];
-}
-
-function readExisting(filePath: string): string {
-  try {
-    if (fs.statSync(filePath).size > MAX_EXISTING_BYTES) return '';
-    return fs.readFileSync(filePath, 'utf8');
-  } catch (error) {
-    return '';
-  }
 }
 
 function blankOut(text: string): string {
@@ -165,15 +104,11 @@ function stripNonCode(content: string, marker: CommentMarker): string {
   return content.replace(nonCode, blankOut).replace(imports, blankOut);
 }
 
-export type { CommentMarker, ParsedMarker, TextSpan, TextEdit, ToolInput, HookPayload };
+export type { CommentMarker, ParsedMarker, TextSpan };
 
 export {
   commentMarkerFor,
   isTestFile,
-  checksWalls,
-  checksNames,
-  newContentOf,
-  readExisting,
   stripNonCode,
   blankStringLiterals,
   commentRangesOf,

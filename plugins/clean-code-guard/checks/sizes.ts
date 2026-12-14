@@ -1,5 +1,5 @@
-import { commentMarkerFor, commentRangesOf, indentedBlockEndIndex, isTestFile, stripNonCode } from './clean-code-shared.ts';
-import type { CommentMarker } from './clean-code-shared.ts';
+import { commentMarkerFor, commentRangesOf, indentedBlockEndIndex, isTestFile, stripNonCode } from './source-text.ts';
+import type { CommentMarker } from './source-text.ts';
 
 type FunctionHeader = { name: string, start: number, bodyOpen: number };
 type FunctionSpan = { name: string, startIndex: number, endIndex: number };

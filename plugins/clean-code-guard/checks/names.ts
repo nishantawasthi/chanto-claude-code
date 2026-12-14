@@ -1,5 +1,5 @@
-import { stripNonCode } from './clean-code-shared.ts';
-import type { CommentMarker } from './clean-code-shared.ts';
+import { stripNonCode } from './source-text.ts';
+import type { CommentMarker } from './source-text.ts';
 
 type DeclaredName = { name: string, position: string };
 type Declaration = DeclaredName & { offset: number };
