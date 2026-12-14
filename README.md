@@ -45,6 +45,10 @@ To stay on one release, add the marketplace with its tag, as `claude plugin mark
 
 Inside a Claude Code session the same commands work with a slash: `/plugin marketplace add nishantawasthi/chanto-claude-code`, then `/plugin install clean-code-guard@chanto`. Start a new session afterwards so the plugins load.
 
+### Updates
+
+Claude Code updates plugins by itself only from Anthropic's own marketplaces, so new chanto releases do not arrive on their own. To turn that on, run `/plugin`, open the Marketplaces tab, pick `chanto` and turn on auto-update. To update by hand, run `/plugin marketplace update chanto`. Either way, the new versions load in the next session.
+
 ## Use each plugin
 
 ### clean-code-guard
