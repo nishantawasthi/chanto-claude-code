@@ -11,7 +11,7 @@
 |---|---|:---:|
 | [`clean-code-guard`](#clean-code-guard) | Stops vague names, comments that narrate the code, walls of code and swallowed errors before Claude writes them | yes |
 | [`clear-replies`](#clear-replies) | Short replies in plain words that lead with the answer and end with next actions | no |
-| [`agent-ready-docs`](#agent-ready-docs) | One docs layout for every repo, so people and agents find each fact in one read | no |
+| [`agent-ready-docs`](#agent-ready-docs) | One docs layout for every repo, so people and agents find each fact in one read, and commands that show where work stands and hand it to a fresh session | no |
 | [`session-progress`](#session-progress) | Shows the current task and its steps above the prompt | yes |
 | [`session-board`](#session-board) | A local web page with the progress of every running session | yes |
 
@@ -150,6 +150,11 @@ An output style. Turn it on with `/output-style clear-replies:Clear replies`, or
 
 Ask Claude to set up or tidy a repo's docs. It loads the `agent-ready-docs:project-docs` skill and follows its layout.
 
+| Command | What it does |
+|---|---|
+| `/agent-ready-docs:where-are-we` | Shows every line of work in the repo in one table, with its state, its pull request and its next step |
+| `/agent-ready-docs:handoff` | Saves where the work stands in the plan and prints a prompt to paste into a fresh session |
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-agent-ready-docs-dark.svg">
   <img alt="agent-ready-docs in numbers: 5 core files in docs in every repo. 7 templates to copy when a file is added. 6 more folders, made only on first need. 5 lines at most in each file's Summary." src="assets/stats-agent-ready-docs-light.svg" width="880">
@@ -175,7 +180,11 @@ Ask Claude to set up or tidy a repo's docs. It loads the `agent-ready-docs:proje
 
 ## session-progress
 
-Claude reports its task and steps with the `progress` tool, and they show above the prompt. `/progress` lists every live session.
+Claude reports its task and steps with the `progress` tool, and they show above the prompt.
+
+| Command | What it does |
+|---|---|
+| `/progress` | Lists every live session |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-session-progress-dark.svg">

@@ -33,6 +33,11 @@ const denied = [
   ['we narration', 'a.go', '// here we need to check the error\nif err != nil {}'],
   ['this function', 'a.py', 'def f():\n    """This function parses the config."""\n    pass'],
   ['sql', 'a.sql', '-- get all users\nSELECT * FROM users;'],
+  ['after a regex holding quotes', 'a.ts', `const isQuote = /['"]/.test(char) // fetch the user's name`],
+  ['after jsx text holding an apostrophe', 'a.tsx', "const notice = <p>Don't panic</p> // fetch the user's name"],
+  ['after a division that starts a line', 'a.ts', "const ratio = total\n  / count // fetch the user's name"],
+  ['after a tag, holding a tag', 'a.tsx', "const avatar = <Avatar /> // fetch the user's <b> name"],
+  ['after text in an inline tag', 'a.tsx', "const notice = <p>Don't <b>you're</b> ok</p> // fetch the user's name"],
 ];
 
 for (const [name, file, content] of denied) {

@@ -21,6 +21,12 @@ async function folderIdOf(folder: string): Promise<number | undefined> {
 export function createProgressWatch({ folder, onChange, watchFolder = watch }: ProgressWatchOptions) {
   let watcher: FolderWatcher | undefined
   let watchedFolderId: number | undefined
+  let isFailureLogged = false
+
+  function logFirstFailure(message: string, error: unknown) {
+    if (!isFailureLogged) console.error(message, error)
+    isFailureLogged = true
+  }
 
   function stopWatching() {
     watcher?.close()
@@ -29,23 +35,26 @@ export function createProgressWatch({ folder, onChange, watchFolder = watch }: P
   }
 
   function startWatching(folderId: number) {
-    watchedFolderId = folderId
-
     try {
       const startedWatcher = watchFolder(folder, onChange)
       startedWatcher.on('error', error => {
-        console.error(`Watching ${folder} failed, so changes show on the reread until it is watched again:`, error)
+        logFirstFailure(`Watching ${folder} failed, so changes show on the reread until it is watched again:`, error)
         if (watcher === startedWatcher) stopWatching()
       })
       watcher = startedWatcher
+      watchedFolderId = folderId
     } catch (error) {
-      console.error(`Cannot watch ${folder}, so changes show on the reread:`, error)
+      logFirstFailure(`Cannot watch ${folder}, so changes show on the reread until it is watched:`, error)
     }
   }
 
   async function keepWatching() {
     const folderId = await folderIdOf(folder)
-    if (folderId === watchedFolderId) return
+    if (folderId === watchedFolderId) {
+      // A watch that lasts until the next reread ends the failure streak; one that breaks at once stays in it, so a broken folder logs once.
+      if (watcher) isFailureLogged = false
+      return
+    }
 
     stopWatching()
     if (folderId !== undefined) startWatching(folderId)

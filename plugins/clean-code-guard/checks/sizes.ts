@@ -18,7 +18,6 @@ const CONTROL_KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'with
 const ASSIGNED_NAME = /([\w$]+)\s*(?::[^=]*)?[=:]\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)?\s*$/;
 const ASSIGNED_NAME_SEARCH_LENGTH = 500;
 
-const REGEX_LITERAL = /(^|[(,=:[!&|?{};])(\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*/gm;
 const PYTHON_TRIPLE_QUOTE = /[rRuUbB]?("""|''')/g;
 const TYPE_LITERAL_BRACE_CONTEXT = /(?:[:|&<,(\[=?]|=>|\b(?:is|asserts|extends|keyof|readonly))$/;
 const PYTHON_DEF = /^(\s*)(?:async\s+)?def\s+(\w+)\s*\(/;
@@ -128,10 +127,6 @@ function bodyOpenAfterParameters(code: string, parameterOpenIndex: number): numb
   return code[nextIndex] === ':' ? bodyOpenAfterReturnType(code, nextIndex) : -1;
 }
 
-function blankRegexLiterals(code: string): string {
-  return code.replace(REGEX_LITERAL, (text: string, lead: string, space: string) => lead + space + text.slice(lead.length + space.length).replace(/[^\n]/g, ' '));
-}
-
 function scriptFunctionHeaders(code: string): FunctionHeader[] {
   const headers: FunctionHeader[] = [];
 
@@ -153,7 +148,7 @@ function scriptFunctionHeaders(code: string): FunctionHeader[] {
 }
 
 function scriptFunctionSpans(content: string): FunctionSpan[] {
-  const code = blankRegexLiterals(stripNonCode(content, '//'));
+  const code = stripNonCode(content, '//');
   const spansByBodyOpen = new Map<number, FunctionSpan>();
 
   for (const { name, start, bodyOpen } of scriptFunctionHeaders(code)) {

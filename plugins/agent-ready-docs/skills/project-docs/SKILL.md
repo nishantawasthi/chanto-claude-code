@@ -95,6 +95,11 @@ Each repo's `docs/README.md` lists its own order. These hold in every repo unles
 - Coding rules are in the `clean-code-guard:clean-code` skill when that plugin is installed, or in the global CLAUDE.md. Habits only one repo has go in that repo's `CLAUDE.md`.
 - The schema stays in code. `architecture.md` says where it lives and what the data means.
 
+## Commands that use this layout
+
+- `/agent-ready-docs:where-are-we` shows every lane of the repo in one table, from the plans, the open-work doc, the pull requests and the worktrees. It changes nothing.
+- `/agent-ready-docs:handoff` saves where the work stands in the plan's Progress section and prints a prompt to paste into a fresh session.
+
 ## Setting up or moving a repo's docs
 
 1. Read the repo's `CLAUDE.md` and every file in `docs/` first, and list where each fact sits today.
