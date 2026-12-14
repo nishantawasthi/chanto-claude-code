@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 import { BOARD_HOST } from '../shared/board-port.ts'
+import { hasErrorCode } from '../shared/error-details.ts'
 import { readPluginVersion } from '../shared/plugin-version.ts'
 
 const BOARD_IDENTITY_PATH = '/__board/info'
@@ -20,11 +21,13 @@ export const boardAddress = (port: number) => `http://${BOARD_HOST}:${port}`
 function isBoardIdentity(answer: unknown): answer is BoardIdentity {
   if (typeof answer !== 'object' || answer === null) return false
 
-  const { version, processId } = answer as Record<string, unknown>
-  return typeof version === 'string' && Number.isInteger(processId) && (processId as number) > 0
+  if (!('version' in answer) || !('processId' in answer)) return false
+
+  const { version, processId } = answer
+  return typeof version === 'string' && typeof processId === 'number' && Number.isInteger(processId) && processId > 0
 }
 
-const isConnectionRefused = (error: unknown) => error instanceof Error && (error.cause as NodeJS.ErrnoException | undefined)?.code === 'ECONNREFUSED'
+const isConnectionRefused = (error: unknown) => error instanceof Error && hasErrorCode(error.cause, 'ECONNREFUSED')
 
 export async function askPortHolder(port: number): Promise<PortHolder> {
   try {
@@ -54,7 +57,7 @@ async function stopBoard(processId: number, port: number) {
     process.kill(processId)
   } catch (error) {
     // Another launcher stopped the same old board first.
-    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
+    if (!hasErrorCode(error, 'ESRCH')) throw error
   }
 
   const isGone = async () => {

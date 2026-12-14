@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
+import { errorMessageOf } from '../shared/error-details.ts'
 import { autostartFlagPath } from './autostart-flag.ts'
 
 const [pluginDataFolder, choice = ''] = process.argv.slice(2)
@@ -29,6 +30,6 @@ try {
   else if (choice === 'off') await turnOff(flagPath)
   else showState(flagPath)
 } catch (error) {
-  console.error(`Auto-start did not change: ${(error as Error).message}`)
+  console.error(`Auto-start did not change: ${errorMessageOf(error)}`)
   process.exitCode = 1
 }
