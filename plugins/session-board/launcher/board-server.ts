@@ -101,3 +101,13 @@ export async function ensureBoard({ port }: { port: number }): Promise<{ address
 
   return { address: boardAddress(port), startedProcessId }
 }
+
+/** Stops the board that answers on the port, of any version. Throws when another program holds the port or the board does not stop in time. */
+export async function stopRunningBoard({ port }: { port: number }): Promise<{ wasRunning: boolean }> {
+  const holder = await askPortHolder(port)
+  if (holder.kind === 'other-program') throw new Error(`Another program answers on port ${port}, not the board. Set BOARD_PORT to the board's port.`)
+  if (holder.kind === 'free') return { wasRunning: false }
+
+  await stopBoard(holder.processId, port)
+  return { wasRunning: true }
+}

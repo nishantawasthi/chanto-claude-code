@@ -8,6 +8,20 @@ const EMPTY_CATCH_BLOCK = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g;
 const IGNORING_PROMISE_CATCH = /\.catch\(\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>\s*(?:\{\s*\}|undefined\b|null\b)\s*\)/g;
 const PYTHON_EXCEPT = /^(\s*)except\b[^:]*:(.*)$/;
 const PYTHON_IGNORE_STATEMENT = /^(pass|\.\.\.)$/;
+const COMMENT_WORD = /[\p{L}\p{N}]+/gu;
+const IGNORING_WORDS = new Set([
+  'ignore', 'ignored', 'ignores', 'ignoring', 'swallow', 'swallowed', 'swallows', 'swallowing', 'suppress', 'suppressed',
+  'skip', 'skipped', 'silently', 'intentionally', 'deliberately', 'purposely', 'on', 'purpose', 'just', 'noop', 'no', 'op',
+  'nothing', 'to', 'do', 'does', 'empty', 'catch', 'handler', 'block', 'here', 'ok', 'okay', 'fine', 'safe', 'safely',
+  'expected', 'is', 'are', 'can', 'be', 'we', 'the', 'a', 'an', 'any', 'all', 'this', 'it', 'its', 'error', 'errors',
+  'exception', 'exceptions', 'failure', 'failures', 'fail', 'fails',
+]);
+
+// A comment that only says the error is ignored states no reason, so it does not excuse an empty handler.
+function givesReason(commentText: string): boolean {
+  const words = commentText.toLowerCase().match(COMMENT_WORD) ?? [];
+  return words.some(word => !IGNORING_WORDS.has(word));
+}
 
 function lineNumberAt(content: string, offset: number): number {
   return content.slice(0, offset).split('\n').length;
@@ -91,14 +105,14 @@ const HANDLER_SPANS_BY_MARKER: Partial<Record<CommentMarker, (content: string) =
 
 /**
  * A handler with a comment in it, on its lines, or alone on the line directly above is not reported:
- * the comment states why ignoring the error is correct.
+ * the comment states why ignoring the error is correct. A comment that only says the error is ignored does not count.
  * A handler whose lines all appear in `existingLines` predates this write and is not reported either.
  */
 function findSwallowedErrors(content: string, marker: CommentMarker, { existingLines = new Set<string>() } = {}): SwallowedError[] {
   const handlerSpansOf = HANDLER_SPANS_BY_MARKER[marker];
   if (!handlerSpansOf) return [];
 
-  const commentRanges = commentRangesOf(content, marker);
+  const commentRanges = commentRangesOf(content, marker).filter(({ start, end }) => givesReason(content.slice(start, end)));
   const lines = content.split('\n');
   const lineOffsets = lineOffsetsOf(lines);
   const hits: SwallowedError[] = [];

@@ -57,6 +57,8 @@ const handledScripts = [
   ['trailing comment on a promise catch line', 'load().catch(() => null); // missing user is fine'],
   ['trailing comment on a try catch line', 'try { run(); } catch {} // cache is optional'],
   ['comment on the line above a promise catch', '// prefetch only\nload().catch(() => {});'],
+  ['reason in Japanese', 'try { run(); } catch { /* プリフェッチのみなので失敗しても問題ない */ }'],
+  ['ticket reference only', 'try { run(); } catch { /* #123 */ }'],
   ['class method named catch', 'class Pending {\n  catch(onRejected) {}\n}'],
   ['method named catch after another method', 'class Pending {\n  then(onResolved) { return onResolved; }\n  catch(onRejected) {}\n}'],
   ['catch called on an object', 'promise.catch(function () {});'],
@@ -79,6 +81,20 @@ const handledPython = [
 for (const [shape, content] of handledPython) {
   test(`allows a Python handler: ${shape}`, () => {
     assert.deepStrictEqual(findSwallowedErrors(content, '#'), []);
+  });
+}
+
+const ignoringOnlyComments = [
+  ['in a catch block', 'try { run(); } catch (error) { /* ignore */ }', '//'],
+  ['above a promise catch', '// intentionally ignored\nload().catch(() => {});', '//'],
+  ['trailing a try catch line', 'try { run(); } catch {} // swallow the error', '//'],
+  ['in a Python handler', 'try:\n    run()\nexcept KeyError:\n    # ignore errors\n    pass', '#'],
+  ['trailing a Python pass', 'try:\n    run()\nexcept KeyError:\n    pass  # safe to ignore', '#'],
+] as const;
+
+for (const [place, content, marker] of ignoringOnlyComments) {
+  test(`a comment that only says the error is ignored is no reason: ${place}`, () => {
+    assert.strictEqual(findSwallowedErrors(content, marker).length, 1);
   });
 }
 

@@ -39,6 +39,11 @@ for (const [name, file, content] of denied) {
   const reason = write(file, content);
   assert.ok(reason && reason.startsWith('clean-code:'), `should deny [${name}]: ${content}`);
 }
+
+for (const [name, file, content] of denied) {
+  const assignment = file.endsWith('.py') ? 'sample = ' : 'const sample = ';
+  assertAllowed(`[${name}] quoted in a string`, file, assignment + JSON.stringify(content));
+}
 const multiEditReason = run('MultiEdit', { file_path: 'a.ts', edits: [{ old_string: 'x', new_string: 'y' }, { old_string: 'a', new_string: '// loop through the items\nfor (const item of items) {}' }] });
 assert.ok(multiEditReason, 'multiedit should be denied');
 

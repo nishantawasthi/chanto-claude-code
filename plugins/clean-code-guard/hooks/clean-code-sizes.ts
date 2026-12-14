@@ -19,25 +19,51 @@ const ASSIGNED_NAME = /([\w$]+)\s*(?::[^=]*)?[=:]\s*(?:async\s*)?(?:\([^)]*\)|[\
 const ASSIGNED_NAME_SEARCH_LENGTH = 500;
 
 const REGEX_LITERAL = /(^|[(,=:[!&|?{};])(\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*/gm;
-const PYTHON_BARE_STRING = /^[ \t]*[rRuUbB]?(?:"""[\s\S]*?"""|'''[\s\S]*?''')[ \t]*$/gm;
-const TYPE_LITERAL_BRACE_CONTEXT = /(?:[:|&<,(\[=]|=>|\b(?:is|asserts|extends|keyof|readonly))$/;
+const PYTHON_TRIPLE_QUOTE = /[rRuUbB]?("""|''')/g;
+const TYPE_LITERAL_BRACE_CONTEXT = /(?:[:|&<,(\[=?]|=>|\b(?:is|asserts|extends|keyof|readonly))$/;
 const PYTHON_DEF = /^(\s*)(?:async\s+)?def\s+(\w+)\s*\(/;
 const ANONYMOUS = '(anonymous)';
 
-function blankComments(content: string, marker: CommentMarker): string {
+type TextRange = { start: number, end: number };
+
+function blankRanges(content: string, ranges: TextRange[]): string {
   let blanked = content;
-  for (const { start, end } of commentRangesOf(content, marker)) {
+  for (const { start, end } of ranges) {
     blanked = blanked.slice(0, start) + content.slice(start, end).replace(/[^\n]/g, ' ') + blanked.slice(end);
   }
   return blanked;
 }
 
+function isAloneOnItsLines(content: string, { start, end }: TextRange): boolean {
+  const lineStart = content.lastIndexOf('\n', start - 1) + 1;
+  const lineEnd = content.indexOf('\n', end);
+  const textAfter = content.slice(end, lineEnd < 0 ? content.length : lineEnd);
+
+  return content.slice(lineStart, start).trim() === '' && textAfter.trim() === '';
+}
+
+// Strings are paired in order from the top, so the closing quotes of an assigned string are never read as the opening of a bare one.
+function pythonBareStringRangesOf(content: string): TextRange[] {
+  const tripleQuote = new RegExp(PYTHON_TRIPLE_QUOTE);
+  const bareStrings: TextRange[] = [];
+
+  for (let opener = tripleQuote.exec(content); opener; opener = tripleQuote.exec(content)) {
+    const closeIndex = content.indexOf(opener[1], tripleQuote.lastIndex);
+    if (closeIndex < 0) break;
+
+    const quotedString = { start: opener.index, end: closeIndex + opener[1].length };
+    if (isAloneOnItsLines(content, quotedString)) bareStrings.push(quotedString);
+    tripleQuote.lastIndex = quotedString.end;
+  }
+  return bareStrings;
+}
+
 function blankBareStrings(content: string, marker: CommentMarker): string {
-  return marker === '#' ? content.replace(PYTHON_BARE_STRING, text => text.replace(/[^\n]/g, ' ')) : content;
+  return marker === '#' ? blankRanges(content, pythonBareStringRangesOf(content)) : content;
 }
 
 function codeLineFlagsOf(content: string, marker: CommentMarker): boolean[] {
-  return blankBareStrings(blankComments(content, marker), marker).split('\n').map(line => line.trim() !== '');
+  return blankBareStrings(blankRanges(content, commentRangesOf(content, marker)), marker).split('\n').map(line => line.trim() !== '');
 }
 
 function countCodeLines(codeLineFlags: boolean[], startIndex: number, endIndex: number): number {

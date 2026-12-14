@@ -142,6 +142,20 @@ function indentedBlockEndIndex(codeLines: string[], headerIndex: number, headerI
   return lastBodyIndex;
 }
 
+const TRIPLE_QUOTED = /^[rRuUbB]?("""|''')/;
+
+/**
+ * Replaces one-line strings and template literals with spaces, so a comment marker inside one is not read as a comment.
+ * Triple-quoted strings stay, because the comment checks judge docstrings. Line and column positions are preserved.
+ */
+function blankStringLiterals(content: string, marker: CommentMarker): string {
+  const nonCode = NON_CODE_BY_MARKER[marker];
+  const commentOpener = COMMENT_OPENER_BY_MARKER[marker];
+  if (!nonCode || !commentOpener) return content;
+
+  return content.replace(nonCode, text => commentOpener.test(text) || TRIPLE_QUOTED.test(text) ? text : blankOut(text));
+}
+
 /** Replaces comments, strings, and import statements with spaces; line and column positions are preserved. */
 function stripNonCode(content: string, marker: CommentMarker): string {
   const nonCode = NON_CODE_BY_MARKER[marker];
@@ -161,6 +175,7 @@ export {
   newContentOf,
   readExisting,
   stripNonCode,
+  blankStringLiterals,
   commentRangesOf,
   indentedBlockEndIndex,
 };
