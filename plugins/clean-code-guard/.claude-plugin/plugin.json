@@ -1,0 +1,9 @@
+{
+  "name": "clean-code-guard",
+  "version": "0.1.0",
+  "description": "A coding rules skill, with hooks that stop vague names, narrating comments, walls of code and swallowed errors before they are written, and ask for a scan after a large change. Needs Node 22.18 or newer.",
+  "author": {
+    "name": "nishantawasthi"
+  },
+  "license": "MIT"
+}
