@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { BoardSession } from '../../../shared/board-session.ts'
-  import { blockedStepOf, currentStepOf, STATE_WORDS } from '../session-facts.ts'
+  import { blockedStepOf, currentStepOf, STATE_WORDS } from '../facts/session-facts.ts'
   import Icon from './Icon.svelte'
 
   let { session }: { session: BoardSession } = $props()

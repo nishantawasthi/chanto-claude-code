@@ -1,8 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte'
 
-  import { board } from '../board.svelte.ts'
-  import { type Filter, formatClock } from '../session-facts.ts'
+  import { board } from '../state/board.svelte.ts'
+  import { type Filter, formatClock } from '../facts/session-facts.ts'
   import Icon from './Icon.svelte'
 
   let { activeFilter, onfilter }: { activeFilter: Filter; onfilter: (filter: Filter) => void } = $props()

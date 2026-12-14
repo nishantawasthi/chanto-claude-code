@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { SessionGroup } from '../../../shared/board-session.ts'
-  import { GROUP_TITLES } from '../session-facts.ts'
+  import { GROUP_TITLES } from '../facts/session-facts.ts'
   import Icon from './Icon.svelte'
 
   let { group, count }: { group: SessionGroup; count: number } = $props()

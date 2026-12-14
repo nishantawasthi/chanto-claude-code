@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { BoardSession, ProgressStep } from '../../shared/board-session.ts'
+import type { BoardSession, ProgressStep } from '../../../shared/board-session.ts'
 import { blockedFirst, needsYou } from './session-facts.ts'
 
 const blockedStep: ProgressStep = { title: 'Wait for review', state: 'blocked' }
