@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
-import type { On } from 'claude-code'
+import type { On, PromptComposeTrait } from 'claude-code'
 
 const START_MS = 1_800_000_000_000
 const HEARTBEAT_MS = 30_000
@@ -98,6 +98,7 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
     return { value: { tool: PROGRESS_TOOL } }
   })
   on('command.register', () => ({ value: { command: 'progress' } }))
+  on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'You are a coding agent.', scope: 'shared' }] }))
 
   on('fs.list', () => ({
     value: [...files.keys()].map(path => ({ name: path.slice(PROGRESS_FOLDER.length + 1), kind: 'file', size: 0, mtimeMs: START_MS, isLink: false })),
@@ -316,6 +317,68 @@ test('the progress tool tells the model when to call it and what to send', async
   expect(toolDescriptions).toEqual([
     "Shows this session's task and its steps to the user. Call it once when the plan forms, then each time a step changes, and send the whole list each time.",
   ])
+})
+
+async function composeFor($: Engine, offeredTools: string[], traits: PromptComposeTrait[] = []) {
+  return $.prompt.compose({
+    model: 'claude-test',
+    promptModel: 'claude-test',
+    surfaces: ['terminal'],
+    tools: offeredTools,
+    outputStyle: null,
+    traits,
+  })
+}
+
+async function composedSectionIds($: Engine, offeredTools: string[]): Promise<string[]> {
+  const { sections } = await composeFor($, offeredTools)
+
+  return sections.map(section => section.id)
+}
+
+async function progressSectionText($: Engine, offeredTools: string[]): Promise<string | undefined> {
+  const { sections } = await composeFor($, offeredTools)
+
+  return sections.find(section => section.id === 'session-progress:progress')?.text
+}
+
+test('a session that reaches tools from scripts is told to call the progress tool from a script', async ($, on) => {
+  answerEngine(on)
+
+  const sectionText = await progressSectionText($, ['REPL', 'Poll'])
+
+  expect(sectionText).toContain(`await tools["${PROGRESS_TOOL}"]({ task, steps })`)
+  expect(sectionText).toContain('each time a step changes state')
+  expect(sectionText).toContain('state is one of waiting, active, review, fixing, done, blocked')
+})
+
+test('a session offered both scripts and the progress tool is told the script form', async ($, on) => {
+  answerEngine(on)
+
+  expect(await progressSectionText($, ['REPL', PROGRESS_TOOL])).toContain('from a script')
+})
+
+test("a teammate's prompt gets no progress section", async ($, on) => {
+  answerEngine(on)
+
+  const { sections } = await composeFor($, ['REPL'], ['teammate'])
+
+  expect(sections.map(section => section.id)).toEqual(['intro'])
+})
+
+test('a session offered the progress tool directly is told to call it by name', async ($, on) => {
+  answerEngine(on)
+
+  const sectionText = await progressSectionText($, ['Bash', PROGRESS_TOOL])
+
+  expect(sectionText).toContain(`the \`${PROGRESS_TOOL}\` tool`)
+})
+
+test('the progress section comes after the engine sections and only when the tool can be reached', async ($, on) => {
+  answerEngine(on)
+
+  expect(await composedSectionIds($, ['REPL'])).toEqual(['intro', 'session-progress:progress'])
+  expect(await composedSectionIds($, ['Bash'])).toEqual(['intro'])
 })
 
 test('a session in a Windows folder is named after that folder', async ($, on) => {
