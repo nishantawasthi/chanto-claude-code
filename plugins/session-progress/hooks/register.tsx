@@ -4,6 +4,7 @@ import type { EngineInterface, Hook, On, Register, Timer } from 'claude-code'
 import { formatBand } from '../band/band-layout'
 import { sessionsNeedingYou, type NeedsYouSession } from '../band/needs-you'
 import { deleteGoneEntries, deleteSessionEntry, readSessionEntries, writeSessionEntry } from '../progress/progress-files'
+import { PROGRESS_TOOL_NAME, progressPromptSection } from '../progress/progress-prompt'
 import {
   addRunningAgent,
   applyProgressUpdate,
@@ -22,7 +23,6 @@ const BAND_BACKGROUND = '#282C37'
 const BAND_GAP_ROWS_ABOVE = 1
 const STEPS_PANE = 'session-progress-steps'
 const PATH_SEPARATORS = /[\\/]/
-const PROGRESS_TOOL_NAME = 'mcp__session-progress__progress'
 
 // A /clear or a resume puts another conversation in this process, so the timers keep running for it.
 const CONVERSATION_REPLACED_REASONS: ReadonlySet<string> = new Set(['clear', 'resume'])
@@ -238,6 +238,16 @@ const dropReportedAgent: Hook<'agent.report'> = async ($, e, next) => {
   return next(e)
 }
 
+function registerPromptSection(on: On): void {
+  on('prompt.compose', async ($, e, next) => {
+    const composed = await next(e)
+    const progressSection = progressPromptSection(e.tools)
+    if (progressSection === undefined) return composed
+
+    return { sections: [...composed.sections, progressSection] }
+  })
+}
+
 function registerAgentHooks(on: On): void {
   on('agent.spawn', trackSpawnedAgent)
   on('agent.report', dropReportedAgent)
@@ -316,6 +326,7 @@ function registerStepsPane(on: On): void {
 export const register: Register = on => {
   registerSessionHooks(on)
   registerProgressTool(on)
+  registerPromptSection(on)
   registerAgentHooks(on)
   registerTurnHooks(on)
   registerBand(on)
