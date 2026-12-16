@@ -4,7 +4,7 @@ import type { EngineInterface, Hook, On, Register, Timer } from 'claude-code'
 import { formatBand } from '../band/band-layout'
 import { sessionsNeedingYou, type NeedsYouSession } from '../band/needs-you'
 import { deleteGoneEntries, deleteSessionEntry, readSessionEntries, writeSessionEntry } from '../progress/progress-files'
-import { PROGRESS_TOOL_NAME, progressPromptSection } from '../progress/progress-prompt'
+import { PROGRESS_SECTION_ID, PROGRESS_TOOL_NAME, progressPromptSection } from '../progress/progress-prompt'
 import {
   addRunningAgent,
   applyProgressUpdate,
@@ -241,8 +241,10 @@ const dropReportedAgent: Hook<'agent.report'> = async ($, e, next) => {
 function registerPromptSection(on: On): void {
   on('prompt.compose', async ($, e, next) => {
     const composed = await next(e)
+    const isTeammatePrompt = e.traits.includes('teammate')
+    const hasProgressSection = composed.sections.some(section => section.id === PROGRESS_SECTION_ID)
     const progressSection = progressPromptSection(e.tools)
-    if (progressSection === undefined) return composed
+    if (isTeammatePrompt || hasProgressSection || progressSection === undefined) return composed
 
     return { sections: [...composed.sections, progressSection] }
   })

@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
-import type { On } from 'claude-code'
+import type { On, PromptComposeTrait } from 'claude-code'
 
 const START_MS = 1_800_000_000_000
 const HEARTBEAT_MS = 30_000
@@ -319,14 +319,14 @@ test('the progress tool tells the model when to call it and what to send', async
   ])
 })
 
-async function composeFor($: Engine, offeredTools: string[]) {
+async function composeFor($: Engine, offeredTools: string[], traits: PromptComposeTrait[] = []) {
   return $.prompt.compose({
     model: 'claude-test',
     promptModel: 'claude-test',
     surfaces: ['terminal'],
     tools: offeredTools,
     outputStyle: null,
-    traits: [],
+    traits,
   })
 }
 
@@ -349,6 +349,21 @@ test('a session that reaches tools from scripts is told to call the progress too
 
   expect(sectionText).toContain(`await tools["${PROGRESS_TOOL}"]({ task, steps })`)
   expect(sectionText).toContain('each time a step changes state')
+  expect(sectionText).toContain('state is one of waiting, active, review, fixing, done, blocked')
+})
+
+test('a session offered both scripts and the progress tool is told the script form', async ($, on) => {
+  answerEngine(on)
+
+  expect(await progressSectionText($, ['REPL', PROGRESS_TOOL])).toContain('from a script')
+})
+
+test("a teammate's prompt gets no progress section", async ($, on) => {
+  answerEngine(on)
+
+  const { sections } = await composeFor($, ['REPL'], ['teammate'])
+
+  expect(sections.map(section => section.id)).toEqual(['intro'])
 })
 
 test('a session offered the progress tool directly is told to call it by name', async ($, on) => {
