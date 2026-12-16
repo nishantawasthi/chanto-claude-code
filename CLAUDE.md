@@ -32,6 +32,6 @@ The folders below these are in `docs/architecture.md`.
 - Code runs on macOS, Linux and Windows: build paths with `path.join`, keep shell-only syntax out of package scripts, and spawn background processes with `windowsHide`.
 - The board's built page in `plugins/session-board/dist/` is committed and rebuilt with every page change, because an install runs no build.
 - Changes reach `main` through a pull request, merged once CI passes on every job.
-- Each merge to `main` gets a GitHub Release, with the next `vX.Y.Z` tag on the merge commit. Its notes name each plugin that changed, its new version and what changed, and end with how to get it. The notes are the change record, so there is no CHANGELOG.
+- Each merge to `main` that changes a plugin gets a GitHub Release, with the next `vX.Y.Z` tag on the merge commit. Its notes name each plugin that changed, its new version and what changed, and end with how to get it. The notes are the change record, so there is no CHANGELOG.
 - Docs are committed in `chanto-docs`, not in a pull request here. A worktree has no `docs/` folder, so read and change the docs in the main checkout.
 - Docs: plain sentences, no em or en dashes, arrows or curly quotes, Mermaid for diagrams.
