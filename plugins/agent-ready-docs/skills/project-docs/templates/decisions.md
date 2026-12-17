@@ -6,7 +6,9 @@
 
 ## YYYY-MM-DD: topic
 
-*One heading per choice, newest first. Say what was chosen, which options were weighed and why the others lost, and who decided. Link the spec or plan that carries it out.*
+Touches: `path/to/file`, `folder/`
+
+*One heading per choice, newest first. The Touches line names the files and folders the choice governs, so a reviewer of a change to one of them finds the choice with one search. Leave it out for a choice that governs no file. Say what was chosen, which options were weighed and why the others lost, and who decided. Link the spec or plan that carries it out.*
 
 *Example:*
 
