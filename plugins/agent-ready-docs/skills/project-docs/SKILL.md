@@ -28,7 +28,7 @@ flowchart TD
 | `docs/README.md` | both | The map of every file and folder in `docs/`, and which file wins when two disagree | `templates/README.md` |
 | `docs/start-here.md` | the user | One page on what we build, for whom and why, the words to learn, and what is not settled | `templates/start-here.md` |
 | `docs/architecture.md` | Claude | How the parts of the stack fit together, the code below the top-level folders, how data moves, and where the schema and contracts live in code | `templates/architecture.md` |
-| `docs/decisions.md` | both | Dated entries, newest first: the choice, the options and who decided | `templates/decisions.md` |
+| `docs/decisions.md` | both | Dated entries, newest first: the choice, the options, who decided and the files it touches | `templates/decisions.md` |
 | `docs/open-work.md` | both | Next up in groups, later, polish, annoyances, and open questions with our pick | `templates/open-work.md` |
 | `docs/specs/YYYY-MM-DD-topic.md` | both | One design from a design talk | `templates/spec.md` |
 | `docs/plans/YYYY-MM-DD-topic.md` | Claude | One build plan, with its Progress section | `templates/plan.md` |
