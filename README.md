@@ -80,7 +80,10 @@ New versions load in the next session.
 
 ## clean-code-guard
 
-A skill with coding rules, and hooks that enforce them. Before Claude first writes code in a session, the guard asks it to load the `clean-code-guard:clean-code` skill. After that it turns down any write that breaks a rule and names the lines.
+Coding rules in a skill, and hooks that hold Claude to them.
+
+- Before Claude first writes code in a session, the guard asks it to load the `clean-code-guard:clean-code` skill.
+- After that it turns down any write that breaks a rule and names the lines.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-clean-code-guard-dark.svg">
@@ -116,7 +119,8 @@ After Claude writes 40 or more new lines, it runs a scan that also names these, 
 | Long functions | A function passes 50 lines (JS, TS, Python) |
 | Big files | A file passes 500 lines |
 
-A subagent gets a short brief of the rules when it starts. Agents that write no code start without it: `Explore`, `Plan`, `claude-code-guide`, `statusline-setup`, `researcher`, `ui-reviewer` and `web-fetch`.
+- A subagent gets a short brief of the rules when it starts.
+- Agents that write no code start without it: `Explore`, `Plan`, `claude-code-guide`, `statusline-setup`, `researcher`, `ui-reviewer` and `web-fetch`.
 
 <br>
 
@@ -124,7 +128,11 @@ A subagent gets a short brief of the rules when it starts. Agents that write no 
 
 ## clear-replies
 
-An output style. Turn it on with `/output-style clear-replies:Clear replies`, or under Output style in `/config`. Both save it for the current project in `.claude/settings.local.json`. For every project, add `"outputStyle": "clear-replies:Clear replies"` to `settings.json` in your Claude config folder.
+An output style for short replies that lead with the answer.
+
+- Turn it on with `/output-style clear-replies:Clear replies`, or under Output style in `/config`.
+- Both save it for the current project only, in `.claude/settings.local.json`.
+- For every project, add `"outputStyle": "clear-replies:Clear replies"` to `settings.json` in your Claude config folder.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-clear-replies-dark.svg">
@@ -151,9 +159,11 @@ An output style. Turn it on with `/output-style clear-replies:Clear replies`, or
 
 ## agent-ready-docs
 
-Ask Claude to set up or tidy a repo's docs. It loads the `agent-ready-docs:project-docs` skill and follows its layout.
+One docs layout for every repo, set up by Claude.
 
-A doc in `docs/` that grows past 50 KB fills a session's context fast. After each write, a hook sends Claude back to split such a doc into a folder with the old file as its index. A doc that must stay whole says so with `<!-- one-file: the reason -->` in its first lines.
+- Ask Claude to set up or tidy a repo's docs. It loads the `agent-ready-docs:project-docs` skill and follows its layout.
+- A doc in `docs/` past 50 KB fills a session's context fast. After each write, a hook sends Claude back to split such a doc into a folder, with the old file as its index.
+- A doc that must stay whole says so with `<!-- one-file: the reason -->` in its first lines.
 
 | Command | What it does |
 |---|---|
@@ -210,7 +220,8 @@ Claude reports its task and steps with the `progress` tool, and they show above 
 
 </details>
 
-Each session writes its steps to one file in the `session-progress` folder inside your Claude config folder: `CLAUDE_CONFIG_DIR` when it is set, and `.claude` in your home folder otherwise.
+- Each session writes its steps to one file in the `session-progress` folder inside your Claude config folder.
+- That folder is `CLAUDE_CONFIG_DIR` when it is set, and `.claude` in your home folder otherwise.
 
 <br>
 
@@ -245,7 +256,8 @@ A page at http://127.0.0.1:4790 with every running session. It reads the files t
 | `/session-board:stop` | Stops it |
 | `/session-board:autostart on` | Starts it with every session. Off after an install; `off` turns it off again |
 
-Set `BOARD_PORT` to use another port. Every account on the machine can read the page, which shows each session's task and step titles.
+- Set `BOARD_PORT` to use another port.
+- Every account on the machine can read the page, which shows each session's task and step titles.
 
 <br>
 
@@ -320,7 +332,9 @@ claude plugin marketplace remove chanto
 
 <br>
 
-The repo uses pnpm 12 and Node 22.18 or newer. Run `pnpm install` at the root once, then `pnpm test` and `pnpm run typecheck` in a plugin folder. `claude plugin validate .` at the root checks the marketplace.
+- The repo uses pnpm 12 and Node 22.18 or newer.
+- Run `pnpm install` at the root once, then `pnpm test` and `pnpm run typecheck` in a plugin folder.
+- `claude plugin validate .` at the root checks the marketplace.
 
 </details>
 
