@@ -20,7 +20,7 @@
     {
       "name": "agent-ready-docs",
       "source": "./plugins/agent-ready-docs",
-      "description": "One docs layout for every repo, with a template for each file, so people and agents find each fact in one read. Two commands show where every lane stands and hand work to a fresh session."
+      "description": "One docs layout for every repo, with a template for each file, so people and agents find each fact in one read. A hook sends back a doc past 50 KB, and two commands show where every lane stands and hand work to a fresh session."
     },
     {
       "name": "session-progress",
