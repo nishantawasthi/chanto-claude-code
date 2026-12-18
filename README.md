@@ -253,7 +253,12 @@ Set `BOARD_PORT` to use another port. Every account on the machine can read the 
 
 ## context-guard
 
-In Code Mode, Claude does its work in scripts, and one script that returns a whole file or a long log can take a large part of the context window. context-guard cuts every script result over 8,000 characters before Claude reads it. It saves the whole result to a file first. The cut text keeps the start and the end of the result. Between them sits a note that names the file, the lines left out and an outline of them: errors and test totals first, then headings and file paths, each with its line number. Claude then reads back only the lines it needs.
+Cuts large Code Mode script results before Claude reads them, so one long log cannot fill the context window.
+
+- A script result over 8,000 characters is cut before Claude reads it.
+- The whole result is saved to a file first.
+- The cut result keeps its start and its end. A note between them names the file and outlines the cut lines: errors and test totals first, then headings and file paths, each with its line number.
+- Claude reads back only the lines it needs.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-context-guard-dark.svg">
@@ -275,9 +280,15 @@ In Code Mode, Claude does its work in scripts, and one script that returns a who
 |---|---|
 | `/context-guard:report` | Shows the cuts, the characters kept out and the read-backs of the last 14 days, per day and per session |
 
-Three plugin options change the limits: `cap_characters` (8,000, at least 2,000), `minimum_saving_characters` (2,000) and `days_kept` (7). Saved results go in `plugins/data/context-guard-chanto/results` inside your Claude config folder, one folder per session, deleted 7 days after its last save. With `session-board` installed too, a session's detail pane shows what context-guard kept out.
+| Option | Default | What it sets |
+|---|---|---|
+| `cap_characters` | 8,000 | The most characters Claude reads from one result, at least 2,000 |
+| `minimum_saving_characters` | 2,000 | A result is cut only when that saves at least this many characters |
+| `days_kept` | 7 | Days a session's saved results stay after its last save |
 
-It acts only on Code Mode scripts. Results of other tools pass untouched.
+- Saved results go in `plugins/data/context-guard-chanto/results` inside your Claude config folder, one folder per session.
+- With `session-board` installed, a session's detail pane shows what context-guard kept out.
+- Only Code Mode scripts are cut. Results of other tools pass untouched.
 
 <br>
 
