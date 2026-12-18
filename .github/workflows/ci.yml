@@ -66,3 +66,8 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: plugins/session-board
         run: pnpm run typecheck && pnpm test
+
+      - name: context-guard
+        if: ${{ !cancelled() }}
+        working-directory: plugins/context-guard
+        run: pnpm run typecheck && pnpm test

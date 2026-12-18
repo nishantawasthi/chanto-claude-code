@@ -4,7 +4,7 @@
     "name": "nishantawasthi"
   },
   "metadata": {
-    "description": "Claude Code plugins for careful, plain work: coding rules with hooks, a plain reply style, one docs layout, and session progress."
+    "description": "Claude Code plugins for careful, plain work: coding rules with hooks, a plain reply style, one docs layout, session progress, and a cap on large script results."
   },
   "plugins": [
     {
@@ -31,6 +31,11 @@
       "name": "session-board",
       "source": "./plugins/session-board",
       "description": "A local web page with the progress of every running Claude Code session. Needs session-progress."
+    },
+    {
+      "name": "context-guard",
+      "source": "./plugins/context-guard",
+      "description": "Caps every Code Mode script result above 8,000 characters before Claude reads it, saves the whole result to a file and leaves an outline of the cut part, so the context fills more slowly."
     }
   ]
 }
