@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="124" viewBox="0 0 880 124" role="img" aria-labelledby="t">
 <title id="t">session-board in numbers: 1 page shows every running session. 5 seconds until a change shows.</title>
 <style>
-.box{fill:none;stroke:#8fb3a0;stroke-width:1.5}
+.box{fill:#f6f8fa;stroke:#d1d9e0;stroke-width:1}
 .guide{fill:none;stroke:#b9d1c3;stroke-width:1;stroke-dasharray:3 4}
 .rule{fill:none;stroke:#8fb3a0;stroke-width:1}
 .track{fill:#59636e;fill-opacity:.22}
@@ -16,7 +16,7 @@
 #n0{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.15s both}#l0{animation:appear .4s ease-out 0.65s both}#n1{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.30s both}#l1{animation:appear .4s ease-out 0.80s both}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>
-<rect x=".75" y=".75" width="878.5" height="122.5" class="box"/>
+<rect x=".5" y=".5" width="879" height="123" rx="10" class="box"/>
 <path d="M440,14V110" class="guide"/>
 <text id="n0" class="n hero" x="24" y="84"><tspan>1</tspan><tspan class="u" dx="6">page</tspan></text>
 <text id="l0" class="l"><tspan x="115" y="65">shows every</tspan><tspan x="115" y="84">running session</tspan></text>

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="124" viewBox="0 0 880 124" role="img" aria-labelledby="t">
 <title id="t">context-guard in numbers, over 7 days and 88 sessions: 23% of script output kept out of the context. About 14,000 tokens saved per session, an estimate at 4 characters a token. 526 long results cut in a week. 79,514 characters in the largest result kept out.</title>
 <style>
-.box{fill:none;stroke:#8fb3a0;stroke-width:1.5}
+.box{fill:#f6f8fa;stroke:#d1d9e0;stroke-width:1}
 .guide{fill:none;stroke:#b9d1c3;stroke-width:1;stroke-dasharray:3 4}
 .rule{fill:none;stroke:#8fb3a0;stroke-width:1}
 .track{fill:#59636e;fill-opacity:.22}
@@ -16,7 +16,7 @@
 #n0{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.15s both}#l0{animation:appear .4s ease-out 0.65s both}#n1{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.30s both}#l1{animation:appear .4s ease-out 0.80s both}#n2{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.45s both}#l2{animation:appear .4s ease-out 0.95s both}#n3{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.60s both}#l3{animation:appear .4s ease-out 1.10s both}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>
-<rect x=".75" y=".75" width="878.5" height="122.5" class="box"/>
+<rect x=".5" y=".5" width="879" height="123" rx="10" class="box"/>
 <path d="M264,14V110" class="rule"/><path d="M469.3,14V110" class="guide"/><path d="M674.7,14V110" class="guide"/>
 <text id="n0" class="n hero" x="24" y="66"><tspan>23%</tspan></text>
 <rect x="164" y="47" width="76" height="8" rx="4" class="track"/><rect x="164" y="47" width="17.5" height="8" rx="4" class="fill"/>
