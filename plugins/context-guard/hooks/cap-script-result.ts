@@ -3,6 +3,7 @@ import { SAVED_SECTION_PREFIX, capTextFields } from '../cut/cap-fields.ts';
 import type { CappedResult } from '../cut/cap-fields.ts';
 import { textFieldsOf, totalLengthOf } from '../cut/text-fields.ts';
 import type { ScriptOutcome, TextField } from '../cut/text-fields.ts';
+import { pruneCapsLog } from '../store/caps-entries.ts';
 import { appendCapEntry, appendFailure } from '../store/caps-log.ts';
 import type { CapEntry, CapKind, LoggedIds } from '../store/caps-log.ts';
 import { guardFoldersOf } from '../store/folders.ts';
@@ -58,9 +59,9 @@ function capEntryOf(script: ScriptHookInput, verdict: Exclude<ScriptVerdict, { k
   return { time: now.toISOString(), sessionId: script.sessionId, toolUseId: script.toolUseId, kind, charactersBefore, charactersAfter };
 }
 
-function attempt(prune: () => unknown[]): unknown[] {
+function attempt(prune: () => unknown[] | void): unknown[] {
   try {
-    return prune();
+    return prune() ?? [];
   } catch (error) {
     return [error];
   }
@@ -71,6 +72,7 @@ function pruneOldFiles(script: ScriptHookInput, folders: GuardFolders, settings:
   const prunes = [
     () => pruneOldSessions(folders.resultsFolder, script.sessionId, settings.daysKept, now.getTime()),
     () => pruneOldTotals(folders.totalsFolder, script.sessionId, settings.daysKept, now.getTime()),
+    () => pruneCapsLog(folders.dataFolder, now.getTime()),
   ];
 
   return prunes.flatMap(attempt);

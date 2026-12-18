@@ -5,7 +5,7 @@ import { removeOldPaths } from './old-files.ts';
 import { oldestKeptMsOf } from './saved-results.ts';
 
 const TOTALS_FILE_SUFFIX = '.json';
-// Ends past the totals suffix, so the board never reads a file still being written.
+// Ends past the totals suffix, so the board never reads a file still being written; the process id keeps two hooks of one session apart.
 const WRITING_FILE_SUFFIX = `${TOTALS_FILE_SUFFIX}.writing`;
 
 export type SessionTotals = {
@@ -24,8 +24,13 @@ function emptyTotalsOf(sessionId: string): SessionTotals {
 function readTotals(totalsPath: string, sessionId: string): SessionTotals {
   if (!fs.existsSync(totalsPath)) return emptyTotalsOf(sessionId);
 
-  const storedTotals: Partial<SessionTotals> = JSON.parse(fs.readFileSync(totalsPath, 'utf8'));
-  return { ...emptyTotalsOf(sessionId), ...storedTotals };
+  try {
+    const storedTotals: Partial<SessionTotals> = JSON.parse(fs.readFileSync(totalsPath, 'utf8'));
+    return { ...emptyTotalsOf(sessionId), ...storedTotals };
+  } catch {
+    // A corrupt totals file would fail every later cap of the session, so the count starts again from empty.
+    return emptyTotalsOf(sessionId);
+  }
 }
 
 function totalsAfter(totals: SessionTotals, capEntry: CapEntry): SessionTotals {
@@ -43,7 +48,7 @@ function totalsAfter(totals: SessionTotals, capEntry: CapEntry): SessionTotals {
 
 export function addToSessionTotals(totalsFolder: string, capEntry: CapEntry): void {
   const totalsPath = path.join(totalsFolder, `${capEntry.sessionId}${TOTALS_FILE_SUFFIX}`);
-  const writingPath = path.join(totalsFolder, `${capEntry.sessionId}${WRITING_FILE_SUFFIX}`);
+  const writingPath = path.join(totalsFolder, `${capEntry.sessionId}.${process.pid}${WRITING_FILE_SUFFIX}`);
   const totals = totalsAfter(readTotals(totalsPath, capEntry.sessionId), capEntry);
 
   fs.mkdirSync(totalsFolder, { recursive: true });

@@ -145,3 +145,18 @@ test('one long line with no line breaks is still cut to the cap', () => {
 
   assert.ok(capped.length <= DEFAULT_LIMITS.capChars && capped.startsWith('zzzz') && capped.endsWith('zzzz'));
 });
+
+test('four large fields under a small cap never cut the saved file path in the marker', () => {
+  const longSavedPath = "/home/someone/.claude/plugins/data/context-guard-chanto/results/00000000-1111-2222-3333-444444444444/toolu_0123456789abcdefghijkl.txt";
+  const fields = TEXT_FIELD_NAMES.map(name => ({ name, text: numberedLines(2000) }));
+  const cappedResult = capTextFields(fields, { capChars: 2000, minimumSavingChars: 0 }, longSavedPath);
+
+  assert.ok(cappedResult && cappedResult.charactersAfter <= 2000);
+  for (const name of TEXT_FIELD_NAMES) {
+    const cappedText = cappedResult.cappedTexts[name] ?? '';
+    const pathStarts = cappedText.split('/home/someone').length;
+    const pathEnds = cappedText.split('toolu_0123456789abcdefghijkl.txt').length;
+
+    assert.ok(pathStarts > 1 && pathStarts === pathEnds, `${name} cuts a path mid-way: ${cappedText}`);
+  }
+});

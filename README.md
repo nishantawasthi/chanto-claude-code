@@ -253,7 +253,7 @@ Set `BOARD_PORT` to use another port. Every account on the machine can read the 
 
 ## context-guard
 
-In Code Mode, Claude does its work in scripts, and one script that returns a whole file or a long log can take a large part of the context window. context-guard cuts every script result over 8,000 characters before Claude reads it. It saves the whole result to a file first. The cut text keeps the start and the end of the result and ends with a note that names the file, the lines left out and an outline of them: errors and test totals first, then headings and file paths, each with its line number. Claude then reads back only the lines it needs.
+In Code Mode, Claude does its work in scripts, and one script that returns a whole file or a long log can take a large part of the context window. context-guard cuts every script result over 8,000 characters before Claude reads it. It saves the whole result to a file first. The cut text keeps the start and the end of the result. Between them sits a note that names the file, the lines left out and an outline of them: errors and test totals first, then headings and file paths, each with its line number. Claude then reads back only the lines it needs.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-context-guard-dark.svg">

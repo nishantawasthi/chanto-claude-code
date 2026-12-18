@@ -1,7 +1,6 @@
 import type { CapEntry } from '../store/caps-log.ts';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
-const DATE_LENGTH = 'YYYY-MM-DD'.length;
 const SHORT_SESSION_ID_LENGTH = 8;
 
 export type CapCounts = { caps: number, charactersKeptOut: number, readBacks: number, wholeUses: number };
@@ -24,6 +23,14 @@ function addEntry(counts: CapCounts, capEntry: CapEntry): void {
   if (capEntry.kind === 'whole') counts.wholeUses += 1;
 }
 
+function localDateOf(time: string): string {
+  const date = new Date(time);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 function countBy(capEntries: CapEntry[], labelOf: (capEntry: CapEntry) => string): CountedRow[] {
   const countsByLabel = new Map<string, CapCounts>();
   for (const capEntry of capEntries) {
@@ -42,7 +49,7 @@ export function summarizeCaps(capEntries: CapEntry[], nowMs: number, daysShown: 
   const total = emptyCounts();
   for (const capEntry of shownEntries) addEntry(total, capEntry);
 
-  const days = countBy(shownEntries, capEntry => capEntry.time.slice(0, DATE_LENGTH)).sort((left, right) => left.label.localeCompare(right.label));
+  const days = countBy(shownEntries, capEntry => localDateOf(capEntry.time)).sort((left, right) => left.label.localeCompare(right.label));
   const sessions = countBy(shownEntries, capEntry => capEntry.sessionId.slice(0, SHORT_SESSION_ID_LENGTH)).sort((left, right) => right.charactersKeptOut - left.charactersKeptOut);
 
   return { days, sessions, total };

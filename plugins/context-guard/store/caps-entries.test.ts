@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { readCapEntries } from './caps-entries.ts';
+import { pruneCapsLog, readCapEntries } from './caps-entries.ts';
 
 const goodEntry = { time: '2026-12-18T09:00:00.000Z', sessionId: 's1', toolUseId: 'toolu_1', kind: 'cap', charactersBefore: 20_000, charactersAfter: 8_000 };
 
@@ -28,4 +28,24 @@ test('readCapEntries skips a half-written line and lines that are not log entrie
 
 test('readCapEntries returns nothing when there is no log yet', () => {
   assert.deepEqual(readCapEntries(path.join(os.tmpdir(), 'caps-entries-missing')), []);
+});
+
+test('pruneCapsLog drops entries older than the report window and keeps the newer ones', () => {
+  const nowMs = Date.parse('2026-12-18T12:00:00Z');
+  const oldEntry = { ...goodEntry, time: '2026-11-01T09:00:00.000Z', toolUseId: 'toolu_old' };
+  const dataFolder = dataFolderWithLog([JSON.stringify(oldEntry), JSON.stringify(goodEntry), 'half a line']);
+
+  pruneCapsLog(dataFolder, nowMs);
+
+  assert.deepEqual(readCapEntries(dataFolder).map(capEntry => capEntry.toolUseId), ['toolu_1']);
+  assert.equal(fs.readFileSync(path.join(dataFolder, 'caps.jsonl'), 'utf8'), `${JSON.stringify(goodEntry)}\n`);
+});
+
+test('pruneCapsLog leaves a log with nothing old as it is', () => {
+  const dataFolder = dataFolderWithLog([JSON.stringify(goodEntry)]);
+  const logBefore = fs.readFileSync(path.join(dataFolder, 'caps.jsonl'), 'utf8');
+
+  pruneCapsLog(dataFolder, Date.parse('2026-12-18T12:00:00Z'));
+
+  assert.equal(fs.readFileSync(path.join(dataFolder, 'caps.jsonl'), 'utf8'), logBefore);
 });

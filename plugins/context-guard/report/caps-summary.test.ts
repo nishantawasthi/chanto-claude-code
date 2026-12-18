@@ -24,6 +24,14 @@ test('summarizeCaps counts caps, characters kept out, read-backs and whole uses 
   assert.deepEqual(summary.sessions.map(session => [session.label, session.charactersKeptOut]), [['aaaa1111', 22_000], ['bbbb1111', 4_000]]);
 });
 
+test('summarizeCaps groups days by the local date', () => {
+  const lateEvening = new Date(2026, 11, 17, 23, 30).toISOString();
+  const earlyMorning = new Date(2026, 11, 18, 0, 30).toISOString();
+  const capEntries = [capEntryOf(lateEvening, 's1', 'cap', 20_000, 8_000), capEntryOf(earlyMorning, 's1', 'cap', 20_000, 8_000)];
+
+  assert.deepEqual(summarizeCaps(capEntries, NOW_MS, 14).days.map(day => [day.label, day.caps]), [['2026-12-17', 1], ['2026-12-18', 1]]);
+});
+
 test('summarizeCaps leaves out entries older than the days shown', () => {
   const capEntries = [capEntryOf('2026-11-01T09:00:00Z', 'old-session', 'cap', 30_000, 8_000)];
 

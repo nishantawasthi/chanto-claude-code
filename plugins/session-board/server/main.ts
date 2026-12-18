@@ -45,9 +45,11 @@ function refreshSoon() {
 }
 
 const progressWatch = createProgressWatch({ folder: progressFolder, onChange: refreshSoon })
+const contextSavingsWatch = createProgressWatch({ folder: contextSavingsFolder, onChange: refreshSoon })
 
 function reread() {
   void progressWatch.keepWatching()
+  void contextSavingsWatch.keepWatching()
   void boardFeed.refresh()
 }
 

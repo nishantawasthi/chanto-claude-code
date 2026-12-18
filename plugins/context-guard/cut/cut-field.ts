@@ -20,12 +20,20 @@ type MarkerFacts = {
   lastCutLine: number,
 };
 
-function markerText({ fieldName, savedFilePath, cutChars, firstCutLine, lastCutLine }: MarkerFacts, outline: string): string {
-  const quotedPath = JSON.stringify(savedFilePath);
+type MarkerFormat = (facts: MarkerFacts, outline: string) => string;
 
+function sliceHintOf({ fieldName, savedFilePath, cutChars, firstCutLine, lastCutLine }: MarkerFacts): string {
   return `\n[context-guard] Cut ${cutChars} characters of ${fieldName} here, lines ${firstCutLine} to ${lastCutLine} of ${savedFilePath}` +
-    `\nRead a slice with file(${quotedPath}).slice(${firstCutLine}, ${READ_EXAMPLE_LINES}) or search with rg pattern ${quotedPath}` +
-    `${outline}\n`;
+    `\nRead a slice with file(${JSON.stringify(savedFilePath)}).slice(${firstCutLine}, ${READ_EXAMPLE_LINES})`;
+}
+
+function fullMarkerText(facts: MarkerFacts, outline: string): string {
+  return `${sliceHintOf(facts)} or search with rg pattern ${JSON.stringify(facts.savedFilePath)}${outline}\n`;
+}
+
+// Drops the search hint, which names the path a third time, when the budget is too small for it.
+function shortMarkerText(facts: MarkerFacts, outline: string): string {
+  return `${sliceHintOf(facts)}${outline}\n`;
 }
 
 function lineIndexAt(text: string, charIndex: number): number {
@@ -66,7 +74,9 @@ export function cutField(request: FieldCutRequest): string {
   const { text, budgetChars, outlineLimitChars, firstLineInFile } = request;
   const lastLineInFile = firstLineInFile + lineIndexAt(text, text.length);
   const wholeCut = { ...request, cutChars: text.length, firstCutLine: firstLineInFile, lastCutLine: lastLineInFile };
-  const markerBoundChars = markerText({ ...wholeCut, firstCutLine: lastLineInFile }, '').length;
+  const widestMarker = { ...wholeCut, firstCutLine: lastLineInFile };
+  const markerText: MarkerFormat = budgetChars > fullMarkerText(widestMarker, '').length ? fullMarkerText : shortMarkerText;
+  const markerBoundChars = markerText(widestMarker, '').length;
   if (budgetChars <= markerBoundChars) return markerText(wholeCut, '').slice(0, budgetChars);
 
   const outlineRoomChars = Math.min(outlineLimitChars, budgetChars - markerBoundChars);
