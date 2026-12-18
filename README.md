@@ -28,7 +28,7 @@
 ### 1. Check what you need
 
 - [Claude Code](https://code.claude.com/docs/en/setup) and git.
-- Node.js 22.18 or newer for the four plugins marked above. The current LTS release works.
+- Node.js 22.18 or newer for the five plugins marked above. The current LTS release works.
 
 Run `node --version`. It should print `v22.18.0` or higher. On an older Node those plugins fail to load with `ERR_UNKNOWN_FILE_EXTENSION` and the guard's checks are off.
 
