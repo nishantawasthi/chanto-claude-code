@@ -9,12 +9,12 @@
 
 | Plugin | What it does | Needs Node |
 |---|---|:---:|
+| [`context-guard`](#context-guard) | Cuts long script results before Claude reads them, so the context fills more slowly, and saves each one whole | yes |
 | [`clean-code-guard`](#clean-code-guard) | Stops vague names, comments that narrate the code, walls of code and swallowed errors before Claude writes them | yes |
 | [`clear-replies`](#clear-replies) | Short replies in plain words that lead with the answer and end with next actions | no |
 | [`agent-ready-docs`](#agent-ready-docs) | One docs layout for every repo, so people and agents find each fact in one read, and commands that show where work stands and hand it to a fresh session | yes |
 | [`session-progress`](#session-progress) | Shows the current task and its steps above the prompt | yes |
 | [`session-board`](#session-board) | A local web page with the progress of every running session | yes |
-| [`context-guard`](#context-guard) | Cuts long script results before Claude reads them, so the context fills more slowly, and saves each one whole | yes |
 
 > [!TIP]
 > These steps are written so that a person or their Claude can follow them. If you are Claude helping someone install, ask which plugins they want, check Node first, then run the commands below.
@@ -44,15 +44,15 @@ The same on macOS, Windows and Linux. Install only the plugins you want:
 
 ```sh
 claude plugin marketplace add nishantawasthi/chanto-claude-code
+claude plugin install context-guard@chanto
 claude plugin install clean-code-guard@chanto
 claude plugin install clear-replies@chanto
 claude plugin install agent-ready-docs@chanto
 claude plugin install session-progress@chanto
 claude plugin install session-board@chanto
-claude plugin install context-guard@chanto
 ```
 
-Inside a Claude Code session, the same commands work with a slash, as `/plugin install clean-code-guard@chanto`.
+Inside a Claude Code session, the same commands work with a slash, as `/plugin install context-guard@chanto`.
 
 ### 3. Start a new session
 
@@ -73,6 +73,49 @@ Claude Code updates plugins by itself only from Anthropic's own marketplaces, so
 | To stay on one release | Add the marketplace with a tag: `claude plugin marketplace add nishantawasthi/chanto-claude-code#v1.1.0` |
 
 New versions load in the next session.
+
+<br>
+
+---
+
+## context-guard
+
+Cuts large Code Mode script results before Claude reads them, so one long log cannot fill the context window.
+
+- A script result over 8,000 characters is cut before Claude reads it.
+- The whole result is saved to a file first.
+- The cut result keeps its start and its end. A note between them names the file and outlines the cut lines: errors and test totals first, then headings and file paths, each with its line number.
+- Claude reads back only the lines it needs.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-context-guard-dark.svg">
+  <img alt="context-guard in numbers: 8,000 characters at most in a script result Claude reads. A result is cut only when that saves 2,000 characters or more. Saved results stay 7 days. The report covers the last 14 days." src="assets/stats-context-guard-light.svg" width="880">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/context-guard-dark.svg">
+  <img alt="A Claude Code session. Claude runs the tests and the script returns 42,000 characters of log. context-guard cuts it to 8,000, with a note naming the saved file and an outline that puts the failing test at line 812. Claude reads lines 812 to 911 of the saved file and fixes the test." src="assets/context-guard-light.svg" width="880">
+</picture>
+
+| Case | What happens |
+|---|---|
+| Claude needs a result whole | It puts `context-guard:whole` anywhere in the script, for example in a comment, and the result passes uncut |
+| A script reads a saved result | The result passes uncut, so reading back never cuts again |
+| The hook fails | The result passes as it was, and only the error's name goes to `errors.log` |
+
+| Command | What it does |
+|---|---|
+| `/context-guard:report` | Shows the cuts, the characters kept out and the read-backs of the last 14 days, per day and per session |
+
+| Option | Default | What it sets |
+|---|---|---|
+| `cap_characters` | 8,000 | The most characters Claude reads from one result, at least 2,000 |
+| `minimum_saving_characters` | 2,000 | A result is cut only when that saves at least this many characters |
+| `days_kept` | 7 | Days a session's saved results stay after its last save |
+
+- Saved results go in `plugins/data/context-guard-chanto/results` inside your Claude config folder, one folder per session.
+- With `session-board` installed, a session's detail pane shows what context-guard kept out.
+- Only Code Mode scripts are cut. Results of other tools pass untouched.
 
 <br>
 
@@ -258,49 +301,6 @@ A page at http://127.0.0.1:4790 with every running session. It reads the files t
 
 - Set `BOARD_PORT` to use another port.
 - Every account on the machine can read the page, which shows each session's task and step titles.
-
-<br>
-
----
-
-## context-guard
-
-Cuts large Code Mode script results before Claude reads them, so one long log cannot fill the context window.
-
-- A script result over 8,000 characters is cut before Claude reads it.
-- The whole result is saved to a file first.
-- The cut result keeps its start and its end. A note between them names the file and outlines the cut lines: errors and test totals first, then headings and file paths, each with its line number.
-- Claude reads back only the lines it needs.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-context-guard-dark.svg">
-  <img alt="context-guard in numbers: 8,000 characters at most in a script result Claude reads. A result is cut only when that saves 2,000 characters or more. Saved results stay 7 days. The report covers the last 14 days." src="assets/stats-context-guard-light.svg" width="880">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/context-guard-dark.svg">
-  <img alt="A Claude Code session. Claude runs the tests and the script returns 42,000 characters of log. context-guard cuts it to 8,000, with a note naming the saved file and an outline that puts the failing test at line 812. Claude reads lines 812 to 911 of the saved file and fixes the test." src="assets/context-guard-light.svg" width="880">
-</picture>
-
-| Case | What happens |
-|---|---|
-| Claude needs a result whole | It puts `context-guard:whole` anywhere in the script, for example in a comment, and the result passes uncut |
-| A script reads a saved result | The result passes uncut, so reading back never cuts again |
-| The hook fails | The result passes as it was, and only the error's name goes to `errors.log` |
-
-| Command | What it does |
-|---|---|
-| `/context-guard:report` | Shows the cuts, the characters kept out and the read-backs of the last 14 days, per day and per session |
-
-| Option | Default | What it sets |
-|---|---|---|
-| `cap_characters` | 8,000 | The most characters Claude reads from one result, at least 2,000 |
-| `minimum_saving_characters` | 2,000 | A result is cut only when that saves at least this many characters |
-| `days_kept` | 7 | Days a session's saved results stay after its last save |
-
-- Saved results go in `plugins/data/context-guard-chanto/results` inside your Claude config folder, one folder per session.
-- With `session-board` installed, a session's detail pane shows what context-guard kept out.
-- Only Code Mode scripts are cut. Results of other tools pass untouched.
 
 <br>
 
