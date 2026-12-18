@@ -152,6 +152,20 @@ test('saving a result deletes other session folders older than the days kept', (
   assert.deepStrictEqual(fs.readdirSync(resultsFolder).sort(), ['recent-session', SESSION_ID]);
 });
 
+test('a cap deletes other session totals older than the days kept', () => {
+  const folders = freshFolders();
+  const totalsFolder = path.join(folders.configFolder, 'context-guard');
+  const [oldTotals, recentTotals] = ['old-session', 'recent-session'].map(sessionId => path.join(totalsFolder, `${sessionId}.json`));
+  fs.mkdirSync(totalsFolder, { recursive: true });
+  for (const totalsPath of [oldTotals, recentTotals]) fs.writeFileSync(totalsPath, '{}');
+  const eightDaysAgo = new Date(Date.now() - 8 * DAY_MS);
+  fs.utimesSync(oldTotals, eightDaysAgo, eightDaysAgo);
+
+  runHook(scriptPayload({ code: 'x', result: longText(3000) }), folders);
+
+  assert.deepStrictEqual(fs.readdirSync(totalsFolder).sort(), ['recent-session.json', `${SESSION_ID}.json`]);
+});
+
 test('the cap and minimum saving come from the plugin settings', () => {
   const settings = { CLAUDE_PLUGIN_OPTION_CAP_CHARACTERS: '20000', CLAUDE_PLUGIN_OPTION_MINIMUM_SAVING_CHARACTERS: '0' };
   const hookRun = runHook(scriptPayload({ code: 'x', result: longText(3000) }), freshFolders(), settings);

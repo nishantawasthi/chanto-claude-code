@@ -12,8 +12,10 @@ export function saveResult(savedFilePath: string, savedFileText: string): void {
   fs.writeFileSync(savedFilePath, savedFileText);
 }
 
+export const oldestKeptMsOf = (daysKept: number, nowMs: number): number => nowMs - daysKept * DAY_MS;
+
 export function pruneOldSessions(resultsFolder: string, currentSessionId: string, daysKept: number, nowMs: number): void {
-  const oldestKeptMs = nowMs - daysKept * DAY_MS;
+  const oldestKeptMs = oldestKeptMsOf(daysKept, nowMs);
   const otherSessionFolders = fs.readdirSync(resultsFolder, { withFileTypes: true })
     .filter(entry => entry.isDirectory() && entry.name !== currentSessionId)
     .map(entry => path.join(resultsFolder, entry.name));

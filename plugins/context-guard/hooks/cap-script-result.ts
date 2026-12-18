@@ -8,7 +8,7 @@ import type { CapEntry, CapKind, LoggedIds } from '../store/caps-log.ts';
 import { guardFoldersOf } from '../store/folders.ts';
 import type { GuardFolders } from '../store/folders.ts';
 import { pruneOldSessions, saveResult, savedResultPath } from '../store/saved-results.ts';
-import { addToSessionTotals } from '../store/session-totals.ts';
+import { addToSessionTotals, pruneOldTotals } from '../store/session-totals.ts';
 import { loggedIdsOf, scriptHookInputOf } from './hook-input.ts';
 import type { ScriptHookInput } from './hook-input.ts';
 import { readSettings } from './settings.ts';
@@ -71,6 +71,7 @@ function guardScriptResult(hookPayload: unknown, environment: NodeJS.ProcessEnv,
   const capEntry = capEntryOf(script, verdict, now);
   appendCapEntry(folders.dataFolder, capEntry);
   addToSessionTotals(folders.totalsFolder, capEntry);
+  if (verdict.kind === 'cap') pruneOldTotals(folders.totalsFolder, script.sessionId, settings.daysKept, now.getTime());
 }
 
 // Fails open: the capped output is written only after the whole result is saved, and any error leaves the result as it was.

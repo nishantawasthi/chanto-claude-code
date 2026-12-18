@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CapEntry } from './caps-log.ts';
+import { oldestKeptMsOf } from './saved-results.ts';
 
 const TOTALS_FILE_SUFFIX = '.json';
 // Ends past the totals suffix, so the board never reads a file still being written.
@@ -47,4 +48,15 @@ export function addToSessionTotals(totalsFolder: string, capEntry: CapEntry): vo
   fs.mkdirSync(totalsFolder, { recursive: true });
   fs.writeFileSync(writingPath, JSON.stringify(totals));
   fs.renameSync(writingPath, totalsPath);
+}
+
+export function pruneOldTotals(totalsFolder: string, currentSessionId: string, daysKept: number, nowMs: number): void {
+  const oldestKeptMs = oldestKeptMsOf(daysKept, nowMs);
+  const otherTotalsPaths = fs.readdirSync(totalsFolder)
+    .filter(fileName => fileName.endsWith(TOTALS_FILE_SUFFIX) && fileName !== `${currentSessionId}${TOTALS_FILE_SUFFIX}`)
+    .map(fileName => path.join(totalsFolder, fileName));
+
+  for (const totalsPath of otherTotalsPaths) {
+    if (fs.statSync(totalsPath).mtimeMs < oldestKeptMs) fs.rmSync(totalsPath, { force: true });
+  }
 }
