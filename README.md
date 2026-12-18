@@ -330,6 +330,6 @@ The repo uses pnpm 12 and Node 22.18 or newer. Run `pnpm install` at the root on
 
 ## License
 
-MIT, except the two header images, `assets/header-dark.svg` and `assets/header-light.svg`. Their stroke paths come from KanjiVG, so they are shared under CC BY-SA 3.0.
+MIT, in [LICENSE](LICENSE). The two header images come from KanjiVG stroke paths and are under CC BY-SA 3.0, as [NOTICE](NOTICE) says.
 
 <sub>Stroke order from <a href="https://kanjivg.tagaini.net">KanjiVG</a>, CC BY-SA 3.0.</sub>
