@@ -1,11 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const CAPS_LOG_NAME = 'caps.jsonl';
+export const CAPS_LOG_NAME = 'caps.jsonl';
+export const REPORT_DAYS = 14;
 const ERRORS_LOG_NAME = 'errors.log';
 const UNKNOWN_ID = '-';
 
-export type CapKind = 'cap' | 'read-back' | 'whole';
+export const CAP_KINDS = ['cap', 'read-back', 'whole'] as const;
+
+export type CapKind = (typeof CAP_KINDS)[number];
 
 export type CapEntry = {
   time: string,

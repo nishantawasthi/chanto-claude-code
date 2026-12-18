@@ -5,6 +5,8 @@ import type { TextField, TextFieldName } from './text-fields.ts';
 
 const OUTLINE_MAX_CHARS = 1000;
 
+export const SAVED_SECTION_PREFIX = '=== context-guard saved ';
+
 export type CapLimits = { capChars: number, minimumSavingChars: number };
 
 export type CappedResult = {
@@ -19,7 +21,7 @@ type BudgetedField = TextField & { budgetChars: number };
 type SavedSection = { field: BudgetedField, firstLineInFile: number, text: string };
 
 function sectionHeaderOf(field: TextField): string {
-  return `=== context-guard saved ${field.name}, ${field.text.length} characters ===`;
+  return `${SAVED_SECTION_PREFIX}${field.name}, ${field.text.length} characters ===`;
 }
 
 function savedSectionsOf(cutFields: BudgetedField[]): SavedSection[] {

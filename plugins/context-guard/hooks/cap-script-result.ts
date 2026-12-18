@@ -1,8 +1,8 @@
 import fs from 'node:fs';
-import { capTextFields } from '../cut/cap-fields.ts';
+import { SAVED_SECTION_PREFIX, capTextFields } from '../cut/cap-fields.ts';
 import type { CappedResult } from '../cut/cap-fields.ts';
 import { textFieldsOf, totalLengthOf } from '../cut/text-fields.ts';
-import type { ScriptOutcome } from '../cut/text-fields.ts';
+import type { ScriptOutcome, TextField } from '../cut/text-fields.ts';
 import { appendCapEntry, appendFailure } from '../store/caps-log.ts';
 import type { CapEntry, CapKind, LoggedIds } from '../store/caps-log.ts';
 import { guardFoldersOf } from '../store/folders.ts';
@@ -26,9 +26,14 @@ function readsSavedResults(scriptCode: string, resultsFolder: string): boolean {
   return spellings.some(spelling => scriptCode.includes(spelling));
 }
 
+// Code Mode variables persist, so a later script can read a saved file through a variable that holds no path in its own code.
+function holdsSavedResult(fields: TextField[]): boolean {
+  return fields.some(field => field.text.startsWith(SAVED_SECTION_PREFIX));
+}
+
 function judgeScript(script: ScriptHookInput, settings: GuardSettings, folders: GuardFolders): ScriptVerdict {
   const fields = textFieldsOf(script.scriptOutcome);
-  if (readsSavedResults(script.scriptCode, folders.resultsFolder)) return { kind: 'read-back', characters: totalLengthOf(fields) };
+  if (readsSavedResults(script.scriptCode, folders.resultsFolder) || holdsSavedResult(fields)) return { kind: 'read-back', characters: totalLengthOf(fields) };
   if (script.scriptCode.includes(ESCAPE_WORD)) return { kind: 'whole', characters: totalLengthOf(fields) };
 
   const savedFilePath = savedResultPath(folders.resultsFolder, script.sessionId, script.toolUseId);
@@ -53,6 +58,28 @@ function capEntryOf(script: ScriptHookInput, verdict: Exclude<ScriptVerdict, { k
   return { time: now.toISOString(), sessionId: script.sessionId, toolUseId: script.toolUseId, kind, charactersBefore, charactersAfter };
 }
 
+function attempt(prune: () => unknown[]): unknown[] {
+  try {
+    return prune();
+  } catch (error) {
+    return [error];
+  }
+}
+
+// Pruning runs after the cap is logged and counted, and a failure in one prune or on one file leaves the others to run.
+function pruneOldFiles(script: ScriptHookInput, folders: GuardFolders, settings: GuardSettings, now: Date): unknown[] {
+  const prunes = [
+    () => pruneOldSessions(folders.resultsFolder, script.sessionId, settings.daysKept, now.getTime()),
+    () => pruneOldTotals(folders.totalsFolder, script.sessionId, settings.daysKept, now.getTime()),
+  ];
+
+  return prunes.flatMap(attempt);
+}
+
+function logPruneFailures(failures: unknown[], dataFolder: string, { sessionId, toolUseId }: ScriptHookInput, now: Date): void {
+  for (const failure of failures) appendFailure(dataFolder, { sessionId, toolUseId }, failure, now);
+}
+
 function guardScriptResult(hookPayload: unknown, environment: NodeJS.ProcessEnv, now: Date): void {
   const script = scriptHookInputOf(hookPayload);
   if (!script) return;
@@ -65,13 +92,12 @@ function guardScriptResult(hookPayload: unknown, environment: NodeJS.ProcessEnv,
   if (verdict.kind === 'cap') {
     saveResult(verdict.savedFilePath, verdict.cappedResult.savedFileText);
     process.stdout.write(updatedToolOutputOf(script.scriptOutcome, verdict.cappedResult));
-    pruneOldSessions(folders.resultsFolder, script.sessionId, settings.daysKept, now.getTime());
   }
 
   const capEntry = capEntryOf(script, verdict, now);
   appendCapEntry(folders.dataFolder, capEntry);
   addToSessionTotals(folders.totalsFolder, capEntry);
-  if (verdict.kind === 'cap') pruneOldTotals(folders.totalsFolder, script.sessionId, settings.daysKept, now.getTime());
+  if (verdict.kind === 'cap') logPruneFailures(pruneOldFiles(script, folders, settings, now), folders.dataFolder, script, now);
 }
 
 // Fails open: the capped output is written only after the whole result is saved, and any error leaves the result as it was.

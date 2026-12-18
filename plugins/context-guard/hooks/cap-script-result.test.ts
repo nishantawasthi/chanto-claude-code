@@ -109,6 +109,15 @@ test('a script that reads a saved result back passes unchanged and is logged as 
   assert.strictEqual(JSON.parse(readLogLines(hookRun.dataFolder, 'caps.jsonl')[0]).kind, 'read-back');
 });
 
+test('a script that reads a saved result through a variable, with no path in its code, passes unchanged and is logged as a read-back', () => {
+  const savedText = `=== context-guard saved result, 30000 characters ===\n${longText(3000)}\n`;
+  const hookRun = runHook(scriptPayload({ code: 'await file(saved).text()', result: savedText }));
+
+  assert.strictEqual(hookRun.stdout, '');
+  assert.strictEqual(JSON.parse(readLogLines(hookRun.dataFolder, 'caps.jsonl')[0]).kind, 'read-back');
+  assert.ok(!fs.existsSync(path.join(hookRun.dataFolder, 'results')));
+});
+
 test('a script with the escape word passes unchanged and is logged as whole', () => {
   const hookRun = runHook(scriptPayload({ code: '// context-guard:whole\nreturn spec', result: longText(3000) }));
 

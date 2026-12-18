@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { removeOldPaths } from './old-files.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -14,13 +15,10 @@ export function saveResult(savedFilePath: string, savedFileText: string): void {
 
 export const oldestKeptMsOf = (daysKept: number, nowMs: number): number => nowMs - daysKept * DAY_MS;
 
-export function pruneOldSessions(resultsFolder: string, currentSessionId: string, daysKept: number, nowMs: number): void {
-  const oldestKeptMs = oldestKeptMsOf(daysKept, nowMs);
+export function pruneOldSessions(resultsFolder: string, currentSessionId: string, daysKept: number, nowMs: number): unknown[] {
   const otherSessionFolders = fs.readdirSync(resultsFolder, { withFileTypes: true })
     .filter(entry => entry.isDirectory() && entry.name !== currentSessionId)
     .map(entry => path.join(resultsFolder, entry.name));
 
-  for (const sessionFolder of otherSessionFolders) {
-    if (fs.statSync(sessionFolder).mtimeMs < oldestKeptMs) fs.rmSync(sessionFolder, { recursive: true, force: true });
-  }
+  return removeOldPaths(otherSessionFolders, oldestKeptMsOf(daysKept, nowMs));
 }

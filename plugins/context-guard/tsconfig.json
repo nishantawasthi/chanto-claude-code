@@ -19,6 +19,7 @@
   "include": [
     "hooks",
     "cut",
-    "store"
+    "store",
+    "report"
   ]
 }

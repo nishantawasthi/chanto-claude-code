@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CapEntry } from './caps-log.ts';
+import { removeOldPaths } from './old-files.ts';
 import { oldestKeptMsOf } from './saved-results.ts';
 
 const TOTALS_FILE_SUFFIX = '.json';
@@ -50,13 +51,10 @@ export function addToSessionTotals(totalsFolder: string, capEntry: CapEntry): vo
   fs.renameSync(writingPath, totalsPath);
 }
 
-export function pruneOldTotals(totalsFolder: string, currentSessionId: string, daysKept: number, nowMs: number): void {
-  const oldestKeptMs = oldestKeptMsOf(daysKept, nowMs);
+export function pruneOldTotals(totalsFolder: string, currentSessionId: string, daysKept: number, nowMs: number): unknown[] {
   const otherTotalsPaths = fs.readdirSync(totalsFolder)
     .filter(fileName => fileName.endsWith(TOTALS_FILE_SUFFIX) && fileName !== `${currentSessionId}${TOTALS_FILE_SUFFIX}`)
     .map(fileName => path.join(totalsFolder, fileName));
 
-  for (const totalsPath of otherTotalsPaths) {
-    if (fs.statSync(totalsPath).mtimeMs < oldestKeptMs) fs.rmSync(totalsPath, { force: true });
-  }
+  return removeOldPaths(otherTotalsPaths, oldestKeptMsOf(daysKept, nowMs));
 }

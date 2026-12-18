@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
@@ -38,4 +38,16 @@ test('a missing folder leaves every session without savings', async () => {
   const sessions = await withContextSavings([boardSession('saving')], join(folder, 'missing'))
 
   assert.equal(sessions[0].contextSavings, undefined)
+})
+
+test('a session id that climbs out of the folder gets no savings, even when a totals file sits there', async () => {
+  const parentFolder = await mkdtemp(join(tmpdir(), 'context-savings-parent-'))
+  const totalsFolder = join(parentFolder, 'totals')
+  await mkdir(totalsFolder)
+  await writeFile(join(parentFolder, 'outside.json'), JSON.stringify({ caps: 1, charactersKeptOut: 10, readBacks: 0 }))
+
+  const [session] = await withContextSavings([boardSession('../outside')], totalsFolder)
+  await rm(parentFolder, { recursive: true, force: true })
+
+  assert.equal(session.contextSavings, undefined)
 })
