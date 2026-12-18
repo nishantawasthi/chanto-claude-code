@@ -140,10 +140,8 @@ function denyReasonFor(filePath: string, violations: Violations): string | null 
 }
 
 /**
- * The denial for a code write made before the clean-code skill was invoked in this agent scope, or null.
- * A subagent that received the brief at SubagentStart counts as activated; the main agent must invoke the skill.
- * Each denial is recorded before it is returned and denials are capped per scope, so a scope whose invocation
- * never gets recorded is not locked out. Any failure reads as "no denial".
+ * A subagent briefed at SubagentStart counts as activated; denials are capped per scope so a lost invocation record
+ * never locks a scope out, and any failure reads as no denial.
  */
 function skillDenialFor(payload: HookPayload): string | null {
   try {

@@ -52,13 +52,8 @@ const SLASH_NON_CODE = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|
 const HASH_NON_CODE = /"""[\s\S]*?"""|'''[\s\S]*?'''|#[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g;
 
 /**
- * Text between JSX tags on one line, such as `Don't panic` in `<p>Don't panic</p>` or ` don't` in
- * `<p>{name} don't</p>`, so its quotes and slashes are not read as strings or comments. Text inside a pair of matching
- * tags always counts. Otherwise an opening tag never follows a name or a closing bracket, where a generic such as
- * `Promise<T>` does, and the text ends at a tag or a `{`. Between the tag and the text there may be up to
- * JSX_EXPRESSIONS_MAX `{expression}` groups without nested braces, each with text before it; the caps keep a long line
- * of code from making every position scan back to the line start. The text stops before a ` //` comment, and a
- * backtick stays, so template literals still pair.
+ * JSX text on one line, such as `Don't panic` in `<p>Don't panic</p>`, so its quotes are not read as strings; a tag
+ * after a name or `>` is a generic such as `Promise<T>`, and JSX_EXPRESSIONS_MAX caps the scan back to the line start.
  */
 const JSX_TEXT_RUN = String.raw`(?:(?!\s\/[/*])[^<>{}\`\n])+`;
 const JSX_EXPRESSIONS_MAX = 8;
@@ -112,9 +107,7 @@ function indentedBlockEndIndex(codeLines: string[], headerIndex: number, headerI
 const TRIPLE_QUOTED = /^[rRuUbB]?("""|''')/;
 
 /**
- * Replaces one-line strings, template literals, regex literals and JSX text with spaces, so a comment marker inside
- * one is not read as a comment. Triple-quoted strings stay, because the comment checks judge docstrings. Line and
- * column positions are preserved.
+ * Keeps line and column positions, and keeps triple-quoted strings, because the comment checks judge docstrings.
  */
 function blankStringLiterals(content: string, marker: CommentMarker): string {
   const nonCode = LITERAL_OR_COMMENT_BY_MARKER[marker];
