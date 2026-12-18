@@ -14,6 +14,7 @@
 | [`agent-ready-docs`](#agent-ready-docs) | One docs layout for every repo, so people and agents find each fact in one read, and commands that show where work stands and hand it to a fresh session | yes |
 | [`session-progress`](#session-progress) | Shows the current task and its steps above the prompt | yes |
 | [`session-board`](#session-board) | A local web page with the progress of every running session | yes |
+| [`context-guard`](#context-guard) | Cuts long script results before Claude reads them, so the context fills more slowly, and saves each one whole | yes |
 
 > [!TIP]
 > These steps are written so that a person or their Claude can follow them. If you are Claude helping someone install, ask which plugins they want, check Node first, then run the commands below.
@@ -27,7 +28,7 @@
 ### 1. Check what you need
 
 - [Claude Code](https://code.claude.com/docs/en/setup) and git.
-- Node.js 22.18 or newer for the three plugins marked above. The current LTS release works.
+- Node.js 22.18 or newer for the four plugins marked above. The current LTS release works.
 
 Run `node --version`. It should print `v22.18.0` or higher. On an older Node those plugins fail to load with `ERR_UNKNOWN_FILE_EXTENSION` and the guard's checks are off.
 
@@ -48,6 +49,7 @@ claude plugin install clear-replies@chanto
 claude plugin install agent-ready-docs@chanto
 claude plugin install session-progress@chanto
 claude plugin install session-board@chanto
+claude plugin install context-guard@chanto
 ```
 
 Inside a Claude Code session, the same commands work with a slash, as `/plugin install clean-code-guard@chanto`.
@@ -244,6 +246,38 @@ A page at http://127.0.0.1:4790 with every running session. It reads the files t
 | `/session-board:autostart on` | Starts it with every session. Off after an install; `off` turns it off again |
 
 Set `BOARD_PORT` to use another port. Every account on the machine can read the page, which shows each session's task and step titles.
+
+<br>
+
+---
+
+## context-guard
+
+In Code Mode, Claude does its work in scripts, and one script that returns a whole file or a long log can take a large part of the context window. context-guard cuts every script result over 8,000 characters before Claude reads it. It saves the whole result to a file first. The cut text keeps the start and the end of the result and ends with a note that names the file, the lines left out and an outline of them: errors and test totals first, then headings and file paths, each with its line number. Claude then reads back only the lines it needs.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-context-guard-dark.svg">
+  <img alt="context-guard in numbers: 8,000 characters at most in a script result Claude reads. A result is cut only when that saves 2,000 characters or more. Saved results stay 7 days. The report covers the last 14 days." src="assets/stats-context-guard-light.svg" width="880">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/context-guard-dark.svg">
+  <img alt="A Claude Code session. Claude runs the tests and the script returns 42,000 characters of log. context-guard cuts it to 8,000, with a note naming the saved file and an outline that puts the failing test at line 812. Claude reads lines 812 to 911 of the saved file and fixes the test." src="assets/context-guard-light.svg" width="880">
+</picture>
+
+| Case | What happens |
+|---|---|
+| Claude needs a result whole | It puts `context-guard:whole` anywhere in the script, for example in a comment, and the result passes uncut |
+| A script reads a saved result | The result passes uncut, so reading back never cuts again |
+| The hook fails | The result passes as it was, and only the error's name goes to `errors.log` |
+
+| Command | What it does |
+|---|---|
+| `/context-guard:report` | Shows the cuts, the characters kept out and the read-backs of the last 14 days, per day and per session |
+
+Three plugin options change the limits: `cap_characters` (8,000, at least 2,000), `minimum_saving_characters` (2,000) and `days_kept` (7). Saved results go in `plugins/data/context-guard-chanto/results` inside your Claude config folder, one folder per session, deleted 7 days after its last save. With `session-board` installed too, a session's detail pane shows what context-guard kept out.
+
+It acts only on Code Mode scripts. Results of other tools pass untouched.
 
 <br>
 
