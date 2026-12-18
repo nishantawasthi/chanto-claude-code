@@ -1,6 +1,6 @@
 ---
 name: clean-code
-description: Use when writing, editing, or reviewing code in any language, before the first line. Holds every coding rule for any repo: names, structure, sizes, layout, reuse, errors, tests (tests.md) and queries (data.md). Also when names are generic or cryptic (data, res, result, item, tmp, *Data, *Helper), code arrives as a wall with no blank lines, comments narrate what the code already says, if-blocks nest deeply, expressions are dense, or a Write/Edit was rejected by the clean-code hook or a clean-code scan was requested.
+description: Use when writing, editing, or reviewing code in any language, before the first line. Holds every coding rule for any repo: names, structure, sizes, layout, reuse, errors, tests (tests.md), queries (data.md) and the lint rule that checks each rule (lint.md). Also when names are generic or cryptic (data, res, result, item, tmp, *Data, *Helper), code arrives as a wall with no blank lines, comments narrate what the code already says, if-blocks nest deeply, expressions are dense, or a Write/Edit was rejected by the clean-code hook or a clean-code scan was requested.
 ---
 
 # Clean Code
@@ -198,7 +198,17 @@ Logs and error messages never carry personal data or secrets. Log ids, never nam
 
 Check outside input once, where it enters: a request, a file, an import, a third party's answer. Inside that edge, trust the types.
 
-No `any`, no unchecked cast, and no `type: ignore` or `@ts-expect-error` without its reason on the same line.
+The type checker runs strict in every language, set in the repo's config and not left to a default: `strict` in every `tsconfig`, `strict = true` for mypy.
+
+No `any` or `Any`. A cast (`as` in TypeScript, `cast()` in Python) is unchecked, so it needs the same reason as `any`, or a type guard instead. No `type: ignore` or `@ts-expect-error` without its error code and its reason on the same line.
+
+## One home per job
+
+Each kind of work has one way to be done in a repo: reading from the server, saving, forms, checking input, sending mail, formatting dates and money, background jobs. Use the repo's way; when there is none yet, make one and move the copies to it. Two ways for one job means two sets of bugs and a reader who cannot tell which is right.
+
+## Checks over prose
+
+A rule that a linter, a type checker or the hook can check is turned on in the repo's config, and that check is the rule. `lint.md` beside this file lists the check for each rule here, per language. When a write breaks a rule the repo does not check yet, add the check in its own commit and list the code that breaks it in the open-work doc. When you add a rule a tool can check, add its check in the same change.
 
 ## Tests and data
 
@@ -210,13 +220,9 @@ Separate `{cond && (...)}` blocks over nested ternaries in JSX.
 
 Named or destructured parameters over index access such as `args[0]`.
 
-`strict` is on in every `tsconfig`, set in the file and not left to a default. An `as` cast is an unchecked cast: it needs the same reason as `any`, or a type guard instead.
+Server reads go through the repo's query library (`useQuery`, `useSuspenseQuery`), and writes go through its mutation hook (`useMutation`), so every save has the same pending, error and refresh behaviour. Never a request in `useEffect`.
 
-One home per job. Server reads go through the repo's query library (`useQuery`, `useSuspenseQuery`), and writes go through its mutation hook (`useMutation`), so every save has the same pending, error and refresh behaviour. Forms go through the repo's one form approach. Never a request in `useEffect`.
-
-`useEffect` is only for keeping React in step with something outside it: a subscription, a browser API, a widget that is not React. It never copies props into state, computes a value, or reacts to a click; those belong in render or in the event handler. Wrap each real use in a hook named for what it syncs, such as `useWindowEvent` or `useLeaveWarning`, so a component never calls `useEffect` itself. Its dependency list is complete, and the linter's `exhaustive-deps` rule checks it.
-
-A value that can be computed from props or state is computed during render, never stored in state and kept in step.
+`useEffect` is only for keeping React in step with something outside it: a subscription, a browser API, a widget that is not React. It never copies props into state, computes a value, or reacts to a click; those belong in render or in the event handler. Wrap each real use in a hook named for what it syncs, such as `useWindowEvent` or `useLeaveWarning`, so a component never calls `useEffect` itself. Its dependency list is complete, and `react/exhaustive-deps` checks it.
 
 Leave memoization to the React Compiler where the repo runs it. Without it, write `useMemo` or `useCallback` only for a slowdown you measured or an identity that a dependency list needs, never by default.
 
