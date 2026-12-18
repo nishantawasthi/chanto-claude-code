@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import type { BoardSession, ProgressStep } from '../../../shared/board-session.ts'
-import { blockedFirst, needsYou } from './session-facts.ts'
+import { blockedFirst, contextSavingsLine, needsYou } from './session-facts.ts'
 
 const blockedStep: ProgressStep = { title: 'Wait for review', state: 'blocked' }
 const activeStep: ProgressStep = { title: 'Build it', state: 'active' }
@@ -35,5 +35,20 @@ describe('blockedFirst', () => {
     const sessions = [session('quiet', 'stale', [activeStep]), session('calm', 'idle', []), session('stuck', 'idle', [blockedStep]), session('also-calm', 'idle', [])]
 
     assert.deepEqual(blockedFirst(sessions).map(({ sessionId }) => sessionId), ['stuck', 'quiet', 'calm', 'also-calm'])
+  })
+})
+
+describe('contextSavingsLine', () => {
+  test('names the compact characters, caps and read backs', () => {
+    assert.equal(contextSavingsLine({ caps: 3, charactersKeptOut: 61_200, readBacks: 1 }), 'Context guard kept 61k characters out in 3 caps, 1 read back')
+  })
+
+  test('uses singular for one cap and plural for no read backs', () => {
+    assert.equal(contextSavingsLine({ caps: 1, charactersKeptOut: 950, readBacks: 0 }), 'Context guard kept 950 characters out in 1 cap, 0 read backs')
+  })
+
+  test('keeps one decimal below ten thousand and in millions', () => {
+    assert.equal(contextSavingsLine({ caps: 2, charactersKeptOut: 4_200, readBacks: 0 }), 'Context guard kept 4.2k characters out in 2 caps, 0 read backs')
+    assert.equal(contextSavingsLine({ caps: 9, charactersKeptOut: 1_500_000, readBacks: 2 }), 'Context guard kept 1.5M characters out in 9 caps, 2 read backs')
   })
 })

@@ -1,4 +1,4 @@
-import type { BoardSession, ProgressStep, SessionGroup, StepState } from '../../../shared/board-session.ts'
+import type { BoardSession, ContextSavings, ProgressStep, SessionGroup, StepState } from '../../../shared/board-session.ts'
 
 const SECOND_MS = 1000
 
@@ -71,3 +71,18 @@ export function formatElapsedShort(elapsedMs: number): string {
 }
 
 export const formatClock = (atMs: number) => new Date(atMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+
+const THOUSAND = 1000
+const MILLION = 1_000_000
+
+function compactCount(count: number): string {
+  if (count >= MILLION) return `${Number((count / MILLION).toFixed(1))}M`
+  if (count >= 10 * THOUSAND) return `${Math.round(count / THOUSAND)}k`
+  if (count >= THOUSAND) return `${Number((count / THOUSAND).toFixed(1))}k`
+  return String(count)
+}
+
+const countOf = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
+
+export const contextSavingsLine = ({ caps, charactersKeptOut, readBacks }: ContextSavings) =>
+  `Context guard kept ${compactCount(charactersKeptOut)} characters out in ${countOf(caps, 'cap')}, ${countOf(readBacks, 'read back')}`
