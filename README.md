@@ -89,7 +89,7 @@ Cuts large Code Mode script results before Claude reads them, so one long log ca
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-context-guard-dark.svg">
-  <img alt="context-guard in numbers: 8,000 characters at most in a script result Claude reads. A result is cut only when that saves 2,000 characters or more. Saved results stay 7 days. The report covers the last 14 days." src="assets/stats-context-guard-light.svg" width="880">
+  <img alt="context-guard in numbers, over 7 days and 88 sessions: 23% of script output kept out of the context. About 14,000 tokens saved per session, an estimate at 4 characters a token. 526 long results cut in a week. 79,514 characters in the largest result kept out." src="assets/stats-context-guard-light.svg" width="880">
 </picture>
 
 <picture>
@@ -130,7 +130,7 @@ Coding rules in a skill, and hooks that hold Claude to them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-clean-code-guard-dark.svg">
-  <img alt="clean-code-guard in numbers: 12 statements in a row make a wall. 50 code lines at most in one function. 500 code lines at most in one file. After 40 new lines, Claude runs a scan." src="assets/stats-clean-code-guard-light.svg" width="880">
+  <img alt="clean-code-guard in numbers, over 7 days of sessions: about 420 writes turned down and fixed before they were saved. They were turned down for 267 comments that narrate the code, 141 walls of code and 32 vague names. One write can break more than one rule." src="assets/stats-clean-code-guard-light.svg" width="880">
 </picture>
 
 <picture>
@@ -179,7 +179,7 @@ An output style for short replies that lead with the answer.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-clear-replies-dark.svg">
-  <img alt="clear-replies in numbers: 1 to 3 sentences in each paragraph. 5 status emojis, from done to waiting. After about 150k tokens it suggests a fresh session. 0 lines after Next actions." src="assets/stats-clear-replies-light.svg" width="880">
+  <img alt="clear-replies in numbers: the 1st line holds the answer, before any explanation. 1 list at the end says what you do next." src="assets/stats-clear-replies-light.svg" width="880">
 </picture>
 
 <picture>
@@ -215,7 +215,7 @@ One docs layout for every repo, set up by Claude.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-agent-ready-docs-dark.svg">
-  <img alt="agent-ready-docs in numbers: 5 core files in docs in every repo. 7 templates to copy when a file is added. 6 more folders, made only on first need. 5 lines at most in each file's Summary." src="assets/stats-agent-ready-docs-light.svg" width="880">
+  <img alt="agent-ready-docs in numbers: 1 file holds each fact, so one read finds it. 1 command shows every line of work and its next step." src="assets/stats-agent-ready-docs-light.svg" width="880">
 </picture>
 
 <picture>
@@ -246,7 +246,7 @@ Claude reports its task and steps with the `progress` tool, and they show above 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-session-progress-dark.svg">
-  <img alt="session-progress in numbers: 6 step states, from waiting to blocked. 1 file per session in your config folder. The band stays 60 seconds after the task is done. A silent session's file is deleted after 10 minutes." src="assets/stats-session-progress-light.svg" width="880">
+  <img alt="session-progress in numbers: 1 band above the prompt shows the task and its steps. 6 step states, so a step that waits for you stands out." src="assets/stats-session-progress-light.svg" width="880">
 </picture>
 
 <picture>
@@ -276,7 +276,7 @@ A page at http://127.0.0.1:4790 with every running session. It reads the files t
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-session-board-dark.svg">
-  <img alt="session-board in numbers: port 4790 on 127.0.0.1, or set BOARD_PORT. 5 seconds between rereads, and changes show at once. After 2 minutes of silence a session counts as gone quiet. After 10 minutes the board hides it." src="assets/stats-session-board-light.svg" width="880">
+  <img alt="session-board in numbers: 1 page shows every running session. 5 seconds until a change shows." src="assets/stats-session-board-light.svg" width="880">
 </picture>
 
 <picture>
