@@ -2,12 +2,12 @@
 <title id="t">clear-replies in numbers: the 1st line holds the answer, before any explanation. 1 list at the end says what you do next.</title>
 <style>
 .box{fill:#f6f8fa;stroke:#d1d9e0;stroke-width:1}
-.guide{fill:none;stroke:#b9d1c3;stroke-width:1;stroke-dasharray:3 4}
-.rule{fill:none;stroke:#8fb3a0;stroke-width:1}
+.guide{fill:none;stroke:#d1d9e0;stroke-width:1;stroke-dasharray:3 4}
+.rule{fill:none;stroke:#8250df;stroke-width:1}
 .track{fill:#59636e;fill-opacity:.22}
-.fill{fill:#3f6b55}
+.fill{fill:#8250df}
 .n{fill:#1f2328;stroke:#1f2328;stroke-width:0;stroke-linejoin:round;stroke-dasharray:240;font:700 32px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;letter-spacing:-.01em}
-.n.hero{font-size:60px}
+.n.hero{font-size:60px;fill:#8250df;stroke:#8250df}
 .n .u{fill:#59636e;stroke:#59636e;font-weight:400;font-size:17px;letter-spacing:0}
 .l{fill:#59636e;font:400 14.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif}
 .l .s{font-size:12.5px}
