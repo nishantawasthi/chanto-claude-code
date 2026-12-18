@@ -24,8 +24,8 @@ const SKILL_RELOAD_SOURCES = new Set([...FRESH_SESSION_SOURCES, 'compact']);
 const REMINDER =
   'CLEAN-CODE ACTIVE: before writing or editing code, invoke the `clean-code-guard:clean-code` skill (Skill tool) unless you ' +
   'already invoked it in this session; the guard denies code writes until then. Names say what the value holds; code reads in paragraphs of 1 to 6 statements ' +
-  'separated by one blank line; comments are a whitelist (why / external-bug workaround+link / spec ref / tool ' +
-  'directive / contract docstring). Hooks deny writes with shape names, statement walls, or slop ' +
+  'separated by one blank line; comments are a last resort: one-line why no name can carry / outside-bug ' +
+  'workaround+link / tool directive / one-sentence contract docstring. Hooks deny writes with shape names, statement walls, or slop ' +
   'comments: on rejection fix the code, never reword to slip past.';
 
 function pathUnderPluginRoot(_placeholder: string, tail: string): string {

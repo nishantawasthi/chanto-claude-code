@@ -337,6 +337,34 @@ const whyComment = '// VAT threshold resets per calendar year';
 const denseFile = numberedLines(9, index => `${index % 2 === 0 ? whyComment.replace('VAT', `VAT${index}`) + '\n' : ''}export const rate${index}A = ${index};\nexport const rate${index}B = ${index};\nexport const rate${index}C = ${index};\nexport const rate${index}D = ${index};\nexport const rate${index}E = ${index};\n`);
 assertDenied('comment density', 'a.ts', denseFile, '[density]');
 assertAllowed('density kill switch', 'a.ts', denseFile, { CLEAN_CODE_DENSITY: 'off' });
+
+const longTsDocstring = `/**
+ * Totals the open invoices of one organisation for the month.
+ * Invoices in another currency are converted at the rate of the closing day.
+ * Cancelled invoices are skipped, so the total can be lower than the list shows.
+ */
+export function monthTotalCents(orgId: string) {
+  return ledger.totalFor(orgId);
+}`;
+const shortTsDocstring = `/**
+ * Cents, rounded down per invoice.
+ * @throws OrgNotFoundError when the organisation is gone.
+ * @example monthTotalCents('org-1') // 125000
+ */
+export function monthTotalCents(orgId: string) {
+  return ledger.totalFor(orgId);
+}`;
+const longPythonDocstring = `def month_total_cents(org_id):
+    """
+    Totals the open invoices of one organisation for the month.
+    Invoices in another currency are converted at the rate of the closing day.
+    Cancelled invoices are skipped, so the total can be lower than the list shows.
+    """
+    return ledger.total_for(org_id)`;
+assertDenied('long docstring', 'a.ts', longTsDocstring, '[docstrings]');
+assertDenied('long python docstring', 'services.py', longPythonDocstring, '3 lines of prose');
+assertAllowed('one-line docstring with tags', 'a.ts', shortTsDocstring);
+assertAllowed('one-line python docstring', 'services.py', 'def month_total_cents(org_id):\n    """Cents, rounded down per invoice."""\n    return ledger.total_for(org_id)');
 assert.strictEqual(run('Write', { file_path: 'a.ts', content: tsWall }, { CLEAN_CODE_GUARD: 'comments' }), null, 'comments-only mode skips walls');
 
 const scanTarget = path.join(scratchDirectory, 'scan-target.ts');
