@@ -1,0 +1,17 @@
+{
+  "name": "context-guard",
+  "private": true,
+  "description": "A hook that caps large Code Mode script results and saves the whole result to a file.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test \"hooks/*.test.ts\" \"cut/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "typescript": "^7.0.2"
+  }
+}
