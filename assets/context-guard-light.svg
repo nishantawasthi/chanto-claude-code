@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="486" viewBox="0 0 880 486" role="img" aria-labelledby="t">
+<title id="t">A Claude Code session. Claude runs the tests and the script returns 42,000 characters of log. context-guard cuts it to 8,000, with a note naming the saved file and an outline that puts the failing test at line 812. Claude reads lines 812 to 911 of the saved file and fixes the test.</title>
+<style>
+text{font-family:ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;font-size:14.5px;fill:#1f2328}
+.title{font:500 12.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;fill:#59636e}
+.m{fill:#59636e}
+.f{fill:#0550ae}
+.head{font-weight:700}
+.code{white-space:pre}
+.status{font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;font-size:14px;font-weight:500}
+.bad{fill:#b62324}
+.ok{fill:#1a7f37}
+#typing,#caret{transform-box:view-box}
+@keyframes appear{from{opacity:0}to{opacity:1}}
+@keyframes gone{from{opacity:1}to{opacity:0}}
+@keyframes typing{0%{transform:translateX(0);opacity:1}99%{transform:translateX(300px);opacity:1}100%{transform:translateX(300px);opacity:0}}
+@keyframes caret{from{transform:translateX(0)}to{transform:translateX(278px)}}
+@keyframes blink{50%{fill-opacity:0}}
+#typing{animation:typing 1.5s steps(34,end) .4s both}
+#caret{animation:caret 1.5s steps(32,end) .4s both,blink 1s step-end 1.9s 1,gone .01s 2.4s both}
+#head1{animation:appear .2s linear 2.4s both}
+#ret{animation:appear .2s linear 3s both}
+#panel{animation:appear .2s linear 3s both}
+#r0{animation:appear .2s linear 3.1s both}
+#r1{animation:appear .2s linear 3.22s both}
+#u2{animation:appear .2s linear 3.34s both,gone .3s linear 5.2s forwards}
+#u3{animation:appear .2s linear 3.46s both,gone .3s linear 5.2s forwards}
+#u4{animation:appear .2s linear 3.58s both,gone .3s linear 5.2s forwards}
+#u5{animation:appear .2s linear 3.7s both,gone .3s linear 5.2s forwards}
+#r6{animation:appear .2s linear 3.82s both}
+#cut{animation:appear .25s linear 5.2s both}
+#c2{animation:appear .2s linear 5.6s both}
+#c3{animation:appear .2s linear 5.72s both}
+#c4{animation:appear .2s linear 5.84s both}
+#c5{animation:appear .2s linear 5.96s both}
+#hit{animation:appear .3s linear 6.9s both}
+#head2{animation:appear .2s linear 8.4s both}
+#found{animation:appear .2s linear 9.1s both}
+#head3{animation:appear .2s linear 10.6s both}
+#fixed{animation:appear .2s linear 11.3s both}
+#u2,#u3,#u4,#u5{opacity:0}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none!important}
+  #typing,#caret{display:none}
+}
+</style>
+<rect x="0.5" y="0.5" width="879" height="485" rx="10" fill="#f6f8fa" stroke="#d1d9e0"/>
+<path d="M0.5,34H879.5" stroke="#d1d9e0"/>
+<path d="M10.5,0.5H869.5A10,10 0 0 1 879.5,10.5V34H0.5V10.5A10,10 0 0 1 10.5,0.5Z" fill="#eaeef2"/>
+<text class="title" x="440" y="22" text-anchor="middle">claude in ~/invoice-app</text>
+<g id="content">
+  <text class="prompt" x="24" y="70"><tspan class="m">&gt;</tspan> the invoice tests fail, fix them</text>
+  <rect id="typing" x="38" y="52" width="430" height="26" fill="#f6f8fa"/>
+  <rect id="caret" x="40" y="55" width="8" height="19" fill="#1f2328"/>
+  <g id="head1">
+    <circle cx="30" cy="103" r="4.5" fill="#59636e"/>
+    <text class="head" x="44" y="108">REPL<tspan class="m">(run the tests)</tspan></text>
+  </g>
+  <g id="ret"><path d="M40,118V129H50" fill="none" stroke="#59636e" stroke-width="1.5"/><text class="status m" x="58" y="134">The script returned 42,000 characters of test log</text></g>
+  <g id="cut"><text class="status f" x="58" y="158">context-guard cut it to 8,000 and saved the whole log</text></g>
+  <rect id="panel" x="68" y="172" width="784" height="168" rx="6" fill="#eaeef2"/>
+  <g id="hit"><rect x="68" y="287" width="784" height="24" fill="rgba(207,34,46,0.10)"/><rect x="68" y="287" width="3" height="24" fill="#b62324"/></g>
+  <text xml:space="preserve" class="code" x="84" y="194" id="r0"><tspan class="m">RUN</tspan>  v3.2.4 ~/invoice-app</text>
+  <text xml:space="preserve" class="code" x="84" y="216" id="r1"><tspan class="ok">✓</tspan> test/orders.test.ts (31 tests) 412ms</text>
+  <text xml:space="preserve" class="code" x="84" y="238" id="u2"><tspan class="ok">✓</tspan> test/customers.test.ts (18 tests) 233ms</text>
+  <text xml:space="preserve" class="code" x="84" y="260" id="u3"><tspan class="m">stdout | test/invoices.test.ts &gt; loads 40 fixtures</tspan></text>
+  <text xml:space="preserve" class="code" x="84" y="282" id="u4"><tspan class="m">{ id: 'inv_0412', status: 'paid', amountCents: 129900 }</tspan></text>
+  <text xml:space="preserve" class="code" x="84" y="304" id="u5"><tspan class="m">{ id: 'inv_0413', status: 'open', amountCents: 54000 }</tspan></text>
+  <text xml:space="preserve" class="code" x="84" y="238" id="c2"><tspan class="f">[context-guard] Cut 34600 characters of result here, lines 101 to 1003 of</tspan></text>
+  <text xml:space="preserve" class="code" x="84" y="260" id="c3"><tspan class="f">~/.claude/plugins/data/context-guard-chanto/results/&lt;session&gt;/&lt;id&gt;.txt</tspan></text>
+  <text xml:space="preserve" class="code" x="84" y="282" id="c4"><tspan class="f">Outline of the cut part (line: text):</tspan></text>
+  <text xml:space="preserve" class="code" x="84" y="304" id="c5"><tspan class="f">812:</tspan> <tspan class="bad">FAIL</tspan> test/invoices.test.ts &gt; unpaidInvoices &gt; skips paid invoices</text>
+  <text xml:space="preserve" class="code" x="84" y="326" id="r6">Tests  <tspan class="bad">1 failed</tspan> | 47 passed (48)</text>
+  <g id="head2">
+    <circle cx="30" cy="367" r="4.5" fill="#59636e"/>
+    <text class="head" x="44" y="372">REPL<tspan class="m">(read lines 812 to 911 of the saved log)</tspan></text>
+  </g>
+  <g id="found"><path d="M40,382V393H50" fill="none" stroke="#59636e" stroke-width="1.5"/><text class="status m" x="58" y="398">unpaidInvoices also returns invoice inv_0412, which is paid</text></g>
+  <g id="head3">
+    <circle cx="30" cy="429" r="4.5" fill="#1a7f37"/>
+    <text class="head" x="44" y="434">Update<tspan class="m">(src/invoices.ts)</tspan></text>
+  </g>
+  <g id="fixed"><path d="M40,444V455H50" fill="none" stroke="#59636e" stroke-width="1.5"/><text class="status ok" x="58" y="460">Fixed: paid invoices are skipped, and all 48 tests pass</text></g>
+</g>
+</svg>

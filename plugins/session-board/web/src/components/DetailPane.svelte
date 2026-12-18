@@ -3,7 +3,7 @@
   import { agentColours } from '../facts/agent-colours.ts'
   import { board, currentTimelineEndMs } from '../state/board.svelte.ts'
   import { paneEnters, paneLeaves } from '../browser/motion.ts'
-  import { agentIconOf, currentStepOf, formatClock, formatElapsed, GROUP_TITLES, nameOf, STATE_WORDS } from '../facts/session-facts.ts'
+  import { agentIconOf, currentStepOf, formatClock, formatElapsed, GROUP_TITLES, contextSavingsLine, nameOf, STATE_WORDS } from '../facts/session-facts.ts'
   import { lastGridlineOffset, startsBeforeTimeline, timelineShare } from '../facts/timeline.ts'
   import ClockAxis from './ClockAxis.svelte'
   import Icon from './Icon.svelte'
@@ -94,4 +94,7 @@
     <dt>Session id</dt>
     <dd>{session.sessionId}</dd>
   </dl>
+  {#if session.contextSavings}
+    <p class="pane-note">{contextSavingsLine(session.contextSavings)}</p>
+  {/if}
 </aside>

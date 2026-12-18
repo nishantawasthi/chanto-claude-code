@@ -9,6 +9,7 @@
 
 | Plugin | What it does | Needs Node |
 |---|---|:---:|
+| [`context-guard`](#context-guard) | Cuts long script results before Claude reads them, so the context fills more slowly, and saves each one whole | yes |
 | [`clean-code-guard`](#clean-code-guard) | Stops vague names, comments that narrate the code, walls of code and swallowed errors before Claude writes them | yes |
 | [`clear-replies`](#clear-replies) | Short replies in plain words that lead with the answer and end with next actions | no |
 | [`agent-ready-docs`](#agent-ready-docs) | One docs layout for every repo, so people and agents find each fact in one read, and commands that show where work stands and hand it to a fresh session | yes |
@@ -27,7 +28,7 @@
 ### 1. Check what you need
 
 - [Claude Code](https://code.claude.com/docs/en/setup) and git.
-- Node.js 22.18 or newer for the three plugins marked above. The current LTS release works.
+- Node.js 22.18 or newer for the five plugins marked above. The current LTS release works.
 
 Run `node --version`. It should print `v22.18.0` or higher. On an older Node those plugins fail to load with `ERR_UNKNOWN_FILE_EXTENSION` and the guard's checks are off.
 
@@ -43,6 +44,7 @@ The same on macOS, Windows and Linux. Install only the plugins you want:
 
 ```sh
 claude plugin marketplace add nishantawasthi/chanto-claude-code
+claude plugin install context-guard@chanto
 claude plugin install clean-code-guard@chanto
 claude plugin install clear-replies@chanto
 claude plugin install agent-ready-docs@chanto
@@ -50,7 +52,7 @@ claude plugin install session-progress@chanto
 claude plugin install session-board@chanto
 ```
 
-Inside a Claude Code session, the same commands work with a slash, as `/plugin install clean-code-guard@chanto`.
+Inside a Claude Code session, the same commands work with a slash, as `/plugin install context-guard@chanto`.
 
 ### 3. Start a new session
 
@@ -76,13 +78,59 @@ New versions load in the next session.
 
 ---
 
+## context-guard
+
+Cuts large Code Mode script results before Claude reads them, so one long log cannot fill the context window.
+
+- A script result over 8,000 characters is cut before Claude reads it.
+- The whole result is saved to a file first.
+- The cut result keeps its start and its end. A note between them names the file and outlines the cut lines: errors and test totals first, then headings and file paths, each with its line number.
+- Claude reads back only the lines it needs.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-context-guard-dark.svg">
+  <img alt="context-guard in numbers, over 7 days and 88 sessions: 23% of script output kept out of the context. About 14,000 tokens saved per session, an estimate at 4 characters a token. 526 long results cut in a week. 79,514 characters in the largest result kept out." src="assets/stats-context-guard-light.svg" width="880">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/context-guard-dark.svg">
+  <img alt="A Claude Code session. Claude runs the tests and the script returns 42,000 characters of log. context-guard cuts it to 8,000, with a note naming the saved file and an outline that puts the failing test at line 812. Claude reads lines 812 to 911 of the saved file and fixes the test." src="assets/context-guard-light.svg" width="880">
+</picture>
+
+| Case | What happens |
+|---|---|
+| Claude needs a result whole | It puts `context-guard:whole` anywhere in the script, for example in a comment, and the result passes uncut |
+| A script reads a saved result | The result passes uncut, so reading back never cuts again |
+| The hook fails | The result passes as it was, and only the error's name goes to `errors.log` |
+
+| Command | What it does |
+|---|---|
+| `/context-guard:report` | Shows the cuts, the characters kept out and the read-backs of the last 14 days, per day and per session |
+
+| Option | Default | What it sets |
+|---|---|---|
+| `cap_characters` | 8,000 | The most characters Claude reads from one result, at least 2,000 |
+| `minimum_saving_characters` | 2,000 | A result is cut only when that saves at least this many characters |
+| `days_kept` | 7 | Days a session's saved results stay after its last save |
+
+- Saved results go in `plugins/data/context-guard-chanto/results` inside your Claude config folder, one folder per session.
+- With `session-board` installed, a session's detail pane shows what context-guard kept out.
+- Only Code Mode scripts are cut. Results of other tools pass untouched.
+
+<br>
+
+---
+
 ## clean-code-guard
 
-A skill with coding rules, and hooks that enforce them. Before Claude first writes code in a session, the guard asks it to load the `clean-code-guard:clean-code` skill. After that it turns down any write that breaks a rule and names the lines.
+Coding rules in a skill, and hooks that hold Claude to them.
+
+- Before Claude first writes code in a session, the guard asks it to load the `clean-code-guard:clean-code` skill.
+- After that it turns down any write that breaks a rule and names the lines.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-clean-code-guard-dark.svg">
-  <img alt="clean-code-guard in numbers: 12 statements in a row make a wall. 50 code lines at most in one function. 500 code lines at most in one file. After 40 new lines, Claude runs a scan." src="assets/stats-clean-code-guard-light.svg" width="880">
+  <img alt="clean-code-guard in numbers, over 7 days of sessions: about 420 writes turned down and fixed before they were saved. They were turned down for 267 comments that narrate the code, 141 walls of code and 32 vague names. One write can break more than one rule." src="assets/stats-clean-code-guard-light.svg" width="880">
 </picture>
 
 <picture>
@@ -114,7 +162,8 @@ After Claude writes 40 or more new lines, it runs a scan that also names these, 
 | Long functions | A function passes 50 lines (JS, TS, Python) |
 | Big files | A file passes 500 lines |
 
-A subagent gets a short brief of the rules when it starts. Agents that write no code start without it: `Explore`, `Plan`, `claude-code-guide`, `statusline-setup`, `researcher`, `ui-reviewer` and `web-fetch`.
+- A subagent gets a short brief of the rules when it starts.
+- Agents that write no code start without it: `Explore`, `Plan`, `claude-code-guide`, `statusline-setup`, `researcher`, `ui-reviewer` and `web-fetch`.
 
 <br>
 
@@ -122,11 +171,15 @@ A subagent gets a short brief of the rules when it starts. Agents that write no 
 
 ## clear-replies
 
-An output style. Turn it on with `/output-style clear-replies:Clear replies`, or under Output style in `/config`. Both save it for the current project in `.claude/settings.local.json`. For every project, add `"outputStyle": "clear-replies:Clear replies"` to `settings.json` in your Claude config folder.
+An output style for short replies that lead with the answer.
+
+- Turn it on with `/output-style clear-replies:Clear replies`, or under Output style in `/config`.
+- Both save it for the current project only, in `.claude/settings.local.json`.
+- For every project, add `"outputStyle": "clear-replies:Clear replies"` to `settings.json` in your Claude config folder.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-clear-replies-dark.svg">
-  <img alt="clear-replies in numbers: 1 to 3 sentences in each paragraph. 5 status emojis, from done to waiting. After about 150k tokens it suggests a fresh session. 0 lines after Next actions." src="assets/stats-clear-replies-light.svg" width="880">
+  <img alt="clear-replies in numbers: the 1st line holds the answer, before any explanation. 1 list at the end says what you do next." src="assets/stats-clear-replies-light.svg" width="880">
 </picture>
 
 <picture>
@@ -149,9 +202,11 @@ An output style. Turn it on with `/output-style clear-replies:Clear replies`, or
 
 ## agent-ready-docs
 
-Ask Claude to set up or tidy a repo's docs. It loads the `agent-ready-docs:project-docs` skill and follows its layout.
+One docs layout for every repo, set up by Claude.
 
-A doc in `docs/` that grows past 50 KB fills a session's context fast. After each write, a hook sends Claude back to split such a doc into a folder with the old file as its index. A doc that must stay whole says so with `<!-- one-file: the reason -->` in its first lines.
+- Ask Claude to set up or tidy a repo's docs. It loads the `agent-ready-docs:project-docs` skill and follows its layout.
+- A doc in `docs/` past 50 KB fills a session's context fast. After each write, a hook sends Claude back to split such a doc into a folder, with the old file as its index.
+- A doc that must stay whole says so with `<!-- one-file: the reason -->` in its first lines.
 
 | Command | What it does |
 |---|---|
@@ -160,7 +215,7 @@ A doc in `docs/` that grows past 50 KB fills a session's context fast. After eac
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-agent-ready-docs-dark.svg">
-  <img alt="agent-ready-docs in numbers: 5 core files in docs in every repo. 7 templates to copy when a file is added. 6 more folders, made only on first need. 5 lines at most in each file's Summary." src="assets/stats-agent-ready-docs-light.svg" width="880">
+  <img alt="agent-ready-docs in numbers: 1 file holds each fact, so one read finds it. 1 command shows every line of work and its next step." src="assets/stats-agent-ready-docs-light.svg" width="880">
 </picture>
 
 <picture>
@@ -191,7 +246,7 @@ Claude reports its task and steps with the `progress` tool, and they show above 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-session-progress-dark.svg">
-  <img alt="session-progress in numbers: 6 step states, from waiting to blocked. 1 file per session in your config folder. The band stays 60 seconds after the task is done. A silent session's file is deleted after 10 minutes." src="assets/stats-session-progress-light.svg" width="880">
+  <img alt="session-progress in numbers: 1 band above the prompt shows the task and its steps. 6 step states, so a step that waits for you stands out." src="assets/stats-session-progress-light.svg" width="880">
 </picture>
 
 <picture>
@@ -208,7 +263,8 @@ Claude reports its task and steps with the `progress` tool, and they show above 
 
 </details>
 
-Each session writes its steps to one file in the `session-progress` folder inside your Claude config folder: `CLAUDE_CONFIG_DIR` when it is set, and `.claude` in your home folder otherwise.
+- Each session writes its steps to one file in the `session-progress` folder inside your Claude config folder.
+- That folder is `CLAUDE_CONFIG_DIR` when it is set, and `.claude` in your home folder otherwise.
 
 <br>
 
@@ -220,7 +276,7 @@ A page at http://127.0.0.1:4790 with every running session. It reads the files t
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-session-board-dark.svg">
-  <img alt="session-board in numbers: port 4790 on 127.0.0.1, or set BOARD_PORT. 5 seconds between rereads, and changes show at once. After 2 minutes of silence a session counts as gone quiet. After 10 minutes the board hides it." src="assets/stats-session-board-light.svg" width="880">
+  <img alt="session-board in numbers: 1 page shows every running session. 5 seconds until a change shows." src="assets/stats-session-board-light.svg" width="880">
 </picture>
 
 <picture>
@@ -243,7 +299,8 @@ A page at http://127.0.0.1:4790 with every running session. It reads the files t
 | `/session-board:stop` | Stops it |
 | `/session-board:autostart on` | Starts it with every session. Off after an install; `off` turns it off again |
 
-Set `BOARD_PORT` to use another port. Every account on the machine can read the page, which shows each session's task and step titles.
+- Set `BOARD_PORT` to use another port.
+- Every account on the machine can read the page, which shows each session's task and step titles.
 
 <br>
 
@@ -275,7 +332,9 @@ claude plugin marketplace remove chanto
 
 <br>
 
-The repo uses pnpm 12 and Node 22.18 or newer. Run `pnpm install` at the root once, then `pnpm test` and `pnpm run typecheck` in a plugin folder. `claude plugin validate .` at the root checks the marketplace.
+- The repo uses pnpm 12 and Node 22.18 or newer.
+- Run `pnpm install` at the root once, then `pnpm test` and `pnpm run typecheck` in a plugin folder.
+- `claude plugin validate .` at the root checks the marketplace.
 
 </details>
 
@@ -285,6 +344,6 @@ The repo uses pnpm 12 and Node 22.18 or newer. Run `pnpm install` at the root on
 
 ## License
 
-MIT, except the two header images, `assets/header-dark.svg` and `assets/header-light.svg`. Their stroke paths come from KanjiVG, so they are shared under CC BY-SA 3.0.
+MIT, in [LICENSE](LICENSE). The two header images come from KanjiVG stroke paths and are under CC BY-SA 3.0, as [NOTICE](NOTICE) says.
 
 <sub>Stroke order from <a href="https://kanjivg.tagaini.net">KanjiVG</a>, CC BY-SA 3.0.</sub>

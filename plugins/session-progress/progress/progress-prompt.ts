@@ -31,6 +31,8 @@ export function progressPromptSection(offeredTools: readonly string[]): PromptCo
     '# Session progress',
     "The user follows this session's task and its steps in a band above the prompt, and the band shows only what the progress tool was sent.",
     ...callLines,
+    'Send each change as it happens, in the script or reply that finishes the step, so several step changes are never saved for one later call, and send the whole list again after a compaction.',
+    "Mark a step blocked only while it waits on the user's answer or action, because the user is told a blocked step needs them; a step that waits on other work, such as a merge, an agent or a test run, stays waiting.",
     'Only the main session calls it; a subagent or teammate leaves it alone.',
   ].join('\n')
 

@@ -374,6 +374,25 @@ test('a session offered the progress tool directly is told to call it by name', 
   expect(sectionText).toContain(`the \`${PROGRESS_TOOL}\` tool`)
 })
 
+test('the progress prompt asks for each step change as it happens, not saved for later', async ($, on) => {
+  answerEngine(on)
+
+  const sectionText = await progressSectionText($, ['REPL'])
+
+  expect(sectionText).toContain('Send each change as it happens, in the script or reply that finishes the step')
+  expect(sectionText).toContain('several step changes are never saved for one later call')
+  expect(sectionText).toContain('send the whole list again after a compaction')
+})
+
+test('the progress prompt keeps blocked for a step that waits on the user', async ($, on) => {
+  answerEngine(on)
+
+  const sectionText = await progressSectionText($, ['Bash', PROGRESS_TOOL])
+
+  expect(sectionText).toContain("Mark a step blocked only while it waits on the user's answer or action")
+  expect(sectionText).toContain('a step that waits on other work, such as a merge, an agent or a test run, stays waiting')
+})
+
 test('the progress section comes after the engine sections and only when the tool can be reached', async ($, on) => {
   answerEngine(on)
 

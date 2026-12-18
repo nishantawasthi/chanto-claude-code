@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { progressFolderFrom } from './progress-folder.ts'
+import { contextSavingsFolderFrom, progressFolderFrom } from './progress-folder.ts'
 
 const CONFIG_DIR = join('config', 'claude')
 const HOME_DIR = join('home', 'someone')
@@ -27,11 +27,17 @@ test('without USERPROFILE the folder is in .claude under HOME, as on macOS and L
 })
 
 test('with none of the three set it names all three in the error', () => {
-  assert.throws(() => progressFolderFrom({}), /Set CLAUDE_CONFIG_DIR, USERPROFILE or HOME to find the progress folder\./)
+  assert.throws(() => progressFolderFrom({}), /Set CLAUDE_CONFIG_DIR, USERPROFILE or HOME to find the Claude config folder\./)
 })
 
 test('an empty value counts as unset', () => {
   const env = { CLAUDE_CONFIG_DIR: '', HOME: HOME_DIR, USERPROFILE: '' }
 
   assert.equal(progressFolderFrom(env), join(HOME_DIR, '.claude', 'session-progress'))
+})
+
+test('the context-guard savings folder sits beside the progress folder', () => {
+  const env = { HOME: HOME_DIR }
+
+  assert.equal(contextSavingsFolderFrom(env), join(HOME_DIR, '.claude', 'context-guard'))
 })

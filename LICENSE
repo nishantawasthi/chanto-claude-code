@@ -19,5 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-The two header images, assets/header-dark.svg and assets/header-light.svg, are not under the MIT License. Their stroke paths come from KanjiVG (https://kanjivg.tagaini.net), Copyright (C) 2009/2010/2011 Ulrich Apel, and they are shared under CC BY-SA 3.0.

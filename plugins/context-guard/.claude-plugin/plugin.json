@@ -1,0 +1,32 @@
+{
+  "name": "context-guard",
+  "version": "1.0.0",
+  "description": "Caps every Code Mode script result above a set size before Claude reads it, saves the whole result to a file, and leaves the file path and an outline of the cut part. Needs Node 22.18 or newer.",
+  "author": {
+    "name": "nishantawasthi"
+  },
+  "license": "MIT",
+  "userConfig": {
+    "cap_characters": {
+      "type": "number",
+      "title": "Cap in characters",
+      "description": "A script result longer than this is cut to this size before Claude reads it.",
+      "default": 8000,
+      "min": 2000
+    },
+    "minimum_saving_characters": {
+      "type": "number",
+      "title": "Minimum saving in characters",
+      "description": "A result is cut only when the cut saves at least this many characters.",
+      "default": 2000,
+      "min": 0
+    },
+    "days_kept": {
+      "type": "number",
+      "title": "Days kept",
+      "description": "Saved results of a session are deleted this many days after its last save.",
+      "default": 7,
+      "min": 1
+    }
+  }
+}
