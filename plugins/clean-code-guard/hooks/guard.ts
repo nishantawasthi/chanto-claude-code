@@ -3,13 +3,14 @@
 // Bypass for one session: CLEAN_CODE_GUARD=off claude. Comment checks only: CLEAN_CODE_GUARD=comments.
 
 import path from 'path';
-import { commentMarkerFor, isTestFile } from '../checks/source-text.ts';
+import { commentMarkerFor, docstringStyleFor, isTestFile } from '../checks/source-text.ts';
 import { checksWalls, checksNames, newContentOf, readExisting } from './hook-input.ts';
 import { findBadNames } from '../checks/names.ts';
 import { findWalls } from '../checks/walls.ts';
 import { findSwallowedErrors } from '../checks/errors.ts';
 import { findOversized } from '../checks/sizes.ts';
-import { findSlop, findDenseComments, findLongDocstrings, MAX_DOCSTRING_PROSE_LINES } from '../checks/comments.ts';
+import { findSlop, findDenseComments } from '../checks/comments.ts';
+import { findLongDocstrings, MAX_DOCSTRING_PROSE_LINES } from '../checks/docstrings.ts';
 import { skillEventsOf, appendSkillEvent } from './track.ts';
 import type { CommentMarker } from '../checks/source-text.ts';
 import type { HookPayload, TextEdit, ToolInput } from './hook-input.ts';
@@ -91,6 +92,7 @@ function findViolations(filePath: string, snippets: Snippet[], existingContent: 
 
   const { existingLines, existingNames } = existingContextOf(filePath, existingContent, marker);
   const isTest = isTestFile(filePath);
+  const docstringStyle = docstringStyleFor(filePath);
 
   for (const snippet of snippets) {
     for (const hit of findSlop(snippet.content, marker)) {
@@ -110,8 +112,11 @@ function findViolations(filePath: string, snippets: Snippet[], existingContent: 
       }
     }
 
-    for (const docstring of findLongDocstrings(snippet.content, marker, { existingLines })) {
-      violations.docstrings.push(`${lineLabel(snippet, docstring.line)}: ${docstring.proseLineCount} lines of prose (cap is ${MAX_DOCSTRING_PROSE_LINES})`);
+    if (docstringStyle) {
+      const docstringContext = { existingLines, isAtFileStart: snippet.firstLine === 1 };
+      for (const docstring of findLongDocstrings(snippet.content, docstringStyle, docstringContext)) {
+        violations.docstrings.push(`${lineLabel(snippet, docstring.line)}: ${docstring.proseLineCount} lines of prose (cap is ${MAX_DOCSTRING_PROSE_LINES})`);
+      }
     }
 
     for (const dense of findDenseComments(snippet.content, marker, { existingLines })) {

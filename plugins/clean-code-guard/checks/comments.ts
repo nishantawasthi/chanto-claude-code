@@ -6,16 +6,15 @@ type CommentLine = { trimmed: string, commentText: string };
 type CommentUnit = { firstLine: number, lines: CommentLine[] };
 type CommentContext = { line: string, nextCodeLine: string | undefined, isExampleCode: boolean };
 type DenseComments = { line: number, commentCount: number, codeLineCount: number, allowance: number };
-type DocstringBlock = { firstLine: number, lines: string[] };
-type LongDocstring = { line: number, proseLineCount: number };
 
 const DENSITY_FLOOR_LINES = 40;
 const CODE_LINES_PER_COMMENT = 20;
-const MAX_DOCSTRING_PROSE_LINES = 2;
+
+const LICENSE_NOTICE = /\b(license|licence|copyright|spdx-license-identifier)\b/i;
 
 const ALLOW = [
   /^#!/,
-  /\b(license|licence|copyright|spdx-license-identifier)\b/i,
+  LICENSE_NOTICE,
   /\b(eslint|oxlint|prettier|biome|tslint|stylelint)[-:]/i,
   /@ts-(ignore|expect-error|nocheck|check)\b/,
   /\bnoqa\b|type:\s*ignore|\bpylint:|\bruff:|\bmypy:|\bflake8:|\bnosec\b|\bpragma\b|\bnolint\b/i,
@@ -50,10 +49,6 @@ const COMMENT_LINE_START: Record<CommentMarker, RegExp> = { '//': /^(\/\/|\/\*|\
 const SLASH_COMMENT_LINE_START = /^(\/\/|\/\*|\*)/;
 const TRAILING_SLASH_COMMENT = /\s\/\/\s/;
 const JSX_COMMENT = /\{\/\*\s?((?:(?!\*\/)[^\n])*?)\s*\*\/\}/g;
-const DOCSTRING_OPENER: Partial<Record<CommentMarker, RegExp>> = { '//': /^\/\*\*/, '#': /^[rRuUbB]?("""|''')/ };
-const DOCSTRING_CLOSER: Partial<Record<CommentMarker, RegExp>> = { '//': /\*\/\s*$/, '#': /("""|''')\s*$/ };
-const DOCSTRING_DECORATION = /^[rRuUbB]?("""|''')|^\/\*\*|^\*\/|^\*|("""|''')$|\*\/$/g;
-const DOCSTRING_EXAMPLE_START = /^(@example\b|```|>>>|Examples?:)/;
 
 const STOP_WORDS = new Set(['the', 'a', 'an', 'this', 'that', 'of', 'to', 'for', 'by', 'and', 'or', 'with',
   'from', 'in', 'on', 'is', 'are', 'it', 'its', 'as', 'at', 'be', 'if', 'we', 'our', 'into', 'then',
@@ -248,45 +243,4 @@ function findDenseComments(content: string, marker: CommentMarker, { existingLin
   return [{ line: countedUnits[0].firstLine, commentCount: countedUnits.length, codeLineCount, allowance }];
 }
 
-function docstringBlocksOf(lines: string[], marker: CommentMarker): DocstringBlock[] {
-  const opener = DOCSTRING_OPENER[marker];
-  const closer = DOCSTRING_CLOSER[marker];
-  if (!opener || !closer) return [];
-
-  const blocks: DocstringBlock[] = [];
-  let openBlock: DocstringBlock | null = null;
-
-  for (const [index, line] of lines.entries()) {
-    const trimmed = line.trim();
-    if (!openBlock && opener.test(trimmed)) blocks.push(openBlock = { firstLine: index + 1, lines: [] });
-    if (!openBlock) continue;
-
-    openBlock.lines.push(trimmed);
-    const textAfterOpener = openBlock.lines.length === 1 ? trimmed.replace(opener, '') : trimmed;
-    if (closer.test(textAfterOpener)) openBlock = null;
-  }
-  return blocks;
-}
-
-function proseLineCountOf(docstringLines: string[]): number {
-  let proseLineCount = 0;
-
-  for (const docstringLine of docstringLines) {
-    const prose = docstringLine.replace(DOCSTRING_DECORATION, '').trim();
-    if (DOCSTRING_EXAMPLE_START.test(prose)) break;
-    if (prose && !prose.startsWith('@')) proseLineCount++;
-  }
-  return proseLineCount;
-}
-
-/** Docstrings written in this snippet whose prose, before tags and examples, runs past MAX_DOCSTRING_PROSE_LINES. */
-function findLongDocstrings(content: string, marker: CommentMarker, { existingLines = new Set<string>() } = {}): LongDocstring[] {
-  const blocks = docstringBlocksOf(content.split('\n'), marker);
-  const newBlocks = blocks.filter(block => !block.lines.every(line => existingLines.has(line)));
-
-  return newBlocks
-    .map(block => ({ line: block.firstLine, proseLineCount: proseLineCountOf(block.lines) }))
-    .filter(({ proseLineCount }) => proseLineCount > MAX_DOCSTRING_PROSE_LINES);
-}
-
-export { findSlop, findDenseComments, findLongDocstrings, MAX_DOCSTRING_PROSE_LINES };
+export { findSlop, findDenseComments, LICENSE_NOTICE };

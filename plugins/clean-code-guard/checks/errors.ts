@@ -1,4 +1,4 @@
-import { commentRangesOf, indentedBlockEndIndex, stripNonCode } from './source-text.ts';
+import { commentRangesOf, indentedBlockEndIndex, lineNumberAt, stripNonCode } from './source-text.ts';
 import type { CommentMarker, TextSpan } from './source-text.ts';
 
 type LineBounds = { content: string, commentRanges: TextSpan[], lineStart: number, lineEnd: number };
@@ -21,10 +21,6 @@ const IGNORING_WORDS = new Set([
 function givesReason(commentText: string): boolean {
   const words = commentText.toLowerCase().match(COMMENT_WORD) ?? [];
   return words.some(word => !IGNORING_WORDS.has(word));
-}
-
-function lineNumberAt(content: string, offset: number): number {
-  return content.slice(0, offset).split('\n').length;
 }
 
 function holdsComment(commentRanges: TextSpan[], start: number, end: number): boolean {
