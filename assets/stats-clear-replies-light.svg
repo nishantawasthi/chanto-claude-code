@@ -1,23 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="124" viewBox="0 0 880 124" role="img" aria-labelledby="t">
-<title id="t">clear-replies in numbers: 1 to 3 sentences in each paragraph. 5 status emojis, from done to waiting. At about 150k tokens of context it says so, so you can start a fresh session. 0 lines after Next actions.</title>
+<title id="t">clear-replies in numbers: the 1st line holds the answer, before any explanation. 1 list at the end says what you do next.</title>
 <style>
 .box{fill:none;stroke:#8fb3a0;stroke-width:1.5}
 .guide{fill:none;stroke:#b9d1c3;stroke-width:1;stroke-dasharray:3 4}
-.n{fill:#1f2328;stroke:#1f2328;stroke-width:0;stroke-linejoin:round;stroke-dasharray:240;font:700 40px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;letter-spacing:-.01em}
-.n .u{fill:#59636e;stroke:#59636e;font-weight:400;font-size:20px;letter-spacing:0}
-.l{fill:#59636e;font:400 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif}
+.rule{fill:none;stroke:#8fb3a0;stroke-width:1}
+.track{fill:#8fb3a0}
+.fill{fill:#1f2328}
+.n{fill:#1f2328;stroke:#1f2328;stroke-width:0;stroke-linejoin:round;stroke-dasharray:240;font:700 32px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;letter-spacing:-.01em}
+.n.hero{font-size:60px}
+.n .u{fill:#59636e;stroke:#59636e;font-weight:400;font-size:17px;letter-spacing:0}
+.l{fill:#59636e;font:400 14.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif}
+.l .s{font-size:12.5px}
 @keyframes ink{0%{stroke-width:1.2;stroke-dashoffset:240;fill-opacity:0}55%{stroke-width:1.2;stroke-dashoffset:0;fill-opacity:0}100%{stroke-width:0;stroke-dashoffset:0;fill-opacity:1}}
 @keyframes appear{from{opacity:0}to{opacity:1}}
-#n0{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.15s both}#l0{animation:appear .4s ease-out 0.65s both}#n1{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.30s both}#l1{animation:appear .4s ease-out 0.80s both}#n2{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.45s both}#l2{animation:appear .4s ease-out 0.95s both}#n3{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.60s both}#l3{animation:appear .4s ease-out 1.10s both}
+#n0{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.15s both}#l0{animation:appear .4s ease-out 0.65s both}#n1{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.30s both}#l1{animation:appear .4s ease-out 0.80s both}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>
-<rect x=".75" y=".75" width="878.5" height="122.5" class="box"/><path d="M220,7V117" class="guide"/><path d="M440,7V117" class="guide"/><path d="M660,7V117" class="guide"/>
-<text id="n0" class="n" x="24" y="60"><tspan>1</tspan><tspan class="u" dx="6">to</tspan><tspan dx="6">3</tspan></text>
-<text id="l0" class="l"><tspan x="24" y="89">sentences in each</tspan><tspan x="24" y="108">paragraph</tspan></text>
-<text id="n1" class="n" x="244" y="60"><tspan>5</tspan></text>
-<text id="l1" class="l"><tspan x="244" y="89">status emojis, from</tspan><tspan x="244" y="108">done to waiting</tspan></text>
-<text id="n2" class="n" x="464" y="60"><tspan>150k</tspan></text>
-<text id="l2" class="l"><tspan x="464" y="89">tokens or so, then it</tspan><tspan x="464" y="108">suggests a fresh session</tspan></text>
-<text id="n3" class="n" x="684" y="60"><tspan>0</tspan></text>
-<text id="l3" class="l"><tspan x="684" y="89">lines after</tspan><tspan x="684" y="108">Next actions</tspan></text>
+<rect x=".75" y=".75" width="878.5" height="122.5" class="box"/>
+<path d="M440,14V110" class="guide"/>
+<text id="n0" class="n hero" x="24" y="84"><tspan>1st</tspan><tspan class="u" dx="6">line</tspan></text>
+<text id="l0" class="l"><tspan x="154" y="65">holds the answer,</tspan><tspan x="154" y="84">before any explanation</tspan></text>
+<text id="n1" class="n hero" x="464" y="84"><tspan>1</tspan><tspan class="u" dx="6">list</tspan></text>
+<text id="l1" class="l"><tspan x="538" y="65">at the end says</tspan><tspan x="538" y="84">what you do next</tspan></text>
 </svg>

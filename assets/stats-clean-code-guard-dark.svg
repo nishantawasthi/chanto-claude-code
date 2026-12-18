@@ -1,23 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="124" viewBox="0 0 880 124" role="img" aria-labelledby="t">
-<title id="t">clean-code-guard in numbers: 12 statements in a row with no blank line make a wall, and the write is turned down. 50 code lines at most in one function and 500 in one file, named by the scan. 40 new lines, then Claude runs that scan.</title>
+<title id="t">clean-code-guard in numbers, over 7 days of sessions: about 420 writes turned down and fixed before they were saved. They were turned down for 267 comments that narrate the code, 141 walls of code and 32 vague names. One write can break more than one rule.</title>
 <style>
 .box{fill:none;stroke:#3f6b55;stroke-width:1.5}
 .guide{fill:none;stroke:#2f4d3f;stroke-width:1;stroke-dasharray:3 4}
-.n{fill:#f0f6fc;stroke:#f0f6fc;stroke-width:0;stroke-linejoin:round;stroke-dasharray:240;font:700 40px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;letter-spacing:-.01em}
-.n .u{fill:#9198a1;stroke:#9198a1;font-weight:400;font-size:20px;letter-spacing:0}
-.l{fill:#9198a1;font:400 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif}
+.rule{fill:none;stroke:#3f6b55;stroke-width:1}
+.track{fill:#3f6b55}
+.fill{fill:#f0f6fc}
+.n{fill:#f0f6fc;stroke:#f0f6fc;stroke-width:0;stroke-linejoin:round;stroke-dasharray:240;font:700 32px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;letter-spacing:-.01em}
+.n.hero{font-size:60px}
+.n .u{fill:#9198a1;stroke:#9198a1;font-weight:400;font-size:17px;letter-spacing:0}
+.l{fill:#9198a1;font:400 14.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif}
+.l .s{font-size:12.5px}
 @keyframes ink{0%{stroke-width:1.2;stroke-dashoffset:240;fill-opacity:0}55%{stroke-width:1.2;stroke-dashoffset:0;fill-opacity:0}100%{stroke-width:0;stroke-dashoffset:0;fill-opacity:1}}
 @keyframes appear{from{opacity:0}to{opacity:1}}
 #n0{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.15s both}#l0{animation:appear .4s ease-out 0.65s both}#n1{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.30s both}#l1{animation:appear .4s ease-out 0.80s both}#n2{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.45s both}#l2{animation:appear .4s ease-out 0.95s both}#n3{animation:ink .9s cubic-bezier(.45,.05,.55,.95) 0.60s both}#l3{animation:appear .4s ease-out 1.10s both}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>
-<rect x=".75" y=".75" width="878.5" height="122.5" class="box"/><path d="M220,7V117" class="guide"/><path d="M440,7V117" class="guide"/><path d="M660,7V117" class="guide"/>
-<text id="n0" class="n" x="24" y="60"><tspan>12</tspan></text>
-<text id="l0" class="l"><tspan x="24" y="89">statements in a row</tspan><tspan x="24" y="108">make a wall</tspan></text>
-<text id="n1" class="n" x="244" y="60"><tspan>50</tspan></text>
-<text id="l1" class="l"><tspan x="244" y="89">code lines at most</tspan><tspan x="244" y="108">in one function</tspan></text>
-<text id="n2" class="n" x="464" y="60"><tspan>500</tspan></text>
-<text id="l2" class="l"><tspan x="464" y="89">code lines at most</tspan><tspan x="464" y="108">in one file</tspan></text>
-<text id="n3" class="n" x="684" y="60"><tspan>40</tspan></text>
-<text id="l3" class="l"><tspan x="684" y="89">new lines, then</tspan><tspan x="684" y="108">Claude runs a scan</tspan></text>
+<rect x=".75" y=".75" width="878.5" height="122.5" class="box"/>
+<path d="M264,14V110" class="rule"/><path d="M469.3,34V110" class="guide"/><path d="M674.7,34V110" class="guide"/>
+<text id="cap" class="l" x="284" y="25">turned down for</text><path d="M400,20.5H856" class="rule"/>
+<text id="n0" class="n hero" x="24" y="66"><tspan class="u">about</tspan><tspan dx="6">420</tspan></text>
+<text id="l0" class="l"><tspan x="24" y="92">writes turned down and</tspan><tspan x="24" y="111">fixed before saving</tspan></text>
+<text id="n1" class="n" x="284.0" y="62"><tspan>267</tspan></text>
+<text id="l1" class="l"><tspan x="284.0" y="90">comments that</tspan><tspan x="284.0" y="108">narrate the code</tspan></text>
+<text id="n2" class="n" x="489.3" y="62"><tspan>141</tspan></text>
+<text id="l2" class="l"><tspan x="489.3" y="90">walls of code with</tspan><tspan x="489.3" y="108">no blank line</tspan></text>
+<text id="n3" class="n" x="694.7" y="62"><tspan>32</tspan></text>
+<text id="l3" class="l"><tspan x="694.7" y="90">vague names,</tspan><tspan x="694.7" y="108">such as data or tmp</tspan></text>
 </svg>
