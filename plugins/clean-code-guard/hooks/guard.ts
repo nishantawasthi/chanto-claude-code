@@ -113,7 +113,8 @@ function findViolations(filePath: string, snippets: Snippet[], existingContent: 
     }
 
     if (docstringStyle) {
-      const docstringContext = { existingLines, isAtFileStart: snippet.firstLine === 1 };
+      const precedingLines = snippet.firstLine ? existingContent.split('\n').slice(0, snippet.firstLine - 1) : [];
+      const docstringContext = { existingLines, isAtFileStart: snippet.firstLine === 1, precedingLines };
       for (const docstring of findLongDocstrings(snippet.content, docstringStyle, docstringContext)) {
         violations.docstrings.push(`${lineLabel(snippet, docstring.line)}: ${docstring.proseLineCount} lines of prose (cap is ${MAX_DOCSTRING_PROSE_LINES})`);
       }

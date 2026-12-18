@@ -60,6 +60,11 @@ function escapeRegex(text: string): string {
 }
 
 const STRING_CLOSER_TAIL = /^[)\]},;.%]+.*$/;
+const TRIPLE_QUOTE = /"""|'''/g;
+
+function hasSecondTripleQuote(line: string): boolean {
+  return (line.match(TRIPLE_QUOTE) ?? []).length > 1;
+}
 
 function commentTextOf(line: string, marker: CommentMarker): string | null {
   const trimmed = line.trim();
@@ -76,8 +81,8 @@ function commentTextOf(line: string, marker: CommentMarker): string | null {
 
   if (marker === '#') {
     const docstringMatch = trimmed.match(/^[rRuUbB]?("""|''')\s?(.*?)(?:"""|''')?$/);
-    if (docstringMatch && STRING_CLOSER_TAIL.test(docstringMatch[2])) return null;
-    if (docstringMatch) return docstringMatch[2];
+    const isStringCloserLine = docstringMatch && STRING_CLOSER_TAIL.test(docstringMatch[2]) && !hasSecondTripleQuote(trimmed);
+    if (docstringMatch && !isStringCloserLine) return docstringMatch[2];
   }
 
   const trailingMatch = line.match(new RegExp('\\s' + escaped + '\\s+(.*)$'));

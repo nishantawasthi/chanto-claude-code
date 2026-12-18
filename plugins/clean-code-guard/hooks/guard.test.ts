@@ -416,6 +416,28 @@ assert.strictEqual(
   run('Edit', { file_path: existingTsFile, old_string: existingTsSource, new_string: existingTsSource.replace('return 1', 'return 2') }),
   null, 'an old jsdoc with a blank line is not new',
 );
+
+const pythonFunctionWith = (docstring: string) => `def month_total_cents(org_id):\n${docstring}\n    return 1`;
+const fieldListDocstring = pythonDocstringOf('Cents, rounded down per invoice.', ':param org_id: the organisation to total.', ':returns: the total in cents.', ':raises OrgNotFoundError: the organisation is gone.');
+assertAllowed('python docstring with reST fields', 'services.py', pythonFunctionWith(fieldListDocstring));
+assertAllowed('python docstring with a NumPy section', 'services.py', pythonFunctionWith(pythonDocstringOf('Cents, rounded down per invoice.', 'Parameters', '----------', 'org_id : str', '    The organisation to total.')));
+assertAllowed('python docstring with a Notes section', 'services.py', pythonFunctionWith(pythonDocstringOf('Cents, rounded down per invoice.', 'Notes:', '    Cancelled invoices are skipped.', '    Refunds are not.')));
+assertAllowed('python docstring with an Attributes section', 'services.py', `class Ledger:\n${pythonDocstringOf('A month of invoices.', 'Attributes:', '    org_id: the organisation.', '    month: the month.')}\n    pass`);
+
+assertDenied('narration after a string closer', 'services.py', 'message = textwrap.dedent("""\n    Month closed.\n""")  # increment the counter', '(narration)');
+assertDenied('ownerless todo after a string closer', 'services.py', 'message = textwrap.dedent("""\n    Month closed.\n""")  # TODO fix this later', '(ownerless todo)');
+assertDenied('one-line docstring that starts with a dot', 'services.py', 'def f():\n    """.Fetch user profile."""\n    fetch_user_profile()', '(restates the code below it)');
+
+assertDenied('long docstring under a header with a bracket in a default', 'services.py', `def month_total_cents(\n    org_id,\n    opener="(",\n) -> int:\n${pythonDocstringOf(...threeProseLines)}\n    return 1`, '[docstrings]');
+assertDenied('long docstring that only mentions a license', 'services.py', pythonFunctionWith(pythonDocstringOf('Returns the license key.', ...threeProseLines.slice(1))), '[docstrings]');
+assertAllowed('license sentence in the block at the top of a file', 'a.ts', `${jsdocOf('Licensed under the MIT License.', 'See the file LICENSE.', 'Redistribution is allowed.')}\nexport {}`);
+
+const oneLineDocstringFile = path.join(scratchDirectory, 'one-line.py');
+fs.writeFileSync(oneLineDocstringFile, pythonFunctionWith('    """Cents, rounded down."""'));
+assert.ok(
+  run('Edit', { file_path: oneLineDocstringFile, old_string: '    """Cents, rounded down."""', new_string: pythonDocstringOf(...threeProseLines) })?.includes('[docstrings]'),
+  'an edit that starts at the opening quotes is judged by the def line above it',
+);
 assert.strictEqual(run('Write', { file_path: 'a.ts', content: tsWall }, { CLEAN_CODE_GUARD: 'comments' }), null, 'comments-only mode skips walls');
 
 const scanTarget = path.join(scratchDirectory, 'scan-target.ts');
