@@ -4,8 +4,8 @@
 .box{fill:none;stroke:#3f6b55;stroke-width:1.5}
 .guide{fill:none;stroke:#2f4d3f;stroke-width:1;stroke-dasharray:3 4}
 .rule{fill:none;stroke:#3f6b55;stroke-width:1}
-.track{fill:#3f6b55}
-.fill{fill:#f0f6fc}
+.track{fill:#9198a1;fill-opacity:.32}
+.fill{fill:#8fb3a0}
 .n{fill:#f0f6fc;stroke:#f0f6fc;stroke-width:0;stroke-linejoin:round;stroke-dasharray:240;font:700 32px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;letter-spacing:-.01em}
 .n.hero{font-size:60px}
 .n .u{fill:#9198a1;stroke:#9198a1;font-weight:400;font-size:17px;letter-spacing:0}
