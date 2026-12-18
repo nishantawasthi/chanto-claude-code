@@ -59,6 +59,8 @@ function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const STRING_CLOSER_TAIL = /^[)\]},;.%]+.*$/;
+
 function commentTextOf(line: string, marker: CommentMarker): string | null {
   const trimmed = line.trim();
   const escaped = escapeRegex(marker);
@@ -74,6 +76,7 @@ function commentTextOf(line: string, marker: CommentMarker): string | null {
 
   if (marker === '#') {
     const docstringMatch = trimmed.match(/^[rRuUbB]?("""|''')\s?(.*?)(?:"""|''')?$/);
+    if (docstringMatch && STRING_CLOSER_TAIL.test(docstringMatch[2])) return null;
     if (docstringMatch) return docstringMatch[2];
   }
 

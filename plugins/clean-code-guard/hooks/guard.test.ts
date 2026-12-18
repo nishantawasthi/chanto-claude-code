@@ -375,6 +375,9 @@ assertDenied('long python module docstring after a shebang', 'services.py', `#!/
 assertDenied('long python docstring under a wrapped header', 'services.py', `def month_total_cents(\n    org_id,\n    currency,\n) -> int:\n${pythonDocstringOf(...threeProseLines)}\n    return 1`, '[docstrings]');
 assertAllowed('python string assigned to a name', 'services.py', `MONTH_QUERY = """\n${threeProseLines.join('\n')}\n"""`);
 assertAllowed('python string assigned inside a function', 'services.py', `def month_total_cents(org_id):\n    query = """\n    ${threeProseLines.join('\n    ')}\n    """\n    return query`);
+assertAllowed('python string closed with a comma in a call', 'services.py', `cursor.execute("""\n    select 1\n    """, [org_id])`);
+assertAllowed('python string closed inside dedent', 'services.py', `message = textwrap.dedent("""\n    Month closed.\n""")`);
+assertAllowed('python string closed before format', 'services.py', `message = """\n    Month {name} closed.\n""".format(name=org_name)`);
 assertAllowed('python string passed to a call', 'services.py', `cursor.execute(\n    """\n    ${threeProseLines.join('\n    ')}\n    """\n)`);
 assertAllowed('python string passed to dedent', 'services.py', `message = textwrap.dedent("""\n${threeProseLines.join('\n')}\n"""\n)`);
 assertAllowed('python f-string', 'services.py', `def month_total_cents(org_id):\n    return f"""\n${threeProseLines.join('\n')}\n"""`);
