@@ -25,6 +25,8 @@ export type SessionEntry = {
 
 export type SessionGroup = 'working' | 'idle' | 'done' | 'stale'
 
-export type BoardSession = SessionEntry & { group: SessionGroup }
+export type ContextSavings = { caps: number; charactersKeptOut: number; readBacks: number }
+
+export type BoardSession = SessionEntry & { group: SessionGroup; contextSavings?: ContextSavings }
 
 export type BoardMessage = { sessions: BoardSession[]; sentAtMs: number }

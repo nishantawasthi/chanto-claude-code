@@ -10,7 +10,8 @@ import { readPluginVersion } from '../shared/plugin-version.ts'
 import { isAllowedHost } from './allowed-host.ts'
 import { createBoardFeed } from './board-feed.ts'
 import { readBoardSessions } from './board-sessions.ts'
-import { progressFolderFrom } from './progress-folder.ts'
+import { withContextSavings } from './context-savings.ts'
+import { contextSavingsFolderFrom, progressFolderFrom } from './progress-folder.ts'
 import { createProgressWatch } from './progress-watch.ts'
 
 const BOARD_IDENTITY_PATH = '/__board/info'
@@ -32,8 +33,9 @@ const CONTENT_TYPES: Record<string, string> = {
 const requestedPort = boardPortFrom(process.env)
 const pluginVersion = readPluginVersion()
 const progressFolder = progressFolderFrom(process.env)
+const contextSavingsFolder = contextSavingsFolderFrom(process.env)
 const distFolder = fileURLToPath(new URL('../dist/', import.meta.url))
-const boardFeed = createBoardFeed({ readSessions: () => readBoardSessions(progressFolder, Date.now()), nowMs: Date.now })
+const boardFeed = createBoardFeed({ readSessions: async () => withContextSavings(await readBoardSessions(progressFolder, Date.now()), contextSavingsFolder), nowMs: Date.now })
 
 let settleTimer: NodeJS.Timeout | undefined
 
