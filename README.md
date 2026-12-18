@@ -11,7 +11,7 @@
 |---|---|:---:|
 | [`clean-code-guard`](#clean-code-guard) | Stops vague names, comments that narrate the code, walls of code and swallowed errors before Claude writes them | yes |
 | [`clear-replies`](#clear-replies) | Short replies in plain words that lead with the answer and end with next actions | no |
-| [`agent-ready-docs`](#agent-ready-docs) | One docs layout for every repo, so people and agents find each fact in one read, and commands that show where work stands and hand it to a fresh session | no |
+| [`agent-ready-docs`](#agent-ready-docs) | One docs layout for every repo, so people and agents find each fact in one read, and commands that show where work stands and hand it to a fresh session | yes |
 | [`session-progress`](#session-progress) | Shows the current task and its steps above the prompt | yes |
 | [`session-board`](#session-board) | A local web page with the progress of every running session | yes |
 
@@ -150,6 +150,8 @@ An output style. Turn it on with `/output-style clear-replies:Clear replies`, or
 ## agent-ready-docs
 
 Ask Claude to set up or tidy a repo's docs. It loads the `agent-ready-docs:project-docs` skill and follows its layout.
+
+A doc in `docs/` that grows past 50 KB fills a session's context fast. After each write, a hook sends Claude back to split such a doc into a folder with the old file as its index. A doc that must stay whole says so with `<!-- one-file: the reason -->` in its first lines.
 
 | Command | What it does |
 |---|---|

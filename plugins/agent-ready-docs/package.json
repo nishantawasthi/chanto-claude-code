@@ -1,0 +1,17 @@
+{
+  "name": "agent-ready-docs",
+  "private": true,
+  "description": "A hook that holds docs to the size limit of the project-docs skill.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test \"checks/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "typescript": "^7.0.2"
+  }
+}

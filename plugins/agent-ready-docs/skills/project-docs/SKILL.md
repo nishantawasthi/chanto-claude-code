@@ -46,7 +46,8 @@ File names are plain words, with a date in front only for specs, plans and other
 | `design/` | The project has screens: its look, its design system and the rules for its UI |
 | `history/` | Research or an audit is finished and kept as it was |
 | `sources/` | Someone sends files, kept exactly as received and never edited |
-| `decisions/` | One choice is too large for an entry in `decisions.md`. Its entry links to the file |
+| `decisions/` | One choice is too large for an entry in `decisions.md`, and its entry links to the file. Also the day files once `decisions.md` passes 50 KB |
+| `open-work/` | `open-work.md` passes 50 KB: one file per Next up group, plus `later.md` and `polish.md` |
 
 Never create one of these folders before there is content for it, and never leave an empty file as a placeholder. A project that needs another kind of folder adds it to its `docs/README.md` with what it holds.
 
@@ -54,7 +55,20 @@ Never create one of these folders before there is content for it, and never leav
 
 A file starts with its `# Title`. Specs and plans then carry a `Status:` line with one of draft, approved, building, done, or replaced by a link to what replaced them. Next comes `## Summary`, at most five lines or one small table, written for the user. The detail for Claude follows under its own headings, as long as it needs to be.
 
+A doc in `docs/` stays under about 50 KB, so a session can read it without filling its context. The section "A doc past about 50 KB" says how a bigger one splits.
+
 Specs and plans never move once written. When one is finished or replaced, its `Status:` line changes and the file stays where it is, so old links keep working. The one exception is the move onto this layout: specs and plans moved from an older layout get a `Status:` line only, with no `## Summary`.
+
+## A doc past about 50 KB
+
+A session reads a whole doc to find one fact, so a big doc fills its context fast. When a doc in `docs/` passes about 50 KB, it splits into a folder of the same name beside it, and the doc itself becomes the index: its Summary, whatever every reader needs, and one short line with a link for each part. Old links to the doc keep working, because its path stays.
+
+- Split along the doc's own sections. `decisions.md` splits into one file per day, `decisions/YYYY-MM-DD.md`, and its index lists each day with its topics. `open-work.md` splits into one file per Next up group, plus `open-work/later.md` and `open-work/polish.md`. Its index keeps the Summary, the Blockers, each group's heading with its `Taken` line, and one line per item with its W label.
+- The split may rewrite the text shorter: words may change, facts may not. Before the old text goes, check that every label, date, number, amount, path, name and term of each old section is in its new file, by a script and by a reviewer reading old and new side by side.
+- A doc that must stay one file, such as one a page is built from, says so in its first five lines: `<!-- one-file: the reason -->`.
+- `sources/` and `history/` are records kept as they were, so the limit skips them.
+
+The plugin's hook checks this after every write and edit: a Markdown file under `docs/` past 50 KB, outside `sources/` and `history/` and without the marker, sends Claude back to split it. `node <plugin folder>/hooks/doc-size.ts --scan docs` lists every such file in a repo, and exits with 1 when it finds one.
 
 ## Public repos
 
@@ -74,7 +88,7 @@ Docs are committed wherever they live, apart from the code's pull request. A wor
 
 A session claims its group before it starts, so two sessions never build the same thing. It pulls `main`, writes `Taken: <branch>, <date>` on the line under the group's heading, and pushes that line before it makes its worktree. A session skips every group with a `Taken` line. The line leaves with the group's items when its pull request merges. When a taken branch has had no new commit for two days, the session asks the user before it takes the group over. Who builds what lives only in these lines, never in the Summary, because every session edits the file and lines that change often clash when two sessions push.
 
-Each item has a permanent label, W and a number such as W123, taken from the next free one when it is added. The label is a name that other docs, plans and commits point at, never a rank, so items are never renumbered and a deleted item's label is never reused. The position in the file is the rank. Inside `open-work.md` an item is written `#### W123. Title`, its line in a group `- Title (W123): ...`, and other docs call it "open work W123".
+Each item has a permanent label, W and a number such as W123, taken from the next free one when it is added. The label is a name that other docs, plans and commits point at, never a rank, so items are never renumbered and a deleted item's label is never reused. The position in the file is the rank. Inside `open-work.md` an item is written `#### W123. Title`, its line in a group `- Title (W123): ...`, and other docs call it "open work W123". Once `open-work.md` has split, an item is written `## W123. Title` in its group's file, and the index holds its line `- W123. Title`.
 
 - A new item joins the group whose area it touches, at its rank inside it, or starts a new group at the rank of its most urgent item.
 - A group that changes code holds at least about half a day of work, because each group costs one review and one full CI run. A small item never makes a group alone: it joins the nearest group by area, even a loosely related one, and the group title names what it bundles. A group with no code change, such as plans or a review, needs no CI run and may stay small.
