@@ -3,20 +3,21 @@
 // Bypass for one session: CLEAN_CODE_GUARD=off claude. Comment checks only: CLEAN_CODE_GUARD=comments.
 
 import path from 'path';
-import { commentMarkerFor, isTestFile } from '../checks/source-text.ts';
+import { commentMarkerFor, docstringStyleFor, isTestFile } from '../checks/source-text.ts';
 import { checksWalls, checksNames, newContentOf, readExisting } from './hook-input.ts';
 import { findBadNames } from '../checks/names.ts';
 import { findWalls } from '../checks/walls.ts';
 import { findSwallowedErrors } from '../checks/errors.ts';
 import { findOversized } from '../checks/sizes.ts';
 import { findSlop, findDenseComments } from '../checks/comments.ts';
+import { findLongDocstrings, MAX_DOCSTRING_PROSE_LINES } from '../checks/docstrings.ts';
 import { skillEventsOf, appendSkillEvent } from './track.ts';
 import type { CommentMarker } from '../checks/source-text.ts';
 import type { HookPayload, TextEdit, ToolInput } from './hook-input.ts';
 
 type Snippet = { content: string, firstLine: number | null };
 
-const VIOLATION_CATEGORIES = ['comments', 'names', 'walls', 'density', 'errors'] as const;
+const VIOLATION_CATEGORIES = ['comments', 'docstrings', 'names', 'walls', 'density', 'errors'] as const;
 type ViolationCategory = typeof VIOLATION_CATEGORIES[number];
 type Violations = Record<ViolationCategory, string[]>;
 
@@ -30,10 +31,13 @@ const SUBAGENT_WITHOUT_SKILL_TOOL = ' If this agent has no Skill tool, retry the
 const MAX_HITS_SHOWN = 8;
 
 const INSTRUCTIONS: Record<ViolationCategory, string> = {
-  comments: 'Delete these comments, do not reword them to pass. A comment may only be: a why (business or legal ' +
-    'constraint, non-obvious tradeoff), a workaround for a named external bug with link, a spec or ticket ' +
-    'reference, a tool directive, or a docstring stating a contract the signature cannot ' +
-    '(units, invariants, throws, side effects). Commented-out code is deleted; git keeps it.',
+  comments: 'Delete these comments, do not reword them to pass. A comment may only be: a one-line why that no ' +
+    'name can carry, a workaround for a bug in outside code with the upstream link, a tool directive, or a ' +
+    'one-sentence docstring stating a contract the signature cannot (units, invariants, throws, side effects). ' +
+    'Commented-out code is deleted; git keeps it.',
+  docstrings: 'Cut each docstring to one sentence that states only what the signature cannot: units, invariants, ' +
+    'what it throws, side effects. Move the explanation into names and smaller functions, and a spec or ticket ' +
+    'link into the commit or the decisions doc. Tags such as @throws and an @example do not count.',
   names: 'Rename each to what the value holds (subscriberRows, invoice, setUser, fetchSubscribers). A name ' +
     'imposed by an outside signature is renamed at the boundary: `const { data: subscriberRows } = useQuery(...)` ' +
     'or, in Python, `contract_fields = validated_data`. ' +
@@ -42,7 +46,7 @@ const INSTRUCTIONS: Record<ViolationCategory, string> = {
     'input, gather, do the one thing, return) and before each new sub-step; when a run does more than one job, ' +
     'extract the sub-steps into named functions. Never a blank line after every statement.',
   density: 'Too many comments for the amount of code. Any comment that is not a why, an external-bug workaround ' +
-    'with link, a spec or ticket reference, a tool directive, or a contract docstring is ' +
+    'with link, a tool directive, or a contract docstring is ' +
     'narration: move its meaning into a function or constant name, or delete it. Keep comments that name a ' +
     'bug, ticket, person, or constraint.',
   errors: 'These handlers drop the error, so a failure passes silently. Throw a typed error, log the operation, ' +
@@ -83,11 +87,12 @@ function existingContextOf(filePath: string, existingContent: string, marker: Co
 
 function findViolations(filePath: string, snippets: Snippet[], existingContent: string, { isCommentsOnly = false } = {}): Violations {
   const marker = commentMarkerFor(filePath);
-  const violations: Violations = { comments: [], names: [], walls: [], density: [], errors: [] };
+  const violations: Violations = { comments: [], docstrings: [], names: [], walls: [], density: [], errors: [] };
   if (!marker) return violations;
 
   const { existingLines, existingNames } = existingContextOf(filePath, existingContent, marker);
   const isTest = isTestFile(filePath);
+  const docstringStyle = docstringStyleFor(filePath);
 
   for (const snippet of snippets) {
     for (const hit of findSlop(snippet.content, marker)) {
@@ -104,6 +109,14 @@ function findViolations(filePath: string, snippets: Snippet[], existingContent: 
     if (checksWalls(filePath, marker) && !isTest) {
       for (const wall of findWalls(snippet.content, marker, { existingLines })) {
         violations.walls.push(`${rangeLabel(snippet, wall.startLine, wall.endLine)}: ${wall.statementCount} statements with no blank line`);
+      }
+    }
+
+    if (docstringStyle) {
+      const precedingLines = snippet.firstLine ? existingContent.split('\n').slice(0, snippet.firstLine - 1) : [];
+      const docstringContext = { existingLines, isAtFileStart: snippet.firstLine === 1, precedingLines };
+      for (const docstring of findLongDocstrings(snippet.content, docstringStyle, docstringContext)) {
+        violations.docstrings.push(`${lineLabel(snippet, docstring.line)}: ${docstring.proseLineCount} lines of prose (cap is ${MAX_DOCSTRING_PROSE_LINES})`);
       }
     }
 
@@ -133,10 +146,8 @@ function denyReasonFor(filePath: string, violations: Violations): string | null 
 }
 
 /**
- * The denial for a code write made before the clean-code skill was invoked in this agent scope, or null.
- * A subagent that received the brief at SubagentStart counts as activated; the main agent must invoke the skill.
- * Each denial is recorded before it is returned and denials are capped per scope, so a scope whose invocation
- * never gets recorded is not locked out. Any failure reads as "no denial".
+ * A subagent briefed at SubagentStart counts as activated; denials are capped per scope so a lost invocation record
+ * never locks a scope out, and any failure reads as no denial.
  */
 function skillDenialFor(payload: HookPayload): string | null {
   try {

@@ -337,6 +337,107 @@ const whyComment = '// VAT threshold resets per calendar year';
 const denseFile = numberedLines(9, index => `${index % 2 === 0 ? whyComment.replace('VAT', `VAT${index}`) + '\n' : ''}export const rate${index}A = ${index};\nexport const rate${index}B = ${index};\nexport const rate${index}C = ${index};\nexport const rate${index}D = ${index};\nexport const rate${index}E = ${index};\n`);
 assertDenied('comment density', 'a.ts', denseFile, '[density]');
 assertAllowed('density kill switch', 'a.ts', denseFile, { CLEAN_CODE_DENSITY: 'off' });
+
+const longTsDocstring = `/**
+ * Totals the open invoices of one organisation for the month.
+ * Invoices in another currency are converted at the rate of the closing day.
+ * Cancelled invoices are skipped, so the total can be lower than the list shows.
+ */
+export function monthTotalCents(orgId: string) {
+  return ledger.totalFor(orgId);
+}`;
+const shortTsDocstring = `/**
+ * Cents, rounded down per invoice.
+ * @throws OrgNotFoundError when the organisation is gone.
+ * @example monthTotalCents('org-1') // 125000
+ */
+export function monthTotalCents(orgId: string) {
+  return ledger.totalFor(orgId);
+}`;
+const longPythonDocstring = `def month_total_cents(org_id):
+    """
+    Totals the open invoices of one organisation for the month.
+    Invoices in another currency are converted at the rate of the closing day.
+    Cancelled invoices are skipped, so the total can be lower than the list shows.
+    """
+    return ledger.total_for(org_id)`;
+assertDenied('long docstring', 'a.ts', longTsDocstring, '[docstrings]');
+assertDenied('long python docstring', 'services.py', longPythonDocstring, '3 lines of prose');
+assertAllowed('one-line docstring with tags', 'a.ts', shortTsDocstring);
+assertAllowed('one-line python docstring', 'services.py', 'def month_total_cents(org_id):\n    """Cents, rounded down per invoice."""\n    return ledger.total_for(org_id)');
+
+const threeProseLines = ['Totals the open invoices.', 'Another currency is converted at the closing rate.', 'Cancelled invoices are skipped.'];
+const pythonDocstringOf = (...docstringLines: string[]) => ['    """', ...docstringLines.map(line => `    ${line}`), '    """'].join('\n');
+const jsdocOf = (...docstringLines: string[]) => ['/**', ...docstringLines.map(line => ` * ${line}`), ' */'].join('\n');
+
+assertDenied('long python class docstring', 'services.py', `class Ledger:\n${pythonDocstringOf(...threeProseLines)}\n    pass`, '[docstrings]');
+assertDenied('long python module docstring after a shebang', 'services.py', `#!/usr/bin/env python3\n"""\n${threeProseLines.join('\n')}\n"""\nimport os`, '[docstrings]');
+assertDenied('long python docstring under a wrapped header', 'services.py', `def month_total_cents(\n    org_id,\n    currency,\n) -> int:\n${pythonDocstringOf(...threeProseLines)}\n    return 1`, '[docstrings]');
+assertAllowed('python string assigned to a name', 'services.py', `MONTH_QUERY = """\n${threeProseLines.join('\n')}\n"""`);
+assertAllowed('python string assigned inside a function', 'services.py', `def month_total_cents(org_id):\n    query = """\n    ${threeProseLines.join('\n    ')}\n    """\n    return query`);
+assertAllowed('python string closed with a comma in a call', 'services.py', `cursor.execute("""\n    select 1\n    """, [org_id])`);
+assertAllowed('python string closed inside dedent', 'services.py', `message = textwrap.dedent("""\n    Month closed.\n""")`);
+assertAllowed('python string closed before format', 'services.py', `message = """\n    Month {name} closed.\n""".format(name=org_name)`);
+assertAllowed('python string passed to a call', 'services.py', `cursor.execute(\n    """\n    ${threeProseLines.join('\n    ')}\n    """\n)`);
+assertAllowed('python string passed to dedent', 'services.py', `message = textwrap.dedent("""\n${threeProseLines.join('\n')}\n"""\n)`);
+assertAllowed('python f-string', 'services.py', `def month_total_cents(org_id):\n    return f"""\n${threeProseLines.join('\n')}\n"""`);
+assertAllowed('python string after an if header', 'services.py', `if is_trial:\n${pythonDocstringOf(...threeProseLines)}`);
+assertAllowed('python string without a closer', 'services.py', `def month_total_cents(org_id):\n    """\n    ${threeProseLines.join('\n    ')}`);
+assertAllowed('docstring quotes in a shell script', 'run.sh', `f() {\n"""\n${threeProseLines.join('\n')}\n"""\n}`);
+assertAllowed('python docstring with a Raises section', 'services.py', `def month_total_cents(org_id):\n${pythonDocstringOf('Cents, rounded down per invoice.', '', 'Raises:', '    OrgNotFoundError: the organisation is gone.', '    LedgerClosedError: the month is closed.')}\n    return 1`);
+assertAllowed('python docstring with an Args section', 'services.py', `def month_total_cents(org_id):\n${pythonDocstringOf('Cents, rounded down per invoice.', 'Args:', '    org_id: the organisation to total.', '    month: the month to total.')}\n    return 1`);
+assertAllowed('jsdoc with a wrapped param', 'a.ts', `${jsdocOf('Cents, rounded down per invoice.', '@param orgId the organisation whose invoices', '  are totalled, as its id', '  and nothing else')}\nexport function monthTotalCents(orgId: string) {}`);
+assertAllowed('license block', 'a.ts', `${jsdocOf('Copyright (c) 2026 Example Ltd.', 'All rights reserved.', 'Redistribution is allowed.')}\nexport {}`);
+assertAllowed('license tag block', 'a.ts', `${jsdocOf('@license', 'Example Ltd, all rights reserved.', 'Redistribution is allowed.')}\nexport {}`);
+assertAllowed('triple-star banner', 'a.ts', `/***\n${threeProseLines.join('\n')}\n */\nexport {}`);
+assertAllowed('jsdoc opener inside a template literal', 'a.ts', ['export const template = `', jsdocOf(...threeProseLines), '`;'].join('\n'));
+
+const monthTotalWithBlankLine = ['Totals the open invoices.', '', 'Another currency is converted at the closing rate.', 'Cancelled invoices are skipped.'];
+const existingPythonFile = path.join(scratchDirectory, 'ledger.py');
+const existingPythonSource = `def month_total_cents(org_id):\n${pythonDocstringOf(...monthTotalWithBlankLine)}\n    return 1`;
+fs.writeFileSync(existingPythonFile, existingPythonSource);
+assert.strictEqual(
+  run('Edit', { file_path: existingPythonFile, old_string: existingPythonSource, new_string: existingPythonSource.replace('return 1', 'return 2') }),
+  null, 'an old python docstring with a blank line is not new',
+);
+assert.strictEqual(
+  run('Edit', { file_path: existingPythonFile, old_string: '    return 1', new_string: '    cancelled = 3\n    """\n    return 1' }),
+  null, 'an edit that starts midway through a docstring has no docstring of its own',
+);
+assert.strictEqual(
+  run('Edit', { file_path: existingPythonFile, old_string: 'Cancelled invoices are skipped.', new_string: 'Cancelled invoices are skipped.\n    Refunds are not.\n    Credit notes are.\n    """' }),
+  null, 'an edit that ends a docstring by its closer is not a docstring opener',
+);
+
+const existingTsFile = path.join(scratchDirectory, 'ledger.ts');
+const existingTsSource = `${jsdocOf(...monthTotalWithBlankLine)}\nexport function monthTotalCents(orgId: string) {\n  return 1;\n}`;
+fs.writeFileSync(existingTsFile, existingTsSource);
+assert.strictEqual(
+  run('Edit', { file_path: existingTsFile, old_string: existingTsSource, new_string: existingTsSource.replace('return 1', 'return 2') }),
+  null, 'an old jsdoc with a blank line is not new',
+);
+
+const pythonFunctionWith = (docstring: string) => `def month_total_cents(org_id):\n${docstring}\n    return 1`;
+const fieldListDocstring = pythonDocstringOf('Cents, rounded down per invoice.', ':param org_id: the organisation to total.', ':returns: the total in cents.', ':raises OrgNotFoundError: the organisation is gone.');
+assertAllowed('python docstring with reST fields', 'services.py', pythonFunctionWith(fieldListDocstring));
+assertAllowed('python docstring with a NumPy section', 'services.py', pythonFunctionWith(pythonDocstringOf('Cents, rounded down per invoice.', 'Parameters', '----------', 'org_id : str', '    The organisation to total.')));
+assertAllowed('python docstring with a Notes section', 'services.py', pythonFunctionWith(pythonDocstringOf('Cents, rounded down per invoice.', 'Notes:', '    Cancelled invoices are skipped.', '    Refunds are not.')));
+assertAllowed('python docstring with an Attributes section', 'services.py', `class Ledger:\n${pythonDocstringOf('A month of invoices.', 'Attributes:', '    org_id: the organisation.', '    month: the month.')}\n    pass`);
+
+assertDenied('narration after a string closer', 'services.py', 'message = textwrap.dedent("""\n    Month closed.\n""")  # increment the counter', '(narration)');
+assertDenied('ownerless todo after a string closer', 'services.py', 'message = textwrap.dedent("""\n    Month closed.\n""")  # TODO fix this later', '(ownerless todo)');
+assertDenied('one-line docstring that starts with a dot', 'services.py', 'def f():\n    """.Fetch user profile."""\n    fetch_user_profile()', '(restates the code below it)');
+
+assertDenied('long docstring under a header with a bracket in a default', 'services.py', `def month_total_cents(\n    org_id,\n    opener="(",\n) -> int:\n${pythonDocstringOf(...threeProseLines)}\n    return 1`, '[docstrings]');
+assertDenied('long docstring that only mentions a license', 'services.py', pythonFunctionWith(pythonDocstringOf('Returns the license key.', ...threeProseLines.slice(1))), '[docstrings]');
+assertAllowed('license sentence in the block at the top of a file', 'a.ts', `${jsdocOf('Licensed under the MIT License.', 'See the file LICENSE.', 'Redistribution is allowed.')}\nexport {}`);
+
+const oneLineDocstringFile = path.join(scratchDirectory, 'one-line.py');
+fs.writeFileSync(oneLineDocstringFile, pythonFunctionWith('    """Cents, rounded down."""'));
+assert.ok(
+  run('Edit', { file_path: oneLineDocstringFile, old_string: '    """Cents, rounded down."""', new_string: pythonDocstringOf(...threeProseLines) })?.includes('[docstrings]'),
+  'an edit that starts at the opening quotes is judged by the def line above it',
+);
 assert.strictEqual(run('Write', { file_path: 'a.ts', content: tsWall }, { CLEAN_CODE_GUARD: 'comments' }), null, 'comments-only mode skips walls');
 
 const scanTarget = path.join(scratchDirectory, 'scan-target.ts');

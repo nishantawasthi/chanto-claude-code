@@ -275,9 +275,7 @@ function* pythonDeclarations(code: string): Generator<Declaration> {
 }
 
 /**
- * Finds declarations that use shape names or shape suffixes.
- * Names listed in `existingNames` are the file's own convention and never reported; in test files `res` and
- * `result` are allowed.
+ * Names in `existingNames` are the file's own convention and never reported; test files may use `res` and `result`.
  */
 function findBadNames(content: string, marker: CommentMarker, { isTest = false, existingNames = new Set<string>() } = {}): BadName[] {
   const code = stripNonCode(content, marker);

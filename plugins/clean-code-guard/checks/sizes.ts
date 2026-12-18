@@ -186,9 +186,7 @@ function pythonFunctionSpans(content: string): FunctionSpan[] {
 const FUNCTION_SPANS_BY_MARKER: Partial<Record<CommentMarker, (content: string) => FunctionSpan[]>> = { '//': scriptFunctionSpans, '#': pythonFunctionSpans };
 
 /**
- * Hits for a file past FILE_MAX_CODE_LINES and for each function past FUNCTION_MAX_CODE_LINES.
- * Test files are exempt from both, because describe blocks are long by nature. Only lines holding code count; blank and comment-only lines do not.
- * A nested function counts on its own and inside its parent.
+ * Counts only code lines, exempts test files, and counts a nested function both on its own and inside its parent.
  */
 function findOversized(filePath: string, content: string): SizeHit[] {
   const marker = commentMarkerFor(filePath);

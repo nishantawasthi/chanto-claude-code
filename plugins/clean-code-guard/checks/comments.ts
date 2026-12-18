@@ -10,9 +10,11 @@ type DenseComments = { line: number, commentCount: number, codeLineCount: number
 const DENSITY_FLOOR_LINES = 40;
 const CODE_LINES_PER_COMMENT = 20;
 
+const LICENSE_NOTICE = /\b(license|licence|copyright|spdx-license-identifier)\b/i;
+
 const ALLOW = [
   /^#!/,
-  /\b(license|licence|copyright|spdx-license-identifier)\b/i,
+  LICENSE_NOTICE,
   /\b(eslint|oxlint|prettier|biome|tslint|stylelint)[-:]/i,
   /@ts-(ignore|expect-error|nocheck|check)\b/,
   /\bnoqa\b|type:\s*ignore|\bpylint:|\bruff:|\bmypy:|\bflake8:|\bnosec\b|\bpragma\b|\bnolint\b/i,
@@ -57,6 +59,13 @@ function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const STRING_CLOSER_TAIL = /^[)\]},;.%]+.*$/;
+const TRIPLE_QUOTE = /"""|'''/g;
+
+function hasSecondTripleQuote(line: string): boolean {
+  return (line.match(TRIPLE_QUOTE) ?? []).length > 1;
+}
+
 function commentTextOf(line: string, marker: CommentMarker): string | null {
   const trimmed = line.trim();
   const escaped = escapeRegex(marker);
@@ -72,7 +81,8 @@ function commentTextOf(line: string, marker: CommentMarker): string | null {
 
   if (marker === '#') {
     const docstringMatch = trimmed.match(/^[rRuUbB]?("""|''')\s?(.*?)(?:"""|''')?$/);
-    if (docstringMatch) return docstringMatch[2];
+    const isStringCloserLine = docstringMatch && STRING_CLOSER_TAIL.test(docstringMatch[2]) && !hasSecondTripleQuote(trimmed);
+    if (docstringMatch && !isStringCloserLine) return docstringMatch[2];
   }
 
   const trailingMatch = line.match(new RegExp('\\s' + escaped + '\\s+(.*)$'));
@@ -241,4 +251,4 @@ function findDenseComments(content: string, marker: CommentMarker, { existingLin
   return [{ line: countedUnits[0].firstLine, commentCount: countedUnits.length, codeLineCount, allowance }];
 }
 
-export { findSlop, findDenseComments };
+export { findSlop, findDenseComments, LICENSE_NOTICE };

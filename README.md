@@ -105,6 +105,7 @@ A skill with coding rules, and hooks that enforce them. Before Claude first writ
 | Vague names | A declaration is named `data`, `result`, `item` or similar, or ends in `Data`, `Info` or `Helper` |
 | Narrating comments | A comment narrates the code, a TODO has no owner, or code is commented out |
 | Swallowed errors | An empty `catch` or `except` has no comment saying why |
+| Long docstrings | A docstring runs past two lines of prose, counted up to its first tag, example or section header such as `Raises:` |
 
 After Claude writes 40 or more new lines, it runs a scan that also names these, counting code lines only:
 

@@ -1,4 +1,4 @@
-import { commentRangesOf, indentedBlockEndIndex, stripNonCode } from './source-text.ts';
+import { commentRangesOf, indentedBlockEndIndex, lineNumberAt, stripNonCode } from './source-text.ts';
 import type { CommentMarker, TextSpan } from './source-text.ts';
 
 type LineBounds = { content: string, commentRanges: TextSpan[], lineStart: number, lineEnd: number };
@@ -21,10 +21,6 @@ const IGNORING_WORDS = new Set([
 function givesReason(commentText: string): boolean {
   const words = commentText.toLowerCase().match(COMMENT_WORD) ?? [];
   return words.some(word => !IGNORING_WORDS.has(word));
-}
-
-function lineNumberAt(content: string, offset: number): number {
-  return content.slice(0, offset).split('\n').length;
 }
 
 function holdsComment(commentRanges: TextSpan[], start: number, end: number): boolean {
@@ -104,9 +100,8 @@ function pythonHandlerSpans(content: string): TextSpan[] {
 const HANDLER_SPANS_BY_MARKER: Partial<Record<CommentMarker, (content: string) => TextSpan[]>> = { '//': scriptHandlerSpans, '#': pythonHandlerSpans };
 
 /**
- * A handler with a comment in it, on its lines, or alone on the line directly above is not reported:
- * the comment states why ignoring the error is correct. A comment that only says the error is ignored does not count.
- * A handler whose lines all appear in `existingLines` predates this write and is not reported either.
+ * Skips a handler with a why comment in, on or directly above it (not one that only says "ignored"), and one
+ * whose lines all appear in `existingLines`.
  */
 function findSwallowedErrors(content: string, marker: CommentMarker, { existingLines = new Set<string>() } = {}): SwallowedError[] {
   const handlerSpansOf = HANDLER_SPANS_BY_MARKER[marker];

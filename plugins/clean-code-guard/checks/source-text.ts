@@ -19,6 +19,9 @@ const MARKER_BY_EXTENSION = {
 type CommentMarker = keyof typeof MARKER_BY_EXTENSION;
 type ParsedMarker = '//' | '#';
 type TextSpan = { start: number, end: number };
+type DocstringStyle = 'jsdoc' | 'python';
+
+const PYTHON_EXTENSIONS = new Set(['.py', '.pyi']);
 
 const TEST_FILE = /\.(spec|test|e2e-spec)\.[cm]?[jt]sx?$|(^|\/)(__tests__|e2e|tests?)\/|(^|\/)test_[^/]*\.py$|_test\.py$|(^|\/)conftest\.py$/;
 
@@ -39,6 +42,14 @@ function commentMarkerFor(filePath: string): CommentMarker | null {
   return null;
 }
 
+/** Only Python and the `//` languages have docstrings; other `#` languages use a comment for the same job. */
+function docstringStyleFor(filePath: string): DocstringStyle | null {
+  const marker = commentMarkerFor(filePath);
+  if (!marker) return null;
+  if (PYTHON_EXTENSIONS.has(path.extname(filePath).toLowerCase())) return 'python';
+  return marker === '//' ? 'jsdoc' : null;
+}
+
 function isTestFile(filePath: string): boolean {
   return TEST_FILE.test(forwardSlashed(filePath));
 }
@@ -51,16 +62,13 @@ function blankOut(text: string): string {
 const SLASH_NON_CODE = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|(?<=(?:^|[(,=:[!&|?{};]|\breturn)\s*)\/(?![/*>])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/(?!\/)[a-z]*/gm;
 const HASH_NON_CODE = /"""[\s\S]*?"""|'''[\s\S]*?'''|#[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g;
 
+const JSX_TEXT_STOPS_BEFORE_TRAILING_COMMENT = String.raw`(?!\s\/[/*])`;
+const JSX_TEXT_CHARACTER_KEEPING_BACKTICKS_FOR_TEMPLATES = String.raw`[^<>{}\`\n]`;
 /**
- * Text between JSX tags on one line, such as `Don't panic` in `<p>Don't panic</p>` or ` don't` in
- * `<p>{name} don't</p>`, so its quotes and slashes are not read as strings or comments. Text inside a pair of matching
- * tags always counts. Otherwise an opening tag never follows a name or a closing bracket, where a generic such as
- * `Promise<T>` does, and the text ends at a tag or a `{`. Between the tag and the text there may be up to
- * JSX_EXPRESSIONS_MAX `{expression}` groups without nested braces, each with text before it; the caps keep a long line
- * of code from making every position scan back to the line start. The text stops before a ` //` comment, and a
- * backtick stays, so template literals still pair.
+ * JSX text on one line, such as `Don't panic` in `<p>Don't panic</p>`, so its quotes are not read as strings; a tag
+ * after a name or `>` is a generic such as `Promise<T>`, and JSX_EXPRESSIONS_MAX caps the scan back to the line start.
  */
-const JSX_TEXT_RUN = String.raw`(?:(?!\s\/[/*])[^<>{}\`\n])+`;
+const JSX_TEXT_RUN = `(?:${JSX_TEXT_STOPS_BEFORE_TRAILING_COMMENT}${JSX_TEXT_CHARACTER_KEEPING_BACKTICKS_FOR_TEMPLATES})+`;
 const JSX_EXPRESSIONS_MAX = 8;
 const JSX_SPAN_MAX_CHARACTERS = 200;
 const JSX_TEXT_THEN_EXPRESSIONS = String.raw`(?:[^<>{}\n]{0,${JSX_SPAN_MAX_CHARACTERS}}\{[^{}\n]{0,${JSX_SPAN_MAX_CHARACTERS}}\}){0,${JSX_EXPRESSIONS_MAX}}`;
@@ -79,6 +87,8 @@ const NON_CODE_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = {
   '//': new RegExp(`${JSX_TEXT_IN_TAG_PAIR}|${SLASH_NON_CODE.source}`, 'gm'),
   '#': HASH_NON_CODE,
 };
+const TRIPLE_QUOTED = /^[rRuUbB]?("""|''')/;
+
 const IMPORTS_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = {
   '//': /^[ \t]*import\b(?:[^;{}\n]*\{[^}]*\})?[^;\n]*;?/gm,
   '#': /^[ \t]*(?:from\s+\S+\s+)?import\b(?:[^\n(]*\([^)]*\))?[^\n]*/gm,
@@ -97,6 +107,13 @@ function commentRangesOf(content: string, marker: CommentMarker): TextSpan[] {
     .map(match => ({ start: match.index, end: match.index + match[0].length }));
 }
 
+/** Start and end offsets of each triple-quoted string, which includes every docstring; a triple quote inside a comment or another string is not one. */
+function tripleQuotedRangesOf(content: string): TextSpan[] {
+  return [...content.matchAll(HASH_NON_CODE)]
+    .filter(([text]) => TRIPLE_QUOTED.test(text))
+    .map(match => ({ start: match.index, end: match.index + match[0].length }));
+}
+
 /** The index of the last line of the block indented deeper than `headerIndent` that starts after `headerIndex`. */
 function indentedBlockEndIndex(codeLines: string[], headerIndex: number, headerIndent: number): number {
   let lastBodyIndex = headerIndex;
@@ -109,12 +126,8 @@ function indentedBlockEndIndex(codeLines: string[], headerIndex: number, headerI
   return lastBodyIndex;
 }
 
-const TRIPLE_QUOTED = /^[rRuUbB]?("""|''')/;
-
 /**
- * Replaces one-line strings, template literals, regex literals and JSX text with spaces, so a comment marker inside
- * one is not read as a comment. Triple-quoted strings stay, because the comment checks judge docstrings. Line and
- * column positions are preserved.
+ * Keeps line and column positions, and keeps triple-quoted strings, because the comment checks judge docstrings.
  */
 function blankStringLiterals(content: string, marker: CommentMarker): string {
   const nonCode = LITERAL_OR_COMMENT_BY_MARKER[marker];
@@ -133,11 +146,18 @@ function stripNonCode(content: string, marker: CommentMarker): string {
   return content.replace(nonCode, blankOut).replace(imports, blankOut);
 }
 
-export type { CommentMarker, ParsedMarker, TextSpan };
+function lineNumberAt(content: string, offset: number): number {
+  return content.slice(0, offset).split('\n').length;
+}
+
+export type { CommentMarker, DocstringStyle, ParsedMarker, TextSpan };
 
 export {
   commentMarkerFor,
+  docstringStyleFor,
   isTestFile,
+  lineNumberAt,
+  tripleQuotedRangesOf,
   stripNonCode,
   blankStringLiterals,
   commentRangesOf,
