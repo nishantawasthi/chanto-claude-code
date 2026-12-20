@@ -23,8 +23,8 @@ import type { CommentMarker } from '../checks/source-text.ts';
 import type { CodeHit } from '../checks/code-spans.ts';
 import type { HookPayload, TextEdit, ToolInput } from './hook-input.ts';
 
-type Snippet = { content: string, firstLine: number | null };
-type SnippetContext = { filePath: string, marker: CommentMarker, existingLines: Set<string> };
+type Snippet = { content: string, firstLine: number | null, lineAfter: string };
+type SnippetContext = { filePath: string, marker: CommentMarker, existingLines: Set<string>, existingContent: string };
 
 const VIOLATION_CATEGORIES = ['comments', 'docstrings', 'names', 'walls', 'density', 'errors', 'comment length', 'doc links', 'docstring sections', 'effects', 'yes/no as text', 'tests', 'queries'] as const;
 type ViolationCategory = typeof VIOLATION_CATEGORIES[number];
@@ -62,7 +62,8 @@ const INSTRUCTIONS: Record<ViolationCategory, string> = {
     'the record ids and the cause (never personal data or secrets), or add a comment on or above the handler ' +
     'saying why ignoring it is correct. A comment that only says the error is ignored is not a reason.',
   'comment length': 'A comment is one line that says why. Keep that line, move the rest into names or smaller ' +
-    'functions, and put explanations, history and links in the commit, the pull request or the decisions doc.',
+    'functions, and put explanations, history and links in the commit, the pull request or the decisions doc. ' +
+    'A Rust // SAFETY: note or a shell # Usage: header fits on one line or moves to the README or docs.',
   'doc links': 'Move each link to a spec, a ticket, a design doc or a docs file into the commit message, the pull ' +
     'request or the decisions doc. The link to an outside bug that a workaround waits on stays.',
   'docstring sections': 'Delete these sections: the type hints already carry the parameters and the return value. ' +
@@ -76,7 +77,8 @@ const INSTRUCTIONS: Record<ViolationCategory, string> = {
     'wait for the condition itself. Name each test for the behaviour it checks, such as ' +
     'test_refund_is_denied_after_three_attempts, never a number.',
   queries: 'Load related rows in one query with select_related or prefetch_related, write many rows with ' +
-    'bulk_create, bulk_update or one update(), and count or test with count() and exists().',
+    'bulk_create, bulk_update or one update(), and count or test with count() and exists(). When a per-row save() ' +
+    'is needed for signals or a custom save(), keep it and say why in a one-line comment.',
 };
 
 function firstLineOf(existingContent: string, oldString?: string): number | null {
@@ -84,14 +86,26 @@ function firstLineOf(existingContent: string, oldString?: string): number | null
   return offset < 0 ? null : existingContent.slice(0, offset).split('\n').length;
 }
 
+function lineAfterEditOf(existingContent: string, oldString?: string): string {
+  const offset = oldString ? existingContent.indexOf(oldString) : -1;
+  if (offset < 0 || !oldString) return '';
+
+  const linesAfter = existingContent.slice(offset + oldString.length).split('\n');
+  return linesAfter[oldString.endsWith('\n') ? 0 : 1] ?? '';
+}
+
 function snippetsOf(toolName: string, toolInput: ToolInput, existingContent: string): Snippet[] {
   if (toolName === 'Edit' || toolName === 'MultiEdit') {
     const edits: TextEdit[] = toolName === 'Edit' ? [toolInput] : toolInput.edits || [];
-    return edits.map(edit => ({ content: edit.new_string || '', firstLine: firstLineOf(existingContent, edit.old_string) }));
+    return edits.map(edit => ({
+      content: edit.new_string || '',
+      firstLine: firstLineOf(existingContent, edit.old_string),
+      lineAfter: lineAfterEditOf(existingContent, edit.old_string),
+    }));
   }
 
   const firstLine = toolName === 'Write' ? 1 : null;
-  return newContentOf(toolName, toolInput).map(content => ({ content, firstLine }));
+  return newContentOf(toolName, toolInput).map(content => ({ content, firstLine, lineAfter: '' }));
 }
 
 function lineLabel(snippet: Snippet, line: number): string {
@@ -110,15 +124,15 @@ function existingContextOf(filePath: string, existingContent: string, marker: Co
   return { existingLines, existingNames: new Set(existingBadNames) };
 }
 
-function addPatternViolations(violations: Violations, snippet: Snippet, { filePath, marker, existingLines }: SnippetContext): void {
+function addPatternViolations(violations: Violations, snippet: Snippet, { filePath, marker, existingLines, existingContent }: SnippetContext): void {
   const labelled = (hits: CodeHit[]) => hits.map(hit => `${lineLabel(snippet, hit.line)}: ${hit.text}`);
 
-  if (checksEffects(filePath)) violations.effects.push(...labelled(findEffectMisuse(snippet.content, { existingLines })));
+  if (checksEffects(filePath)) violations.effects.push(...labelled(findEffectMisuse(snippet.content, { existingLines, isTest: isTestFile(filePath) })));
   violations['yes/no as text'].push(...labelled(findTextBooleans(snippet.content, marker, filePath, { existingLines })));
-  if (checksTestShape(filePath, marker)) violations.tests.push(...labelled(findTestShapeProblems(snippet.content, marker, { existingLines })));
-  if (checksQueries(filePath)) violations.queries.push(...labelled(findQueryMisuse(snippet.content, { existingLines })));
+  if (checksTestShape(filePath, marker)) violations.tests.push(...labelled(findTestShapeProblems(snippet.content, marker, { existingLines, existingContent })));
+  if (checksQueries(filePath)) violations.queries.push(...labelled(findQueryMisuse(snippet.content, { existingLines, existingContent })));
   violations['doc links'].push(...labelled(findDocLinks(snippet.content, marker, { existingLines, originRepo: originRepoOf(filePath) })));
-  violations['comment length'].push(...findLongComments(snippet.content, filePath, { existingLines })
+  violations['comment length'].push(...findLongComments(snippet.content, filePath, { existingLines, lineAfterSnippet: snippet.lineAfter })
     .map(comment => `${lineLabel(snippet, comment.line)}: ${comment.textLineCount} lines`));
 }
 
@@ -168,7 +182,7 @@ function findViolations(filePath: string, snippets: Snippet[], existingContent: 
       violations.errors.push(`${lineLabel(snippet, hit.line)}: ${hit.text}`);
     }
 
-    addPatternViolations(violations, snippet, { filePath, marker, existingLines });
+    addPatternViolations(violations, snippet, { filePath, marker, existingLines, existingContent });
   }
   return violations;
 }
@@ -240,7 +254,7 @@ function scanFiles(filePaths: string[]): number {
 
   for (const filePath of filePaths) {
     const content = readExisting(filePath);
-    const violations = findViolations(path.resolve(filePath), [{ content, firstLine: 1 }], '');
+    const violations = findViolations(path.resolve(filePath), [{ content, firstLine: 1, lineAfter: '' }], '');
     for (const category of VIOLATION_CATEGORIES) report(filePath, category, violations[category]);
 
     const sizeHits = findOversized(path.resolve(filePath), content)

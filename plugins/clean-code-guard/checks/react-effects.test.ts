@@ -26,7 +26,8 @@ const requestsInEffects = [
   ['nuxt fetch', "$fetch('/api/profile').then(setProfile);"],
   ['ky', "ky.get('/api/profile').json().then(setProfile);"],
   ['xhr', 'const request = new XMLHttpRequest();'],
-  ['request method', "transport.request({ url: '/api/profile' });"],
+  ['request method on a client', "client.request({ url: '/api/profile' });"],
+  ['octokit request', "octokit.request('GET /user');"],
   ['api client', "api.get('/profile').then(setProfile);"],
   ['http client', "httpClient.post('/visits', { id });"],
 ];
@@ -43,6 +44,7 @@ const allowedEffects = [
   ['arrow hook', 'const useInterval = (callback, delayMs) => {\n  useEffect(() => {\n    const timer = setInterval(callback, delayMs);\n    return () => clearInterval(timer);\n  }, [callback, delayMs]);\n};'],
   ['no enclosing named function', 'useEffect(() => {\n  window.scrollTo(0, 0);\n}, []);'],
   ['refetch from the query library', 'function useLiveProfile(query) {\n  useEffect(() => {\n    const timer = setInterval(() => query.refetch(), 5000);\n    return () => clearInterval(timer);\n  }, [query]);\n}'],
+  ['web lock request', "function useExclusiveSync(name) {\n  useEffect(() => {\n    navigator.locks.request(name, () => sync());\n  }, [name]);\n}"],
   ['screen wake lock', "function useWakeLock() {\n  useEffect(() => {\n    navigator.wakeLock.request('screen');\n  }, []);\n}"],
   ['effect event hook in a component', 'function Chat() {\n  const onConnected = useEffectEvent(() => notify());\n  return null;\n}'],
   ['effect named in jsx text', 'function Help() {\n  return <p>Never call useEffect(fetch) in a component</p>;\n}'],
@@ -60,6 +62,16 @@ test('skips an effect line that was already in the file', () => {
   const content = 'function Profile() {\n  useEffect(() => track(), []);\n  return null;\n}';
   const existingLines = new Set(['useEffect(() => track(), []);']);
   assert.deepStrictEqual(findEffectMisuse(content, { existingLines }), []);
+});
+
+test('allows an effect in a harness component of a test file', () => {
+  const content = 'function Harness() {\n  useEffect(() => track(), []);\n  return null;\n}';
+  assert.deepStrictEqual(findEffectMisuse(content, { isTest: true }), []);
+});
+
+test('flags a request in an effect of a test file', () => {
+  const content = "function Harness() {\n  useEffect(() => {\n    fetch('/api/profile');\n  }, []);\n  return null;\n}";
+  assert.deepStrictEqual(findEffectMisuse(content, { isTest: true }).map(hit => hit.line), [3]);
 });
 
 test('checks script files only', () => {

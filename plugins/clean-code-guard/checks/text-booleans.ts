@@ -12,17 +12,13 @@ const YES_NO_PAIRS = new Set(['yes/no', 'y/n', 'true/false', 'on/off', 'はい/�
 
 const LITERAL_MARK = '\x01';
 const LITERAL = String.raw`\x01`;
-const UNION = new RegExp(String.raw`(?:\|\s*)?${LITERAL}(?:\s*\|\s*${LITERAL})+`, 'g');
-const LIST = new RegExp(String.raw`[[(]\s*${LITERAL}(?:\s*,\s*${LITERAL})+\s*,?\s*[\])]`, 'g');
+const LIST = new RegExp(String.raw`[[(]\s*${LITERAL}(?:\s*,\s*${LITERAL})+\s*(?:,\s*)?[\])]`, 'g');
 const PAIR = String.raw`[[(]\s*${LITERAL}\s*,\s*${LITERAL}\s*[\])]`;
-const PAIR_LIST = new RegExp(String.raw`[[(]\s*${PAIR}(?:\s*,\s*${PAIR})+\s*,?\s*[\])]`, 'g');
+const PAIR_LIST = new RegExp(String.raw`[[(]\s*${PAIR}(?:\s*,\s*${PAIR})+\s*(?:,\s*)?[\])]`, 'g');
 const SQL_VALUE_LIST = /\b(?:IN|ENUM)\s*\(\s*'[^'\n]*'(?:\s*,\s*'[^'\n]*')+\s*\)/gi;
 const SQL_VALUE = /'([^'\n]*)'/g;
 
-const OPERAND_BEFORE_PIPE = /(?:^|[=:(<,[])$/;
-const CALL_BEFORE_PAREN = /[\w$)\]]\s*$/;
-const PYTHON_MEMBERSHIP_TEST = /\bin\s*$/;
-const SCRIPT_MEMBERSHIP_TEST = /^\s*\.\s*(?:includes|indexOf)\s*\(/;
+const CHOICES_ARGUMENT = /\bchoices\s*=\s*$/;
 const CHOICES_CLASS = /^([ \t]*)class\s+\w+\s*\(([^)]*)\)\s*:/;
 const CHOICES_BASE = /Choices\b|Enum\b/;
 const CHOICES_MEMBER = /^[ \t]+([A-Z][A-Z0-9_]*)\s*=\s*(\S?)/;
@@ -61,30 +57,17 @@ function literalValuesIn({ valueAt }: LiteralSkeleton, start: number, text: stri
   return [...text.matchAll(new RegExp(LITERAL, 'g'))].map(mark => valueAt.get(start + (mark.index ?? 0)) ?? '');
 }
 
-function isWholeUnion(skeleton: string, start: number, end: number): boolean {
-  const before = skeleton.slice(0, start).trimEnd();
-  const isAfterMember = skeleton[start] === '|' && !OPERAND_BEFORE_PIPE.test(before);
-  return !isAfterMember && !skeleton.slice(end).trimStart().startsWith('|');
-}
-
-function isCodeList(skeleton: string, start: number, end: number, marker: CommentMarker): boolean {
-  const before = skeleton.slice(0, start);
-  if (skeleton[start] === '(' && CALL_BEFORE_PAREN.test(before)) return false;
-  if (marker === '#') return !PYTHON_MEMBERSHIP_TEST.test(before);
-  return !SCRIPT_MEMBERSHIP_TEST.test(skeleton.slice(end));
-}
-
-function inlineGroupsOf(literals: LiteralSkeleton, marker: CommentMarker): LiteralGroup[] {
+/** Django `choices=` as plain values, or as (value, label) pairs whose values are read. */
+function choicesArgumentGroupsOf(literals: LiteralSkeleton): LiteralGroup[] {
   const { skeleton } = literals;
   const groupOf = (match: RegExpMatchArray) => {
     const start = match.index ?? 0;
     return { start, end: start + match[0].length, values: literalValuesIn(literals, start, match[0]) };
   };
-  const unions = [...skeleton.matchAll(UNION)].map(groupOf).filter(({ start, end }) => isWholeUnion(skeleton, start, end));
-  const lists = [...skeleton.matchAll(LIST)].map(groupOf).filter(({ start, end }) => isCodeList(skeleton, start, end, marker));
-  const choicePairs = [...skeleton.matchAll(PAIR_LIST)].map(groupOf)
+  const plainLists = [...skeleton.matchAll(LIST)].map(groupOf).filter(({ start }) => CHOICES_ARGUMENT.test(skeleton.slice(0, start)));
+  const pairLists = [...skeleton.matchAll(PAIR_LIST)].map(groupOf)
     .map(group => ({ ...group, values: group.values.filter((_, index) => index % 2 === 0) }));
-  return [...unions, ...lists, ...choicePairs];
+  return [...plainLists, ...pairLists];
 }
 
 /** A member without a string value, such as `YES = 1`, counts by its name. */
@@ -134,19 +117,20 @@ function sqlGroupsOf(sql: string, offset: number): LiteralGroup[] {
   }));
 }
 
-function groupsOf(content: string, marker: CommentMarker, filePath: string): LiteralGroup[] {
+function groupsOf(content: string, marker: CommentMarker): LiteralGroup[] {
   if (marker === '--') return sqlGroupsOf(content, 0);
+  if (marker !== '#') return [];
 
   const literals = skeletonOf(content, marker);
-  const sqlInStrings = isTestFile(filePath) ? [] : stringLiteralRangesOf(content, marker)
-    .flatMap(({ start, end }) => sqlGroupsOf(content.slice(start, end), start));
-  const choicesClasses = marker === '#' ? choicesClassGroupsOf(literals) : [];
-  return [...inlineGroupsOf(literals, marker), ...choicesClasses, ...sqlInStrings];
+  const sqlInStrings = stringLiteralRangesOf(content, marker).flatMap(({ start, end }) => sqlGroupsOf(content.slice(start, end), start));
+  return [...choicesArgumentGroupsOf(literals), ...choicesClassGroupsOf(literals), ...sqlInStrings];
 }
 
-/** Skips groups whose lines all appear in `existingLines`; SQL inside strings is read outside test files only. */
+/** Reads Python and SQL files outside tests; skips groups whose lines all appear in `existingLines`. */
 function findTextBooleans(content: string, marker: CommentMarker, filePath: string, { existingLines = new Set<string>() } = {}): CodeHit[] {
-  const hits = groupsOf(content, marker, filePath)
+  if (isTestFile(filePath)) return [];
+
+  const hits = groupsOf(content, marker)
     .filter(group => isYesNoPair(group.values))
     .map(({ start, end }) => ({ startLine: lineNumberAt(content, start), endLine: lineNumberAt(content, end) }))
     .filter(({ startLine, endLine }) => !isPreexisting(content, startLine, endLine, existingLines))

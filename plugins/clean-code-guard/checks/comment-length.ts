@@ -11,8 +11,8 @@ const MAX_COMMENT_TEXT_LINES = 1;
 const HAS_TEXT = /[\p{L}\p{N}]/u;
 const DOC_COMMENT_OPENER = /^(\/\*\*(?!\/)|\/\/[/!]|--\s?\||---)/;
 const DECLARATION_AFTER_DOC_COMMENT: Record<string, RegExp> = {
-  '.go': /^(func|type|var|const|package)\b/,
-  '.rb': /^(def|class|module|attr_\w+)\b/,
+  '.go': /^(?:(?:func|type|var|const|package)\b|[A-Z]\w*(?:\s+(?!:=)[\w*[(]|\s*=)|[A-Z]\w*\(.*\)\s+[\w*[(])/,
+  '.rb': /^(?:def|class|module|attr_\w+)\b|^[A-Z]\w*\s*=/,
 };
 
 function commentRunsOf(blocks: CommentBlock[]): CommentRun[] {
@@ -30,12 +30,17 @@ function commentRunsOf(blocks: CommentBlock[]): CommentRun[] {
   return runs;
 }
 
-function isDocComment(run: CommentRun, contentLines: string[], filePath: string): boolean {
+function lineAfterRun(run: CommentRun, contentLines: string[], lineAfterSnippet: string): string {
+  const nextIndex = run.firstLine - 1 + run.lines.length;
+  const endsSnippet = nextIndex >= contentLines.length || (nextIndex === contentLines.length - 1 && contentLines[nextIndex] === '');
+  return endsSnippet ? lineAfterSnippet : contentLines[nextIndex];
+}
+
+function isDocComment(run: CommentRun, contentLines: string[], filePath: string, lineAfterSnippet: string): boolean {
   if (DOC_COMMENT_OPENER.test(run.lines[0].trim())) return true;
 
   const declaration = DECLARATION_AFTER_DOC_COMMENT[path.extname(filePath).toLowerCase()];
-  const nextLine = contentLines[run.firstLine - 1 + run.lines.length] ?? '';
-  return declaration !== undefined && declaration.test(nextLine.trim());
+  return declaration !== undefined && declaration.test(lineAfterRun(run, contentLines, lineAfterSnippet).trim());
 }
 
 function isExempt(run: CommentRun, contentLines: string[], existingLines: Set<string>): boolean {
@@ -46,14 +51,14 @@ function isExempt(run: CommentRun, contentLines: string[], existingLines: Set<st
 }
 
 /** Comments that run past one line of text, each reported once at its first line; docstrings belong to the docstring check. */
-function findLongComments(content: string, filePath: string, { existingLines = new Set<string>() } = {}): LongComment[] {
+function findLongComments(content: string, filePath: string, { existingLines = new Set<string>(), lineAfterSnippet = '' } = {}): LongComment[] {
   const marker = commentMarkerFor(filePath);
   if (!marker) return [];
 
   const contentLines = content.split('\n');
   return commentRunsOf(commentBlocksOf(content, marker))
     .map(run => ({ run, textLineCount: run.lines.filter(line => HAS_TEXT.test(line)).length }))
-    .filter(({ run, textLineCount }) => textLineCount > MAX_COMMENT_TEXT_LINES && !isDocComment(run, contentLines, filePath))
+    .filter(({ run, textLineCount }) => textLineCount > MAX_COMMENT_TEXT_LINES && !isDocComment(run, contentLines, filePath, lineAfterSnippet))
     .filter(({ run }) => !isExempt(run, contentLines, existingLines))
     .map(({ run, textLineCount }) => ({ line: run.firstLine, textLineCount }));
 }

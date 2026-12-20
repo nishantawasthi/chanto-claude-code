@@ -68,6 +68,7 @@ test('flags jsdoc brace types in every typescript extension', () => {
 });
 
 const allowedJsdoc = [
+  ['returns with an inline link tag', 'ledger.ts', jsdocFunctionWith('@returns {@link Session} for the signed-in user.')],
   ['param without a type', 'ledger.ts', jsdocFunctionWith('@param orgId the organisation whose invoices are totalled')],
   ['returns without a type', 'ledger.ts', jsdocFunctionWith('@returns the total of open invoices only')],
   ['throws with a type', 'ledger.ts', jsdocFunctionWith('@throws {RangeError} when the month is in the future')],

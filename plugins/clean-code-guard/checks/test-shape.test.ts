@@ -23,12 +23,17 @@ for (const [shape, marker, content] of realWaits) {
 }
 
 const numberedNames: [string, CommentMarker, string][] = [
-  ['python name ending in a number', '#', 'def test_refund_2(self):\n    assert refund()'],
   ['python name that is only a number', '#', 'def test_2():\n    assert refund()'],
-  ['word and number', '//', "it('refund 2', () => {});"],
+  ['python case number', '#', 'def test_case_2():\n    assert refund()'],
+  ['python it number', '#', 'def test_it_3():\n    assert refund()'],
+  ['word and number', '//', "it('test 1', () => {});"],
+  ['spec number', '//', "it('spec 3', () => {});"],
+  ['it number', '//', "it('it 2', () => {});"],
+  ['scenario number', '//', "it('scenario 4', () => {});"],
+  ['example number', '//', "it('example 5', () => {});"],
   ['word glued to a number', '//', 'test("case1", () => {});'],
   ['numbered describe', '//', "describe('test 3', () => {});"],
-  ['numbered focused test', '//', "test.only('refund 2', () => {});"],
+  ['numbered focused test', '//', "test.only('case 2', () => {});"],
 ];
 
 for (const [shape, marker, content] of numberedNames) {
@@ -50,7 +55,16 @@ const allowedTests: [string, CommentMarker, string][] = [
   ['python name ending in an exit code', '#', 'def test_exits_with_1():\n    assert exits()'],
   ['an msw delay that never ends', '//', "test('shows the spinner', async () => {\n  await delay('infinite');\n  await delay();\n});"],
   ['a title with a number in a sentence', '//', "it('returns 404 for a missing order', () => {});\ntest('handles 2 refunds', () => {});"],
-  ['a numbered title inside a string', '//', 'const source = "it(\'refund 2\', () => {})";'],
+  ['a numbered title inside a string', '//', 'const source = "it(\'test 2\', () => {})";'],
+  ['python name ending in a number alone', '#', 'def test_refund_2(self):\n    assert refund()'],
+  ['python exit code', '#', 'def test_exit_code_1():\n    assert exits()'],
+  ['python n plus 1', '#', 'def test_no_n_plus_1():\n    assert queries()'],
+  ['python divide by zero', '#', 'def test_divide_by_0():\n    assert divides()'],
+  ['python encoding', '#', 'def test_parse_utf_8():\n    assert parses()'],
+  ['python different stems with numbers', '#', 'def test_exit_code_1():\n    assert exits()\n\ndef test_parse_utf_8():\n    assert parses()'],
+  ['a describe named for an encoding', '//', "describe('base64', () => {});"],
+  ['a describe named for a service', '//', "describe('S3', () => {});"],
+  ['a title with a status code', '//', "it('returns 404', () => {});"],
 ];
 
 for (const [shape, marker, content] of allowedTests) {
@@ -65,7 +79,22 @@ test('skips fake timers set up in lines already in the file', () => {
 });
 
 test('skips a hit line that was already in the file', () => {
-  assert.deepStrictEqual(findTestShapeProblems("it('refund 2', () => {});", '//', { existingLines: new Set(["it('refund 2', () => {});"]) }), []);
+  assert.deepStrictEqual(findTestShapeProblems("it('test 2', () => {});", '//', { existingLines: new Set(["it('test 2', () => {});"]) }), []);
+});
+
+test('flags a python test numbered as a copy of another test in the write', () => {
+  const content = 'def test_refund():\n    assert refund()\n\ndef test_refund_2():\n    assert refund()';
+  assert.deepStrictEqual(hitLinesOf(content, '#'), [4]);
+});
+
+test('flags a python test numbered as a copy of a test already in the file', () => {
+  const existingContent = 'def test_refund():\n    assert refund()';
+  assert.deepStrictEqual(findTestShapeProblems('def test_refund_2():\n    assert refund()', '#', { existingContent }).map(hit => hit.line), [1]);
+});
+
+test('flags python tests numbered against each other', () => {
+  const content = 'def test_refund_1():\n    assert refund()\n\ndef test_refund_2():\n    assert refund()';
+  assert.deepStrictEqual(hitLinesOf(content, '#'), [1, 4]);
 });
 
 test('checks test files only', () => {

@@ -22,7 +22,7 @@ const REQUEST_CALL = new RegExp([
   String.raw`(?<![\w$])\$fetch\s*\(`,
   String.raw`(?<![\w$.])ky(?:\.\w+)?\s*\(`,
   String.raw`\bnew\s+XMLHttpRequest\b`,
-  String.raw`(?<!\bwakeLock)\.request\s*\(`,
+  String.raw`\b(?:api|client|http|httpClient|axios|octokit|ky)\s*\.\s*request\s*\(`,
   String.raw`\b(?:api|client|http|httpClient)\s*\.\s*(?:get|post|put|patch|delete)\s*\(`,
 ].join('|'), 'g');
 
@@ -55,7 +55,7 @@ function enclosingFunctionName(functions: NamedFunction[], offset: number): stri
   return innermost ? innermost.name : null;
 }
 
-function effectCallHits(content: string, code: string, effectCall: RegExpMatchArray, functions: NamedFunction[]): CodeHit[] {
+function effectCallHits(content: string, code: string, effectCall: RegExpMatchArray, { functions, isTest }: { functions: NamedFunction[], isTest: boolean }): CodeHit[] {
   const callStart = effectCall.index ?? 0;
   const openIndex = callStart + effectCall[0].length - 1;
   const closeIndex = closingIndexOf(code, openIndex);
@@ -63,7 +63,7 @@ function effectCallHits(content: string, code: string, effectCall: RegExpMatchAr
   const ownerName = enclosingFunctionName(functions, callStart);
   const hits: CodeHit[] = [];
 
-  if (ownerName && !HOOK_NAME.test(ownerName)) hits.push(hitAt(content, callStart, `${effectName} in ${ownerName}, which is not a hook`));
+  if (ownerName && !isTest && !HOOK_NAME.test(ownerName)) hits.push(hitAt(content, callStart, `${effectName} in ${ownerName}, which is not a hook`));
 
   const callArguments = code.slice(openIndex, closeIndex < 0 ? code.length : closeIndex);
   for (const request of callArguments.matchAll(REQUEST_CALL)) {
@@ -72,11 +72,11 @@ function effectCallHits(content: string, code: string, effectCall: RegExpMatchAr
   return hits;
 }
 
-/** Skips an effect whose enclosing named function is not in the text, and hits on lines in `existingLines`. */
-function findEffectMisuse(content: string, { existingLines = new Set<string>() } = {}): CodeHit[] {
+/** Skips an effect whose enclosing named function is not in the text, hits on lines in `existingLines`, and, in a test file, the not-in-a-hook hit. */
+function findEffectMisuse(content: string, { existingLines = new Set<string>(), isTest = false } = {}): CodeHit[] {
   const code = stripNonCode(content, '//');
   const functions = namedFunctionsOf(code);
-  const hits = [...code.matchAll(EFFECT_CALL)].flatMap(effectCall => effectCallHits(content, code, effectCall, functions));
+  const hits = [...code.matchAll(EFFECT_CALL)].flatMap(effectCall => effectCallHits(content, code, effectCall, { functions, isTest }));
   return uniqueByLine(hits.filter(hit => !isPreexisting(content, hit.line, hit.line, existingLines)));
 }
 

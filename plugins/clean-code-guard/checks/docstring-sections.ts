@@ -11,7 +11,7 @@ const SIGNATURE_SECTION_TITLES = 'Args|Arguments|Parameters|Params|Returns|Retur
 const GOOGLE_SECTION_HEADER = new RegExp(`^(${SIGNATURE_SECTION_TITLES}):$`);
 const NUMPY_SECTION_TITLE = new RegExp(`^(${SIGNATURE_SECTION_TITLES})$`);
 const NUMPY_SECTION_UNDERLINE = /^-{3,}$/;
-const JSDOC_BRACE_TYPED_TAG = /@(?:param|arg|argument|returns?)\s*\{[^}]*\}?/g;
+const JSDOC_BRACE_TYPED_TAG = /@(?:param|arg|argument|returns?)\s*\{(?!@)[^}]*\}?/g;
 
 function pythonSignatureSectionsOf(textLines: string[]): string[] {
   return textLines.filter((textLine, index) => {

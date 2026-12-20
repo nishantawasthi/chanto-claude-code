@@ -10,6 +10,10 @@ const docLinks = [
   ['docs folder path', '// See docs/decisions.md\nrun();'],
   ['relative docs folder path', '// Spec in ../docs/specs/billing.md\nrun();'],
   ['markdown file', '// Rules in SKILL.md\nrun();'],
+  ['markdown file after see', '// see CONTRIBUTING.md\nrun();'],
+  ['markdown file with a date in parentheses', '// Tax rounds down (decisions.md, 2026-12-17)\nrun();'],
+  ['markdown file with a section in parentheses', '// Tax rounds down (billing.md section 3)\nrun();'],
+  ['jira link with no bug note', '// https://jira.mongodb.org/browse/SERVER-12345\nrun();'],
   ['trailing comment', 'run(); // see docs/billing.md'],
   ['jsdoc see tag', '/**\n * Integer cents.\n * @see docs/billing.md\n */\nfunction total() {}'],
   ['jira cloud', '// https://acme.atlassian.net/browse/PAY-12\nrun();'],
@@ -50,6 +54,11 @@ test('reports the line of the link with its text', () => {
 });
 
 const allowedLinks = [
+  ['readme as the subject of a sentence', '// README.md is required by the plugin directory, so an empty one still counts as zero.\nrun();'],
+  ['docs url path in a sentence', '// The gateway serves /docs/ without a session.\nrun();'],
+  ['jira link of a driver workaround', '// Workaround for https://jira.mongodb.org/browse/SERVER-12345 until the driver is fixed.\nrun();'],
+  ['atlassian link of an upstream bug', '// Upstream bug in the ORM, https://hibernate.atlassian.net/browse/HHH-1234\nrun();'],
+  ['tracker link on the line after a workaround note', '// Safari 17 drops Set-Cookie on a 302, workaround:\n// https://jira.example.org/browse/WEB-1\nrun();'],
   ['issue in another repo', '// Node 22 drops the header, https://github.com/nodejs/node/issues/123\nrun();'],
   ['file in this repo on github', '// https://github.com/acme/shop/blob/main/README.md\nrun();'],
   ['standard', '// Retry-After may be a date, RFC 9110\nrun();'],

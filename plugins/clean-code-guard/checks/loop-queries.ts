@@ -7,7 +7,9 @@ type CodeSpan = { start: number, end: number };
 
 const FOR_STATEMENT = /^([ \t]*)(?:async\s+)?for\b/gm;
 const COMPREHENSION_FOR = /\bfor\b/g;
-const ROW_QUERY = /\.(?:save|delete)\s*\(|\b\w+\.objects\.\w+\s*\(/g;
+const MODEL_QUERY = /\b\w+\.objects\.\w+\s*\(/g;
+const ROW_WRITE = /\.(?:save|delete)\s*\(/g;
+const DJANGO_SIGN = /^\s*(?:from|import)\s+(?:django|rest_framework)\b|\.objects\./m;
 const NON_ORM_RECEIVER = /\b(?:cache|requests|redis|storage|default_storage|session|plt|fig)\s*$/;
 const LEN_OF_QUERYSET = /\blen\s*\(\s*(?:\w+\.objects\b|\w+_queryset\s*\))/g;
 const QUERYSET_TRUTH_TEST = /^[ \t]*(?:el)?if\s+(?:not\s+)?\w+\.objects\.(?:filter|exclude|all)\s*\(/gm;
@@ -62,8 +64,9 @@ function comprehensionElementSpans(code: string): CodeSpan[] {
     .filter(({ start }) => start >= 0);
 }
 
-function rowQueriesIn(content: string, code: string, { start, end }: CodeSpan): CodeHit[] {
-  return [...code.slice(start, end).matchAll(ROW_QUERY)]
+function rowQueriesIn(content: string, code: string, { start, end }: CodeSpan, isDjango: boolean): CodeHit[] {
+  const rowQuery = isDjango ? new RegExp(`${ROW_WRITE.source}|${MODEL_QUERY.source}`, 'g') : MODEL_QUERY;
+  return [...code.slice(start, end).matchAll(rowQuery)]
     .filter(query => !NON_ORM_RECEIVER.test(code.slice(0, start + (query.index ?? 0))))
     .map(query => hitAt(content, start + (query.index ?? 0), 'query in a loop'));
 }
@@ -77,11 +80,12 @@ function queryCountsAndTruthTests(content: string, code: string): CodeHit[] {
   return [...lengths, ...truthTests.map(match => hitAt(content, match.index ?? 0, 'queryset as a truth test'))];
 }
 
-/** Hits on lines in `existingLines` are skipped. */
-function findQueryMisuse(content: string, { existingLines = new Set<string>() } = {}): CodeHit[] {
+/** A bare `.save(` or `.delete(` counts only in a Django file, seen in the new text or the existing file; hits on lines in `existingLines` are skipped. */
+function findQueryMisuse(content: string, { existingLines = new Set<string>(), existingContent = '' } = {}): CodeHit[] {
   const code = stripNonCode(content, '#');
+  const isDjango = DJANGO_SIGN.test(content) || DJANGO_SIGN.test(existingContent);
   const loopSpans = [...forBodySpans(code), ...comprehensionElementSpans(code)];
-  const hits = [...loopSpans.flatMap(span => rowQueriesIn(content, code, span)), ...queryCountsAndTruthTests(content, code)];
+  const hits = [...loopSpans.flatMap(span => rowQueriesIn(content, code, span, isDjango)), ...queryCountsAndTruthTests(content, code)];
   return uniqueByLine(hits.filter(hit => !isPreexisting(content, hit.line, hit.line, existingLines)));
 }
 

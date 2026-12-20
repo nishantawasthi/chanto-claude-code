@@ -384,8 +384,8 @@ assertAllowed('python f-string', 'services.py', `def month_total_cents(org_id):\
 assertAllowed('python string after an if header', 'services.py', `if is_trial:\n${pythonDocstringOf(...threeProseLines)}`);
 assertAllowed('python string without a closer', 'services.py', `def month_total_cents(org_id):\n    """\n    ${threeProseLines.join('\n    ')}`);
 assertAllowed('docstring quotes in a shell script', 'run.sh', `f() {\n"""\n${threeProseLines.join('\n')}\n"""\n}`);
-assertAllowed('python docstring with a Raises section', 'services.py', `def month_total_cents(org_id):\n${pythonDocstringOf('Cents, rounded down per invoice.', '', 'Raises:', '    OrgNotFoundError: the organisation is gone.', '    LedgerClosedError: the month is closed.')}\n    return 1`);
-assertAllowed('python docstring with a Raises section', 'services.py', `def month_total_cents(org_id):\n${pythonDocstringOf('Cents, rounded down per invoice.', 'Raises:', '    KeyError: the organisation is unknown.', '    ValueError: the month is in the future.')}\n    return 1`);
+assertAllowed('python docstring with a Raises section after a blank line', 'services.py', `def month_total_cents(org_id):\n${pythonDocstringOf('Cents, rounded down per invoice.', '', 'Raises:', '    OrgNotFoundError: the organisation is gone.', '    LedgerClosedError: the month is closed.')}\n    return 1`);
+assertAllowed('python docstring with a Raises section right after the summary', 'services.py', `def month_total_cents(org_id):\n${pythonDocstringOf('Cents, rounded down per invoice.', 'Raises:', '    KeyError: the organisation is unknown.', '    ValueError: the month is in the future.')}\n    return 1`);
 assertAllowed('jsdoc with a wrapped param', 'a.ts', `${jsdocOf('Cents, rounded down per invoice.', '@param orgId the organisation whose invoices', '  are totalled, as its id', '  and nothing else')}\nexport function monthTotalCents(orgId: string) {}`);
 assertAllowed('license block', 'a.ts', `${jsdocOf('Copyright (c) 2026 Example Ltd.', 'All rights reserved.', 'Redistribution is allowed.')}\nexport {}`);
 assertAllowed('license tag block', 'a.ts', `${jsdocOf('@license', 'Example Ltd, all rights reserved.', 'Redistribution is allowed.')}\nexport {}`);
@@ -457,6 +457,28 @@ assert.strictEqual(run('Edit', { file_path: growingCommentFile, old_string: 'run
 assert.ok(
   run('Edit', { file_path: growingCommentFile, old_string: '// Totals are in cents', new_string: '// Totals are in cents\n// and rounded down' })?.includes('[comment length]'),
   'a comment that grows past one line is denied',
+);
+
+const goDocFile = path.join(scratchDirectory, 'serve.go');
+fs.writeFileSync(goDocFile, '// Serve listens.\nfunc Serve() {}\n');
+assert.strictEqual(
+  run('Edit', { file_path: goDocFile, old_string: '// Serve listens.', new_string: '// Serve listens on the address,\n// and blocks until it stops.' }),
+  null,
+  'an edit of a go doc comment reads the func line from the file',
+);
+
+const djangoFile = path.join(scratchDirectory, 'orders.py');
+fs.writeFileSync(djangoFile, 'from django.db import models\n\nTOTAL = 1\n');
+assert.ok(
+  run('Edit', { file_path: djangoFile, old_string: 'TOTAL = 1', new_string: 'for order in orders:\n    order.save()' })?.includes('[queries]'),
+  'a save in a loop is denied when the file on disk imports django',
+);
+
+const numberedTestFile = path.join(scratchDirectory, 'test_refunds.py');
+fs.writeFileSync(numberedTestFile, 'def test_refund():\n    assert refund()\n');
+assert.ok(
+  run('Edit', { file_path: numberedTestFile, old_string: '    assert refund()', new_string: '    assert refund()\n\ndef test_refund_2():\n    assert refund()' })?.includes('[tests]'),
+  'a test numbered as a copy of one on disk is denied',
 );
 
 const scanTarget = path.join(scratchDirectory, 'scan-target.ts');

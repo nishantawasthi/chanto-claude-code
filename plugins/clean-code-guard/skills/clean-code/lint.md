@@ -37,13 +37,13 @@ The hook checks these on every write, and `--scan` checks them on files already 
 | Names state what the value is | a shape name, such as `data` or `result`, or a `Data`, `Info`, `Object`, `Wrapper`, `Manager`, `Helper` or `Utils` suffix, in a declaration |
 | Code reads in paragraphs | 12 statements with no blank line |
 | A comment is one of four things | narration, changelog notes, banners, step markers, placeholders, a TODO with no owner or ticket, commented-out code, and an ordinary comment past one line |
-| Links to specs, tickets and docs leave comments | a `docs/` or `.md` path, a link to a ticket or doc tool, or a link to an issue or pull request of the file's own repo |
+| Links to specs, tickets and docs leave comments | a `docs/<file>` path, a `.md` name after see, per, in or from or in parentheses with a date or section, a link to a ticket or doc tool, or a link to an issue or pull request of the file's own repo; a tracker link in a comment that names a workaround or an upstream bug stays |
 | A docstring is one sentence of contract | more than two lines of prose, a Python `Args:` or `Returns:` section, a JSDoc `{Type}` in a TypeScript file |
 | `useEffect` lives in a named hook and never sends a request | `useEffect` or `useLayoutEffect` outside a function named `use...`, and a request inside an effect |
-| A yes or no fact is a boolean | a choice list, union, enum or SQL `IN` whose only values are a yes and no pair, such as `yes` and `no` or `はい` and `いいえ` |
-| A test name states the behaviour | a pytest name or test title that ends in a counting number, such as `test_refund_2`; a number that is a value, as in `test_calls_from_17_00` or `test_returns_404`, passes |
+| A yes or no fact is a boolean | a Django `choices` list or Choices class, or a SQL `ENUM` or `IN`, whose only values are a yes and no pair, such as `yes` and `no` or `はい` and `いいえ`; test files and lists, unions and constants in script code pass |
+| A test name states the behaviour | a pytest name that is only a counting word and number, such as `test_case_2`, or that copies another test's name with a number, such as `test_refund_2` beside `test_refund`; a test title such as `test 1` or `case2`; a number that is a value, as in `test_exit_code_1`, `describe('S3')` or `it('returns 404')`, passes |
 | No real waiting in tests | a sleep, a timer wait or Playwright's `waitForTimeout` in a test file |
-| No query in a loop | a Django `save()`, `delete()` or `.objects` query inside a loop or comprehension |
+| No query in a loop | a `.objects` query inside a loop or comprehension, and a `save()` or `delete()` there in a file that shows Django; keep a per-row `save()` that signals or a custom `save()` need, with a one-line comment saying why |
 | Count and check in the database | `len()` of a queryset, and `if X.objects.filter(...):` without `.exists()` |
 
 ## Checked by nothing

@@ -6,6 +6,7 @@ type CommentBlock = { firstLine: number, lines: string[], isAloneOnItsLine: bool
 
 const DASH_LITERAL_OR_COMMENT = /'(?:''|\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|--[^\n]*/g;
 const SHEBANG = /^#!/;
+const HEREDOC_OPENER = /<<[-~]?[ \t]*(['"]?)([A-Za-z_]\w*)\1/g;
 const ONLY_JSX_BRACE_BEFORE = /^\s*\{?\s*$/;
 const ONLY_JSX_BRACE_AFTER = /^\s*\}?\s*$/;
 
@@ -15,9 +16,23 @@ function dashCommentRangesOf(content: string): TextSpan[] {
     .map(match => ({ start: match.index, end: match.index + match[0].length }));
 }
 
+function heredocBodyRangesOf(content: string): TextSpan[] {
+  const bodies: TextSpan[] = [];
+
+  for (const opener of content.matchAll(HEREDOC_OPENER)) {
+    const bodyStart = content.indexOf('\n', opener.index) + 1;
+    const terminator = new RegExp(`^[ \\t]*${opener[2]}[ \\t]*$`, 'm').exec(content.slice(bodyStart));
+    if (bodyStart > 0 && terminator) bodies.push({ start: bodyStart, end: bodyStart + terminator.index });
+  }
+  return bodies;
+}
+
 function rangesOf(content: string, marker: CommentMarker): TextSpan[] {
   if (marker === '--') return dashCommentRangesOf(content);
-  return commentRangesOf(content, marker).filter(range => range.start > 0 || !SHEBANG.test(content));
+
+  const heredocBodies = marker === '#' ? heredocBodyRangesOf(content) : [];
+  const isInHeredoc = (range: TextSpan) => heredocBodies.some(body => range.start >= body.start && range.start < body.end);
+  return commentRangesOf(content, marker).filter(range => (range.start > 0 || !SHEBANG.test(content)) && !isInHeredoc(range));
 }
 
 function isAloneOnItsLine(content: string, range: TextSpan): boolean {
