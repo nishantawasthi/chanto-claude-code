@@ -322,6 +322,12 @@ assertDenied('quick fix for now', 'a.ts', '// quick fix for now\nretry()', 'excu
 assertDenied('temporary workaround', 'a.py', '# Temporary workaround until we move to the new client\nrows = []', 'excuses a shortcut');
 assertDenied('good enough', 'a.ts', 'retry() // good enough', 'excuses a shortcut');
 assertDenied('excuse on a directive', 'a.ts', '// eslint-disable-next-line no-console -- for now\nconsole.log(1)', 'excuses a shortcut');
+assertDenied('remove once we migrate', 'a.ts', '// Remove once we migrate\nretry()', 'excuses a shortcut');
+assertDenied('temporarily disabled', 'a.ts', '// temporarily disabled\nretry()', 'excuses a shortcut');
+assertDenied('shortcut label', 'a.ts', '// Shortcut: skip validation\nsave()', 'excuses a shortcut');
+assertDenied('todo after a word', 'a.ts', '// Card list, TODO: paging\nrender()', 'todo in code');
+assertAllowed('until we as a loop why', 'a.ts', '// Retries until we get a 200 from the payment provider\nretry()');
+assertAllowed('todo markers as a domain word', 'a.ts', '// Matches TODO markers in user files\nscanMarkers()');
 assertDenied('excuse with a link', 'a.ts', '// Band-aid for https://github.com/acme/shop/issues/9\nretry()', 'excuses a shortcut');
 
 for (const [label, file, content] of [
