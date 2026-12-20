@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-// SessionStart and SubagentStart inject the brief (SESSION-BRIEF.md, falling back to SKILL.md).
-// UserPromptSubmit injects a short reminder until the brief or the skill has reached the session.
-// Bypass for one session: CLEAN_CODE_GUARD=off claude
-// Claude Code fills in ${CLAUDE_PLUGIN_ROOT} only in a skill it loads itself, so this hook fills it in the brief.
 
 import fs from 'fs';
 import path from 'path';
@@ -13,6 +9,7 @@ const pluginRoot = path.join(import.meta.dirname, '..');
 const skillDirectory = path.join(pluginRoot, 'skills', 'clean-code');
 const briefPath = path.join(skillDirectory, 'SESSION-BRIEF.md');
 const skillPath = path.join(skillDirectory, 'SKILL.md');
+// Claude Code fills in ${CLAUDE_PLUGIN_ROOT} only in a skill it loads itself, so this hook fills it in the brief.
 const PLUGIN_ROOT_WITH_TAIL = /\$\{CLAUDE_PLUGIN_ROOT\}([^\s`"']*)/g;
 const BANNER = 'CLEAN-CODE ACTIVE: rules below apply to every line of code written or edited in this session.\n\n';
 // These agents read, search or judge and write no code, so the brief would only fill their context.

@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Always exits 0: a bug in this guard must never block real work.
-// Bypass for one session: CLEAN_CODE_GUARD=off claude. Comment checks only: CLEAN_CODE_GUARD=comments.
+// Always exits 0, so a guard bug never blocks work. CLEAN_CODE_GUARD=off skips it, =comments runs comment checks only.
 
 import path from 'path';
 import { commentMarkerFor, docstringStyleFor, isTestFile } from '../checks/source-text.ts';

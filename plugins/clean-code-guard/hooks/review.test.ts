@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Self-check for track.ts, review.ts, and the guard's skill-invoked check.
-// Run: node review.test.ts
+// Self-check for track.ts, review.ts and the guard's skill-invoked check. Run: node review.test.ts
 
 import assert from 'assert';
 import fs from 'fs';
