@@ -7,7 +7,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "node --test \"hooks/*.test.ts\" \"cut/*.test.ts\" \"store/*.test.ts\" \"report/*.test.ts\"",
+    "test": "node --test \"hooks/*.test.ts\" \"cut/*.test.ts\" \"store/*.test.ts\" \"report/*.test.ts\" \"notes/*.test.ts\"",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {

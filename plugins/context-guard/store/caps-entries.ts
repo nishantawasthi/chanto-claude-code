@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { CAP_KINDS, CAPS_LOG_NAME, REPORT_DAYS } from './caps-log.ts';
-import type { CapEntry, CapKind } from './caps-log.ts';
+import { CAP_KINDS, CAP_SCOPES, CAPS_LOG_NAME, REPORT_DAYS } from './caps-log.ts';
+import type { CapEntry, CapKind, CapScope } from './caps-log.ts';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 
@@ -9,13 +9,18 @@ function isCapKind(value: unknown): value is CapKind {
   return CAP_KINDS.some(capKind => capKind === value);
 }
 
+function isCapScope(value: unknown): value is CapScope {
+  return CAP_SCOPES.some(capScope => capScope === value);
+}
+
 function isCapEntry(parsed: unknown): parsed is CapEntry {
   if (typeof parsed !== 'object' || parsed === null) return false;
 
-  const { time, sessionId, toolUseId, kind, charactersBefore, charactersAfter } = parsed as Record<string, unknown>; // each field is checked below
+  const { time, sessionId, toolUseId, scope, kind, charactersBefore, charactersAfter } = parsed as Record<string, unknown>; // each field is checked below
   return typeof time === 'string' && !Number.isNaN(Date.parse(time))
     && typeof sessionId === 'string'
     && typeof toolUseId === 'string'
+    && (scope === undefined || isCapScope(scope))
     && isCapKind(kind)
     && typeof charactersBefore === 'number'
     && typeof charactersAfter === 'number';

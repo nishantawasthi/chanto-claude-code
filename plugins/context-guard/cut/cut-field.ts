@@ -87,7 +87,7 @@ export function cutField(request: FieldCutRequest): string {
 
   const firstCutLine = firstLineInFile + lineIndexAt(text, headEnd);
   const lastCutLine = firstLineInFile + lineIndexAt(text, Math.max(tailStart - 1, headEnd));
-  const outline = outlineOf(text.slice(headEnd, tailStart), firstCutLine, outlineRoomChars);
+  const outline = outlineOf({ cutText: text.slice(headEnd, tailStart), fieldText: text, fieldFirstLineNumber: firstLineInFile, firstLineNumber: firstCutLine, limitChars: outlineRoomChars });
   const marker = markerText({ ...request, cutChars: tailStart - headEnd, firstCutLine, lastCutLine }, outline);
 
   return text.slice(0, headEnd) + marker + text.slice(tailStart);

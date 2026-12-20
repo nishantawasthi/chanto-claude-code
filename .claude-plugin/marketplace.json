@@ -35,7 +35,7 @@
     {
       "name": "context-guard",
       "source": "./plugins/context-guard",
-      "description": "Caps every Code Mode script result above 8,000 characters before Claude reads it, saves the whole result to a file and leaves an outline of the cut part, so the context fills more slowly."
+      "description": "Caps every Code Mode script result above 8,000 characters, or 4,000 in an agent, before Claude reads it, saves the whole result to a file and leaves an outline of the cut part, so the context fills more slowly."
     }
   ]
 }

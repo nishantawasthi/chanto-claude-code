@@ -39,6 +39,10 @@ function scriptPayload(toolResponse: Record<string, unknown>, toolUseId = 'toolu
   });
 }
 
+function agentScriptPayload(toolResponse: Record<string, unknown>): string {
+  return JSON.stringify({ ...JSON.parse(scriptPayload(toolResponse)), agent_id: 'agent-under-test', agent_type: 'coder' });
+}
+
 function readLogLines(dataFolder: string, logName: string): string[] {
   return fs.readFileSync(path.join(dataFolder, logName), 'utf8').trim().split('\n');
 }
@@ -107,6 +111,7 @@ test('a script that reads a saved result back passes unchanged and is logged as 
 
   assert.strictEqual(hookRun.stdout, '');
   assert.strictEqual(JSON.parse(readLogLines(hookRun.dataFolder, 'caps.jsonl')[0]).kind, 'read-back');
+  assert.strictEqual(JSON.parse(readLogLines(hookRun.dataFolder, 'caps.jsonl')[0]).scope, 'main');
 });
 
 test('a script that reads a saved result through a variable, with no path in its code, passes unchanged and is logged as a read-back', () => {
@@ -115,6 +120,7 @@ test('a script that reads a saved result through a variable, with no path in its
 
   assert.strictEqual(hookRun.stdout, '');
   assert.strictEqual(JSON.parse(readLogLines(hookRun.dataFolder, 'caps.jsonl')[0]).kind, 'read-back');
+  assert.strictEqual(JSON.parse(readLogLines(hookRun.dataFolder, 'caps.jsonl')[0]).scope, 'main');
   assert.ok(!fs.existsSync(path.join(hookRun.dataFolder, 'results')));
 });
 
@@ -123,15 +129,16 @@ test('a script with the escape word passes unchanged and is logged as whole', ()
 
   assert.strictEqual(hookRun.stdout, '');
   assert.strictEqual(JSON.parse(readLogLines(hookRun.dataFolder, 'caps.jsonl')[0]).kind, 'whole');
+  assert.strictEqual(JSON.parse(readLogLines(hookRun.dataFolder, 'caps.jsonl')[0]).scope, 'main');
 });
 
-test('a log line holds only the time, ids, kind and sizes', () => {
+test('a log line holds only the time, ids, scope, kind and sizes', () => {
   const hookRun = runHook(scriptPayload({ code: 'x', result: longText(3000) }));
   const capEntry = JSON.parse(readLogLines(hookRun.dataFolder, 'caps.jsonl')[0]);
 
-  assert.deepStrictEqual(Object.keys(capEntry), ['time', 'sessionId', 'toolUseId', 'kind', 'charactersBefore', 'charactersAfter']);
+  assert.deepStrictEqual(Object.keys(capEntry), ['time', 'sessionId', 'toolUseId', 'scope', 'kind', 'charactersBefore', 'charactersAfter']);
   assert.deepStrictEqual({ ...capEntry, time: 'any' }, {
-    time: 'any', sessionId: SESSION_ID, toolUseId: 'toolu_01', kind: 'cap', charactersBefore: longText(3000).length, charactersAfter: capEntry.charactersAfter,
+    time: 'any', sessionId: SESSION_ID, toolUseId: 'toolu_01', scope: 'main', kind: 'cap', charactersBefore: longText(3000).length, charactersAfter: capEntry.charactersAfter,
   });
 });
 
@@ -181,6 +188,78 @@ test('the cap and minimum saving come from the plugin settings', () => {
 
   assert.ok(String(updatedOutputOf(hookRun).result).length > 8000);
   assert.ok(String(updatedOutputOf(hookRun).result).length <= 20000);
+});
+
+const scopedCaps: [string, string, Record<string, string>, number, number][] = [
+  ['a main session result is cut to the main cap', scriptPayload({ code: 'x', result: longText(3000) }), {}, 4000, 8000],
+  ['an agent result is cut to the agent cap', agentScriptPayload({ code: 'x', result: longText(3000) }), {}, 2000, 4000],
+];
+
+for (const [label, input, settings, moreThanChars, atMostChars] of scopedCaps) {
+  test(`${label}, between ${moreThanChars} and ${atMostChars} characters`, () => {
+    const cappedLength = String(updatedOutputOf(runHook(input, freshFolders(), settings)).result).length;
+
+    assert.ok(cappedLength > moreThanChars && cappedLength <= atMostChars, String(cappedLength));
+  });
+}
+
+test('an agent cap set below 2,000 cuts the same as 2,000', () => {
+  const cappedLengthAt = (agentCapChars: string) => String(updatedOutputOf(runHook(
+    agentScriptPayload({ code: 'x', result: longText(3000) }), freshFolders(), { CLAUDE_PLUGIN_OPTION_AGENT_CAP_CHARACTERS: agentCapChars },
+  )).result).length;
+
+  assert.strictEqual(cappedLengthAt('500'), cappedLengthAt('2000'));
+});
+
+test('an agent cap is logged with the agent scope', () => {
+  const hookRun = runHook(agentScriptPayload({ code: 'x', result: longText(3000) }));
+
+  assert.strictEqual(JSON.parse(readLogLines(hookRun.dataFolder, 'caps.jsonl')[0]).scope, 'agent');
+});
+
+const WHOLE_READ_CODE = "const plan = await file('docs/plan.md').text();";
+const WHOLE_READ_NOTE_PATTERN = /^context-guard: this script reads a whole file\./m;
+
+test('an agent result that is cut, from a script that reads a whole file, ends with the note on its own line and logs a note', () => {
+  const hookRun = runHook(agentScriptPayload({ code: WHOLE_READ_CODE, result: longText(3000) }));
+  const [capEntry, noteEntry] = readLogLines(hookRun.dataFolder, 'caps.jsonl').map(line => JSON.parse(line));
+
+  assert.match(String(updatedOutputOf(hookRun).result), /\ncontext-guard: this script reads a whole file\..*file\(path\)\.slice\(offset, limit\)/);
+  assert.strictEqual(capEntry.kind, 'cap');
+  assert.deepStrictEqual({ ...noteEntry, time: 'any' }, {
+    time: 'any', sessionId: SESSION_ID, toolUseId: 'toolu_01', scope: 'agent', kind: 'note', charactersBefore: 0, charactersAfter: 0,
+  });
+});
+
+test('the note counts in the characters left after the cut', () => {
+  const hookRun = runHook(agentScriptPayload({ code: WHOLE_READ_CODE, result: longText(3000) }));
+  const capEntry = JSON.parse(readLogLines(hookRun.dataFolder, 'caps.jsonl')[0]);
+
+  assert.strictEqual(capEntry.charactersAfter, String(updatedOutputOf(hookRun).result).length);
+});
+
+const withoutNote: [string, string][] = [
+  ['a main session script that reads a whole file', scriptPayload({ code: WHOLE_READ_CODE, result: longText(3000) })],
+  ['an agent script that reads a slice', agentScriptPayload({ code: "const part = await file('docs/plan.md').slice(1, 40);", result: longText(3000) })],
+  ['an agent script that reads a whole file and keeps only a summary', agentScriptPayload({ code: WHOLE_READ_CODE, result: longText(100) })],
+];
+
+for (const [label, input] of withoutNote) {
+  test(`${label} gets no note and no note entry`, () => {
+    const hookRun = runHook(input);
+    const logged = fs.existsSync(path.join(hookRun.dataFolder, 'caps.jsonl')) ? readLogLines(hookRun.dataFolder, 'caps.jsonl').map(line => JSON.parse(line).kind) : [];
+
+    assert.doesNotMatch(hookRun.stdout, WHOLE_READ_NOTE_PATTERN);
+    assert.ok(!logged.includes('note'), String(logged));
+  });
+}
+
+test('an agent script with the escape word that reads a whole file is logged as whole, with no note', () => {
+  const hookRun = runHook(agentScriptPayload({ code: `// context-guard:whole\n${WHOLE_READ_CODE}`, result: longText(3000) }));
+  const loggedEntries = readLogLines(hookRun.dataFolder, 'caps.jsonl').map(line => JSON.parse(line));
+
+  assert.strictEqual(hookRun.stdout, '');
+  assert.deepStrictEqual(loggedEntries.map(({ kind, scope }) => [kind, scope]), [['whole', 'agent']]);
 });
 
 const passedWhole: [string, string][] = [

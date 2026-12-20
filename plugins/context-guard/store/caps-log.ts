@@ -6,14 +6,19 @@ export const REPORT_DAYS = 14;
 const ERRORS_LOG_NAME = 'errors.log';
 const UNKNOWN_ID = '-';
 
-export const CAP_KINDS = ['cap', 'read-back', 'whole'] as const;
+export const CAP_KINDS = ['cap', 'read-back', 'whole', 'note'] as const;
 
 export type CapKind = (typeof CAP_KINDS)[number];
+
+export const CAP_SCOPES = ['main', 'agent'] as const;
+
+export type CapScope = (typeof CAP_SCOPES)[number];
 
 export type CapEntry = {
   time: string,
   sessionId: string,
   toolUseId: string,
+  scope?: CapScope,
   kind: CapKind,
   charactersBefore: number,
   charactersAfter: number,
