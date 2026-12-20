@@ -102,7 +102,7 @@ Cuts large Code Mode script results before Claude reads them, so one long log ca
 |---|---|
 | Claude needs a result whole | It puts `context-guard:whole` anywhere in the script, for example in a comment, and the result passes uncut |
 | A script reads a saved result | The result passes uncut, so reading back never cuts again |
-| An agent's script reads a whole file, with `file(path).text()` or `cat` | The agent gets a one-line hint to read a slice or search with `rg` first, and the script runs as written |
+| An agent's script reads a whole file, with `file(path).text()` or `cat`, and its result is cut | The cut result ends with a one-line hint to read a slice or search with `rg` first |
 | The hook fails | The result passes as it was, and only the error's name goes to `errors.log` |
 
 | Command | What it does |
