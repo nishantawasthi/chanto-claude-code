@@ -137,7 +137,7 @@ Try the code first: a better name, a named constant, a smaller function, a clear
 3. **Tool directive**: `eslint-disable`, `@ts-expect-error`, `noqa`, `type: ignore` or `pragma`, each with its reason on the same line. A shebang and a licence header need no reason.
 4. **Contract docstring** on a public symbol, one sentence, stating only what the signature cannot: units, invariants, what it throws, side effects, ordering. Tags such as `@throws` and an `@example` do not count against the sentence. A docstring that restates the name and parameters is not a contract; delete it. The hook denies a docstring with more than two lines of prose.
 
-A link to a spec, a ticket or a design doc is not a comment. It goes in the commit message, the pull request or the project's decisions doc, where it stays true. The hook denies a new one. Two links stay: the upstream issue of a workaround, and the ticket of a TODO.
+A link to a spec, a ticket or a design doc is not a comment. It goes in the commit message, the pull request or the project's decisions doc, where it stays true. The hook denies a new one. One link stays: the upstream issue of a workaround.
 
 The test for a surviving comment: would a competent reader be wrong or surprised without it? If they would merely be slower, the fix is a better name or a smaller function, not a comment.
 
@@ -149,7 +149,8 @@ Everything else goes, whether you wrote it or found it:
 - Section banners, file-path headers, `// ==== helpers ====`
 - Step markers: `// Step 1`, `// 2.`
 - Placeholders: `// ... rest of code`, `// existing code here`
-- `TODO`/`FIXME` with no owner or ticket
+- `TODO`, `FIXME`, `HACK` and `XXX`, even with an owner or a ticket: open work goes in the project's open-work doc
+- A note that excuses a shortcut: `for now`, `quick fix`, `temporary fix`, `until we`, `good enough`
 - Commented-out code
 - Docstrings that restate the signature, or run past one sentence
 - Links to specs, tickets and docs
@@ -177,7 +178,7 @@ A new package needs a stated reason. When a well maintained library fully solves
 You maintain this code for the long term, so leave nothing you would not want to inherit.
 
 - Make the smallest complete change. Weigh complexity against benefit and say so.
-- A shortcut taken on purpose goes in the project's open-work doc, never in a code comment.
+- Fix the root cause. No shortcut, patch, quick fix or temporary workaround in our own code, because the next change builds on it and the one after patches the patch. When you find one, fix it properly before you build on it. When the proper fix does not fit the task, stop and ask the lead. Never leave a comment that explains or excuses a shortcut: it goes stale and gives the next reader a reason to take one too.
 - Fix what the task leads you through: unclear names, tangled structure, dead code, copies, tests that add nothing.
 - When you rename, replace or delete something, delete what it leaves behind: files, exports, types, tests, fixtures and docs.
 - Commit these improvements apart from the task's change, so the real change stays readable in the diff.
@@ -263,7 +264,7 @@ Migrations are generated. Leave them as Django wrote them; the hooks skip `migra
 
 In the main session, code writes are denied until this skill has been invoked with the Skill tool, and again after compaction. A subagent that received the brief at its start is activated by it. Any other subagent is asked once in its own scope.
 
-A PreToolUse hook denies writes with slop comments, ownerless TODOs, commented-out code, a comment past one line, a link to a spec, ticket or doc in a comment, docstrings past two lines of prose or with `Args:`, `Returns:` or JSDoc types, shape names in declarations, 12 statements with no blank line, an empty `catch` or `except` with no why comment, a `useEffect` outside a named hook or with a request in it, yes and no stored as text, a sleep or a numbered name in a test, and a Django query in a loop or a count by loading rows. It names the lines. A denial means fix the code: rename, add the paragraph break, extract, or delete the comment. Never reword or reshape to slip past the pattern.
+A PreToolUse hook denies writes with slop comments, any TODO or FIXME, a comment that excuses a shortcut, commented-out code, a comment past one line, a link to a spec, ticket or doc in a comment, docstrings past two lines of prose or with `Args:`, `Returns:` or JSDoc types, shape names in declarations, 12 statements with no blank line, an empty `catch` or `except` with no why comment, a `useEffect` outside a named hook or with a request in it, yes and no stored as text, a sleep or a numbered name in a test, and a Django query in a loop or a count by loading rows. It names the lines. A denial means fix the code: rename, add the paragraph break, extract, or delete the comment. Never reword or reshape to slip past the pattern.
 
 After 40 or more new code lines, the first stop is blocked once and asks for a scan: `node "${CLAUDE_PLUGIN_ROOT}/hooks/guard.ts" --scan <files>` runs the same checks as the write guard, plus the size limits: a function past 50 lines and a file past 500. Functions are measured in JS, TS and Python; other languages get only the file limit. Fix the lines it names, then stop. A size hit on code you did not make grow goes to the open-work doc instead.
 
