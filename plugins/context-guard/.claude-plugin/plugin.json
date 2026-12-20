@@ -1,6 +1,6 @@
 {
   "name": "context-guard",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Caps every Code Mode script result above a set size before Claude reads it, saves the whole result to a file, and leaves the file path and an outline of the cut part. Needs Node 22.18 or newer.",
   "author": {
     "name": "nishantawasthi"

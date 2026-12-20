@@ -26,6 +26,7 @@ The folders below these are in `docs/architecture.md`.
 
 - Each plugin installs and works alone. A plugin never imports a file from another plugin's folder, because an install copies only its own folder.
 - A plugin with code has a `package.json` with a `test` script, and a `typecheck` script when there is something to check. The one lockfile is the root `pnpm-lock.yaml`: no lockfile goes in a plugin folder, because a plugin install runs a dependency install when it finds one there. A package whose install script must run is listed under `allowBuilds` in `pnpm-workspace.yaml`. CI runs the scripts in that folder on every system, so give the plugin its own step in the `plugins` job of `.github/workflows/ci.yml`.
+- Each plugin folder has a `README.md` of at least 40 words, because the Anthropic plugin directory takes a plugin only with one. The `marketplace` job in CI checks it.
 - Raise a plugin's `version` in its `plugin.json` with every change to it, or users keep the old version.
 - Nothing starts by itself after an install. A background process starts from a command, and auto-start is an option the user turns on.
 - No personal data in any file: no names of people or companies, no home folder paths, no machine names. Paths come from `CLAUDE_CONFIG_DIR`, `HOME`, `USERPROFILE`, `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_PLUGIN_DATA}`.

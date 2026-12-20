@@ -21,6 +21,18 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: jq . .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json > /dev/null
       - run: pnpm dlx --allow-build=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.346 plugin validate .
+      - name: plugin READMEs
+        shell: bash
+        run: |
+          MIN_README_WORDS=40
+          for plugin in plugins/*/; do
+            readme="${plugin}README.md"
+            word_count=$(wc -w 2>/dev/null < "$readme" || echo 0)
+            if [ "$word_count" -lt "$MIN_README_WORDS" ]; then
+              echo "$readme has $word_count words. The Anthropic plugin directory needs at least $MIN_README_WORDS."
+              exit 1
+            fi
+          done
 
   plugins:
     name: plugins (${{ matrix.os }}, Node ${{ matrix.node }})
