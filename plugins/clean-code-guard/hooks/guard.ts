@@ -11,13 +11,17 @@ import { findSwallowedErrors } from '../checks/errors.ts';
 import { findOversized } from '../checks/sizes.ts';
 import { findSlop, findDenseComments } from '../checks/comments.ts';
 import { findLongDocstrings, MAX_DOCSTRING_PROSE_LINES } from '../checks/docstrings.ts';
+import { findLongComments } from '../checks/comment-length.ts';
+import { findDocLinks } from '../checks/doc-links.ts';
+import { findDocstringSections } from '../checks/docstring-sections.ts';
+import { originRepoOf } from '../checks/origin-repo.ts';
 import { skillEventsOf, appendSkillEvent } from './track.ts';
 import type { CommentMarker } from '../checks/source-text.ts';
 import type { HookPayload, TextEdit, ToolInput } from './hook-input.ts';
 
 type Snippet = { content: string, firstLine: number | null };
 
-const VIOLATION_CATEGORIES = ['comments', 'docstrings', 'names', 'walls', 'density', 'errors'] as const;
+const VIOLATION_CATEGORIES = ['comments', 'docstrings', 'names', 'walls', 'density', 'errors', 'comment length', 'doc links', 'docstring sections'] as const;
 type ViolationCategory = typeof VIOLATION_CATEGORIES[number];
 type Violations = Record<ViolationCategory, string[]>;
 
@@ -52,6 +56,12 @@ const INSTRUCTIONS: Record<ViolationCategory, string> = {
   errors: 'These handlers drop the error, so a failure passes silently. Throw a typed error, log the operation, ' +
     'the record ids and the cause (never personal data or secrets), or add a comment on or above the handler ' +
     'saying why ignoring it is correct. A comment that only says the error is ignored is not a reason.',
+  'comment length': 'A comment is one line that says why. Keep that line, move the rest into names or smaller ' +
+    'functions, and put explanations, history and links in the commit, the pull request or the decisions doc.',
+  'doc links': 'Move each link to a spec, a ticket, a design doc or a docs file into the commit message, the pull ' +
+    'request or the decisions doc. The link to an outside bug that a workaround waits on stays.',
+  'docstring sections': 'Delete these sections: the type hints already carry the parameters and the return value. ' +
+    'Keep one sentence of contract, and a Raises: or @throws line for what it throws.',
 };
 
 function firstLineOf(existingContent: string, oldString?: string): number | null {
@@ -87,7 +97,7 @@ function existingContextOf(filePath: string, existingContent: string, marker: Co
 
 function findViolations(filePath: string, snippets: Snippet[], existingContent: string, { isCommentsOnly = false } = {}): Violations {
   const marker = commentMarkerFor(filePath);
-  const violations: Violations = { comments: [], docstrings: [], names: [], walls: [], density: [], errors: [] };
+  const violations: Violations = { comments: [], docstrings: [], names: [], walls: [], density: [], errors: [], 'comment length': [], 'doc links': [], 'docstring sections': [] };
   if (!marker) return violations;
 
   const { existingLines, existingNames } = existingContextOf(filePath, existingContent, marker);
@@ -118,6 +128,9 @@ function findViolations(filePath: string, snippets: Snippet[], existingContent: 
       for (const docstring of findLongDocstrings(snippet.content, docstringStyle, docstringContext)) {
         violations.docstrings.push(`${lineLabel(snippet, docstring.line)}: ${docstring.proseLineCount} lines of prose (cap is ${MAX_DOCSTRING_PROSE_LINES})`);
       }
+      for (const docstring of findDocstringSections(snippet.content, filePath, docstringContext)) {
+        violations['docstring sections'].push(`${lineLabel(snippet, docstring.line)}: ${docstring.sections.join(', ')}`);
+      }
     }
 
     for (const dense of findDenseComments(snippet.content, marker, { existingLines })) {
@@ -126,6 +139,14 @@ function findViolations(filePath: string, snippets: Snippet[], existingContent: 
 
     for (const hit of findSwallowedErrors(snippet.content, marker, { existingLines })) {
       violations.errors.push(`${lineLabel(snippet, hit.line)}: ${hit.text}`);
+    }
+
+    for (const comment of findLongComments(snippet.content, filePath, { existingLines })) {
+      violations['comment length'].push(`${lineLabel(snippet, comment.line)}: ${comment.textLineCount} lines`);
+    }
+
+    for (const link of findDocLinks(snippet.content, marker, { existingLines, originRepo: originRepoOf(filePath) })) {
+      violations['doc links'].push(`${lineLabel(snippet, link.line)}: ${link.text}`);
     }
   }
   return violations;

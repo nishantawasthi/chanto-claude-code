@@ -331,7 +331,7 @@ assertAllowed('prose with braces', 'a.ts', '// Format: { THEME_NAME: CSS_SELECTO
 assertAllowed('prose with semicolon', 'a.ts', '/**\n * Kept in place so existing clients keep working;\n * new integrations must use the v5 endpoint.\n */\nexport class LegacyController {}');
 assertAllowed('prose why','a.ts', '// for legal reasons invoices are kept 7 years\nexport const RETENTION_YEARS = 7;');
 assertAllowed('jsdoc example', 'a.ts', '/**\n * Amounts are integer cents.\n * @example\n * const total = sumCents(invoices);\n */\nexport function sumCents(invoices: Invoice[]) {}');
-assertAllowed('jsdoc tags', 'a.ts', '/**\n * @returns {Promise<void>}\n * See {@link Invoice}\n */\nexport async function closeLedger() {}');
+assertAllowed('jsdoc tags', 'a.js', '/**\n * @returns {Promise<void>}\n * See {@link Invoice}\n */\nexport async function closeLedger() {}');
 
 const whyComment = '// VAT threshold resets per calendar year';
 const denseFile = numberedLines(9, index => `${index % 2 === 0 ? whyComment.replace('VAT', `VAT${index}`) + '\n' : ''}export const rate${index}A = ${index};\nexport const rate${index}B = ${index};\nexport const rate${index}C = ${index};\nexport const rate${index}D = ${index};\nexport const rate${index}E = ${index};\n`);
@@ -385,7 +385,7 @@ assertAllowed('python string after an if header', 'services.py', `if is_trial:\n
 assertAllowed('python string without a closer', 'services.py', `def month_total_cents(org_id):\n    """\n    ${threeProseLines.join('\n    ')}`);
 assertAllowed('docstring quotes in a shell script', 'run.sh', `f() {\n"""\n${threeProseLines.join('\n')}\n"""\n}`);
 assertAllowed('python docstring with a Raises section', 'services.py', `def month_total_cents(org_id):\n${pythonDocstringOf('Cents, rounded down per invoice.', '', 'Raises:', '    OrgNotFoundError: the organisation is gone.', '    LedgerClosedError: the month is closed.')}\n    return 1`);
-assertAllowed('python docstring with an Args section', 'services.py', `def month_total_cents(org_id):\n${pythonDocstringOf('Cents, rounded down per invoice.', 'Args:', '    org_id: the organisation to total.', '    month: the month to total.')}\n    return 1`);
+assertAllowed('python docstring with a Raises section', 'services.py', `def month_total_cents(org_id):\n${pythonDocstringOf('Cents, rounded down per invoice.', 'Raises:', '    KeyError: the organisation is unknown.', '    ValueError: the month is in the future.')}\n    return 1`);
 assertAllowed('jsdoc with a wrapped param', 'a.ts', `${jsdocOf('Cents, rounded down per invoice.', '@param orgId the organisation whose invoices', '  are totalled, as its id', '  and nothing else')}\nexport function monthTotalCents(orgId: string) {}`);
 assertAllowed('license block', 'a.ts', `${jsdocOf('Copyright (c) 2026 Example Ltd.', 'All rights reserved.', 'Redistribution is allowed.')}\nexport {}`);
 assertAllowed('license tag block', 'a.ts', `${jsdocOf('@license', 'Example Ltd, all rights reserved.', 'Redistribution is allowed.')}\nexport {}`);
@@ -420,7 +420,7 @@ assert.strictEqual(
 const pythonFunctionWith = (docstring: string) => `def month_total_cents(org_id):\n${docstring}\n    return 1`;
 const fieldListDocstring = pythonDocstringOf('Cents, rounded down per invoice.', ':param org_id: the organisation to total.', ':returns: the total in cents.', ':raises OrgNotFoundError: the organisation is gone.');
 assertAllowed('python docstring with reST fields', 'services.py', pythonFunctionWith(fieldListDocstring));
-assertAllowed('python docstring with a NumPy section', 'services.py', pythonFunctionWith(pythonDocstringOf('Cents, rounded down per invoice.', 'Parameters', '----------', 'org_id : str', '    The organisation to total.')));
+assertAllowed('python docstring with a NumPy section', 'services.py', pythonFunctionWith(pythonDocstringOf('Cents, rounded down per invoice.', 'Raises', '------', 'KeyError', '    The organisation is unknown.')));
 assertAllowed('python docstring with a Notes section', 'services.py', pythonFunctionWith(pythonDocstringOf('Cents, rounded down per invoice.', 'Notes:', '    Cancelled invoices are skipped.', '    Refunds are not.')));
 assertAllowed('python docstring with an Attributes section', 'services.py', `class Ledger:\n${pythonDocstringOf('A month of invoices.', 'Attributes:', '    org_id: the organisation.', '    month: the month.')}\n    pass`);
 
@@ -440,11 +440,34 @@ assert.ok(
 );
 assert.strictEqual(run('Write', { file_path: 'a.ts', content: tsWall }, { CLEAN_CODE_GUARD: 'comments' }), null, 'comments-only mode skips walls');
 
+assertDenied('comment past one line', 'a.ts', '// Totals are in cents\n// and rounded down\nrun();', '[comment length]\n  L1: 2 lines');
+assertDenied('link to a docs file', 'a.ts', '// See docs/decisions.md\nrun();', '[doc links]\n  L1: // See docs/decisions.md');
+assertDenied('docstring args section', 'a.py', 'def total(org_id):\n    """Cents, rounded down.\n\n    Args:\n        org_id: the organisation.\n    """\n    return 1', '[docstring sections]\n  L2: Args:');
+assertDenied('jsdoc brace type', 'a.ts', '/**\n * Cents, rounded down.\n * @param {string} orgId\n */\nexport function total(orgId: string) {}', '[docstring sections]\n  L1: @param {string}');
+
+const linkedRepoFolder = path.join(scratchDirectory, 'linked-repo');
+fs.mkdirSync(path.join(linkedRepoFolder, '.git'), { recursive: true });
+fs.writeFileSync(path.join(linkedRepoFolder, '.git', 'config'), '[remote "origin"]\n\turl = git@github.com:acme/shop.git\n');
+assertDenied('issue in the repo of the file', path.join(linkedRepoFolder, 'a.ts'), '// https://github.com/acme/shop/issues/12\nrun();', '[doc links]');
+assertAllowed('issue in another repo', path.join(linkedRepoFolder, 'a.ts'), '// Node drops the header, https://github.com/nodejs/node/issues/12\nrun();');
+
+const growingCommentFile = path.join(scratchDirectory, 'growing-comment.ts');
+fs.writeFileSync(growingCommentFile, '// Totals are in cents\nrun();\n');
+assert.strictEqual(run('Edit', { file_path: growingCommentFile, old_string: 'run();', new_string: 'stop();' }), null, 'an old comment passes');
+assert.ok(
+  run('Edit', { file_path: growingCommentFile, old_string: '// Totals are in cents', new_string: '// Totals are in cents\n// and rounded down' })?.includes('[comment length]'),
+  'a comment that grows past one line is denied',
+);
+
 const scanTarget = path.join(scratchDirectory, 'scan-target.ts');
 fs.writeFileSync(scanTarget, 'const tmp = 1;\n');
 const scanRun = spawnSync('node', [guard, '--scan', scanTarget], { encoding: 'utf8' });
 assert.strictEqual(scanRun.status, 1, 'scan exits 1 on hits');
 assert.ok(scanRun.stdout.includes('[names] L1 tmp'), `scan output: ${scanRun.stdout}`);
+const commentScanTarget = path.join(scratchDirectory, 'comment-scan-target.ts');
+fs.writeFileSync(commentScanTarget, '// Totals are in cents\n// and rounded down\nrun();\n');
+const commentScanRun = spawnSync('node', [guard, '--scan', commentScanTarget], { encoding: 'utf8' });
+assert.ok(commentScanRun.stdout.includes('[comment length] L1: 2 lines'), `scan output: ${commentScanRun.stdout}`);
 
 fs.rmSync(scratchDirectory, { recursive: true, force: true });
 
