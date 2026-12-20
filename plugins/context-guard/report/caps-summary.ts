@@ -11,6 +11,11 @@ export type CapsSummary = { days: CountedRow[], scopes: CountedRow[], sessions: 
 
 // Lines written before version 1.1.0 kept no scope.
 const UNKNOWN_SCOPE_LABEL = 'unknown';
+const SCOPE_ORDER = ['main', 'agent', UNKNOWN_SCOPE_LABEL];
+
+function scopeRankOf(label: string): number {
+  return SCOPE_ORDER.indexOf(label);
+}
 
 function emptyCounts(): CapCounts {
   return { caps: 0, charactersKeptOut: 0, readBacks: 0, wholeUses: 0, notes: 0 };
@@ -54,7 +59,7 @@ export function summarizeCaps(capEntries: CapEntry[], nowMs: number, daysShown: 
   for (const capEntry of shownEntries) addEntry(total, capEntry);
 
   const days = countBy(shownEntries, capEntry => localDateOf(capEntry.time)).sort((left, right) => left.label.localeCompare(right.label));
-  const scopes = countBy(shownEntries, capEntry => capEntry.scope ?? UNKNOWN_SCOPE_LABEL);
+  const scopes = countBy(shownEntries, capEntry => capEntry.scope ?? UNKNOWN_SCOPE_LABEL).sort((left, right) => scopeRankOf(left.label) - scopeRankOf(right.label));
   const sessions = countBy(shownEntries, capEntry => capEntry.sessionId.slice(0, SHORT_SESSION_ID_LENGTH)).sort((left, right) => right.charactersKeptOut - left.charactersKeptOut);
 
   return { days, scopes, sessions, total };
