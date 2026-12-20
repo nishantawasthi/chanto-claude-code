@@ -19,7 +19,7 @@ test('summarizeCaps counts caps, characters kept out, read-backs and whole uses 
 
   const summary = summarizeCaps(capEntries, NOW_MS, 14);
 
-  assert.deepEqual(summary.total, { caps: 2, charactersKeptOut: 26_000, readBacks: 1, wholeUses: 1 });
+  assert.deepEqual(summary.total, { caps: 2, charactersKeptOut: 26_000, readBacks: 1, wholeUses: 1, notes: 0 });
   assert.deepEqual(summary.days.map(day => [day.label, day.caps, day.charactersKeptOut]), [['2026-12-17', 1, 22_000], ['2026-12-18', 1, 4_000]]);
   assert.deepEqual(summary.sessions.map(session => [session.label, session.charactersKeptOut]), [['aaaa1111', 22_000], ['bbbb1111', 4_000]]);
 });
@@ -35,7 +35,20 @@ test('summarizeCaps groups days by the local date', () => {
 test('summarizeCaps leaves out entries older than the days shown', () => {
   const capEntries = [capEntryOf('2026-11-01T09:00:00Z', 'old-session', 'cap', 30_000, 8_000)];
 
-  assert.deepEqual(summarizeCaps(capEntries, NOW_MS, 14).total, { caps: 0, charactersKeptOut: 0, readBacks: 0, wholeUses: 0 });
+  assert.deepEqual(summarizeCaps(capEntries, NOW_MS, 14).total, { caps: 0, charactersKeptOut: 0, readBacks: 0, wholeUses: 0, notes: 0 });
+});
+
+test('summarizeCaps counts main and agent apart, older lines as unknown, and whole-read notes', () => {
+  const capEntries: CapEntry[] = [
+    { ...capEntryOf('2026-12-18T09:00:00Z', 's1', 'cap', 20_000, 8_000), scope: 'main' },
+    { ...capEntryOf('2026-12-18T09:01:00Z', 's1', 'cap', 10_000, 4_000), scope: 'agent' },
+    { ...capEntryOf('2026-12-18T09:02:00Z', 's1', 'note'), scope: 'agent' },
+    capEntryOf('2026-12-18T09:03:00Z', 's1', 'cap', 12_000, 8_000),
+  ];
+
+  const scopes = summarizeCaps(capEntries, NOW_MS, 14).scopes;
+
+  assert.deepEqual(scopes.map(scope => [scope.label, scope.caps, scope.charactersKeptOut, scope.notes]), [['main', 1, 12_000, 0], ['agent', 1, 6_000, 1], ['unknown', 1, 4_000, 0]]);
 });
 
 test('formatCapsReport says so when nothing happened in the days shown', () => {

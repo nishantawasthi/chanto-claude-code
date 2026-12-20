@@ -5,6 +5,8 @@ const SCRIPT_TOOL_NAME = 'REPL';
 // Ids become folder and file names, so anything that could climb out of the results folder is refused.
 const SAFE_ID = /^[\w-]+$/;
 
+export type AgentScript = { sessionId: string, toolUseId: string, scriptCode: string };
+
 export type ScriptHookInput = { sessionId: string, toolUseId: string, scope: CapScope, scriptCode: string, scriptOutcome: ScriptOutcome };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -24,6 +26,18 @@ export function loggedIdsOf(hookPayload: unknown): LoggedIds {
 function scriptCodeOf(toolInput: unknown, scriptOutcome: ScriptOutcome): string {
   if (isRecord(toolInput) && typeof toolInput.code === 'string') return toolInput.code;
   return typeof scriptOutcome.code === 'string' ? scriptOutcome.code : '';
+}
+
+/** An agent's script about to run, or undefined for the main session and any other tool; throws on unsafe ids. */
+export function agentScriptOf(hookPayload: unknown): AgentScript | undefined {
+  if (!isRecord(hookPayload) || hookPayload.tool_name !== SCRIPT_TOOL_NAME) return undefined;
+  if (typeof hookPayload.agent_id !== 'string' || !isRecord(hookPayload.tool_input)) return undefined;
+
+  const { sessionId, toolUseId } = loggedIdsOf(hookPayload);
+  if (!sessionId || !toolUseId) throw new TypeError('The hook input has no usable session_id or tool_use_id.');
+
+  const scriptCode = typeof hookPayload.tool_input.code === 'string' ? hookPayload.tool_input.code : '';
+  return { sessionId, toolUseId, scriptCode };
 }
 
 /** The script's ids, code and outcome, or undefined for any other tool; throws when a script result has unsafe ids. */

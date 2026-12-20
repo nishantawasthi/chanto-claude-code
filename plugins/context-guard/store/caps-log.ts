@@ -6,7 +6,7 @@ export const REPORT_DAYS = 14;
 const ERRORS_LOG_NAME = 'errors.log';
 const UNKNOWN_ID = '-';
 
-export const CAP_KINDS = ['cap', 'read-back', 'whole'] as const;
+export const CAP_KINDS = ['cap', 'read-back', 'whole', 'note'] as const;
 
 export type CapKind = (typeof CAP_KINDS)[number];
 
