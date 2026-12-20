@@ -20,7 +20,17 @@ const LONG_LINE_RANK = 1;
 
 type OutlineEntry = { lineNumber: number, rank: number, text: string };
 
-export type OutlineRequest = { cutText: string, fieldText: string, firstLineNumber: number, limitChars: number };
+export type OutlineRequest = {
+  cutText: string,
+  fieldText: string,
+  fieldFirstLineNumber: number,
+  firstLineNumber: number,
+  limitChars: number,
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 function rankOf(line: string, lineStart: string): number | undefined {
   const matched = OUTLINE_PATTERNS.find(({ pattern }) => pattern.test(lineStart));
@@ -29,12 +39,12 @@ function rankOf(line: string, lineStart: string): number | undefined {
   return line.length > LONG_LINE_CHARS ? LONG_LINE_RANK : undefined;
 }
 
-function entryOf(line: string, lineNumber: number): OutlineEntry | undefined {
+function entryOf(line: string, lineNumber: number, wholeLineChars: number): OutlineEntry | undefined {
   const lineStart = line.slice(0, SCANNED_LINE_CHARS);
   const rank = rankOf(line, lineStart);
   if (rank === undefined) return undefined;
 
-  const sizeNote = line.length > LONG_LINE_CHARS ? ` ... (${line.length} characters)` : '';
+  const sizeNote = line.length > LONG_LINE_CHARS ? ` ... (${wholeLineChars} characters)` : '';
   return { lineNumber, rank, text: `\n${lineNumber}: ${lineStart.trim().slice(0, ENTRY_MAX_CHARS - sizeNote.length)}${sizeNote}` };
 }
 
@@ -56,7 +66,7 @@ function topLevelFieldsOf(fieldText: string): Record<string, unknown> | undefine
 
   try {
     const parsed: unknown = JSON.parse(fieldText);
-    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? Object.fromEntries(Object.entries(parsed)) : undefined;
+    return isRecord(parsed) ? parsed : undefined;
   } catch {
     return undefined;
   }
@@ -77,11 +87,15 @@ function jsonKeysLineOf(fieldText: string, roomChars: number): string {
 }
 
 /** Lists the JSON keys of the whole field, then the headings, paths, errors, test totals and long lines of the cut text, in at most limitChars. */
-export function outlineOf({ cutText, fieldText, firstLineNumber, limitChars }: OutlineRequest): string {
+export function outlineOf({ cutText, fieldText, fieldFirstLineNumber, firstLineNumber, limitChars }: OutlineRequest): string {
+  const fieldLines = fieldText.split('\n');
   const keysLine = jsonKeysLineOf(fieldText, limitChars - OUTLINE_TITLE.length);
-  const entries = cutText.split('\n').flatMap((line, index) => entryOf(line, firstLineNumber + index) ?? []);
+  const entries = cutText.split('\n').flatMap((line, index) => {
+    const lineNumber = firstLineNumber + index;
+    return entryOf(line, lineNumber, fieldLines[lineNumber - fieldFirstLineNumber]?.length ?? line.length) ?? [];
+  });
   const keptEntries = entriesThatFit(entries, limitChars - OUTLINE_TITLE.length - keysLine.length);
-  if (keysLine === '' && keptEntries.length === 0) return '';
+  if (keptEntries.length === 0) return keysLine;
 
   return OUTLINE_TITLE + keysLine + keptEntries.map(entry => entry.text).join('');
 }
