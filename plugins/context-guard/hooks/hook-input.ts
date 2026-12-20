@@ -1,11 +1,11 @@
 import type { ScriptOutcome } from '../cut/text-fields.ts';
-import type { LoggedIds } from '../store/caps-log.ts';
+import type { CapScope, LoggedIds } from '../store/caps-log.ts';
 
 const SCRIPT_TOOL_NAME = 'REPL';
 // Ids become folder and file names, so anything that could climb out of the results folder is refused.
 const SAFE_ID = /^[\w-]+$/;
 
-export type ScriptHookInput = { sessionId: string, toolUseId: string, scriptCode: string, scriptOutcome: ScriptOutcome };
+export type ScriptHookInput = { sessionId: string, toolUseId: string, scope: CapScope, scriptCode: string, scriptOutcome: ScriptOutcome };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -35,5 +35,6 @@ export function scriptHookInputOf(hookPayload: unknown): ScriptHookInput | undef
   if (!sessionId || !toolUseId) throw new TypeError('The hook input has no usable session_id or tool_use_id.');
 
   const scriptOutcome = hookPayload.tool_response;
-  return { sessionId, toolUseId, scriptCode: scriptCodeOf(hookPayload.tool_input, scriptOutcome), scriptOutcome };
+  const scope: CapScope = typeof hookPayload.agent_id === 'string' ? 'agent' : 'main';
+  return { sessionId, toolUseId, scope, scriptCode: scriptCodeOf(hookPayload.tool_input, scriptOutcome), scriptOutcome };
 }

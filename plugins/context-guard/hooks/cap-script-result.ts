@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { SAVED_SECTION_PREFIX, capTextFields } from '../cut/cap-fields.ts';
-import type { CappedResult } from '../cut/cap-fields.ts';
+import type { CapLimits, CappedResult } from '../cut/cap-fields.ts';
 import { textFieldsOf, totalLengthOf } from '../cut/text-fields.ts';
 import type { ScriptOutcome, TextField } from '../cut/text-fields.ts';
 import { pruneCapsLog } from '../store/caps-entries.ts';
@@ -32,13 +32,18 @@ function holdsSavedResult(fields: TextField[]): boolean {
   return fields.some(field => field.text.startsWith(SAVED_SECTION_PREFIX));
 }
 
+function capLimitsOf(script: ScriptHookInput, settings: GuardSettings): CapLimits {
+  const capChars = script.scope === 'agent' ? settings.agentCapChars : settings.capChars;
+  return { capChars, minimumSavingChars: settings.minimumSavingChars };
+}
+
 function judgeScript(script: ScriptHookInput, settings: GuardSettings, folders: GuardFolders): ScriptVerdict {
   const fields = textFieldsOf(script.scriptOutcome);
   if (readsSavedResults(script.scriptCode, folders.resultsFolder) || holdsSavedResult(fields)) return { kind: 'read-back', characters: totalLengthOf(fields) };
   if (script.scriptCode.includes(ESCAPE_WORD)) return { kind: 'whole', characters: totalLengthOf(fields) };
 
   const savedFilePath = savedResultPath(folders.resultsFolder, script.sessionId, script.toolUseId);
-  const cappedResult = capTextFields(fields, settings, savedFilePath);
+  const cappedResult = capTextFields(fields, capLimitsOf(script, settings), savedFilePath);
   return cappedResult ? { kind: 'cap', cappedResult, savedFilePath } : { kind: 'pass' };
 }
 
@@ -56,7 +61,7 @@ function capEntryOf(script: ScriptHookInput, verdict: Exclude<ScriptVerdict, { k
     ? [verdict.cappedResult.charactersBefore, verdict.cappedResult.charactersAfter]
     : [verdict.characters, verdict.characters];
 
-  return { time: now.toISOString(), sessionId: script.sessionId, toolUseId: script.toolUseId, kind, charactersBefore, charactersAfter };
+  return { time: now.toISOString(), sessionId: script.sessionId, toolUseId: script.toolUseId, scope: script.scope, kind, charactersBefore, charactersAfter };
 }
 
 function attempt(prune: () => unknown[] | void): unknown[] {

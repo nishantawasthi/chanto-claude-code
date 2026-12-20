@@ -39,6 +39,10 @@ function scriptPayload(toolResponse: Record<string, unknown>, toolUseId = 'toolu
   });
 }
 
+function agentScriptPayload(toolResponse: Record<string, unknown>): string {
+  return JSON.stringify({ ...JSON.parse(scriptPayload(toolResponse)), agent_id: 'agent-under-test', agent_type: 'coder' });
+}
+
 function readLogLines(dataFolder: string, logName: string): string[] {
   return fs.readFileSync(path.join(dataFolder, logName), 'utf8').trim().split('\n');
 }
@@ -125,13 +129,13 @@ test('a script with the escape word passes unchanged and is logged as whole', ()
   assert.strictEqual(JSON.parse(readLogLines(hookRun.dataFolder, 'caps.jsonl')[0]).kind, 'whole');
 });
 
-test('a log line holds only the time, ids, kind and sizes', () => {
+test('a log line holds only the time, ids, scope, kind and sizes', () => {
   const hookRun = runHook(scriptPayload({ code: 'x', result: longText(3000) }));
   const capEntry = JSON.parse(readLogLines(hookRun.dataFolder, 'caps.jsonl')[0]);
 
-  assert.deepStrictEqual(Object.keys(capEntry), ['time', 'sessionId', 'toolUseId', 'kind', 'charactersBefore', 'charactersAfter']);
+  assert.deepStrictEqual(Object.keys(capEntry), ['time', 'sessionId', 'toolUseId', 'scope', 'kind', 'charactersBefore', 'charactersAfter']);
   assert.deepStrictEqual({ ...capEntry, time: 'any' }, {
-    time: 'any', sessionId: SESSION_ID, toolUseId: 'toolu_01', kind: 'cap', charactersBefore: longText(3000).length, charactersAfter: capEntry.charactersAfter,
+    time: 'any', sessionId: SESSION_ID, toolUseId: 'toolu_01', scope: 'main', kind: 'cap', charactersBefore: longText(3000).length, charactersAfter: capEntry.charactersAfter,
   });
 });
 
@@ -181,6 +185,33 @@ test('the cap and minimum saving come from the plugin settings', () => {
 
   assert.ok(String(updatedOutputOf(hookRun).result).length > 8000);
   assert.ok(String(updatedOutputOf(hookRun).result).length <= 20000);
+});
+
+const scopedCaps: [string, string, Record<string, string>, number, number][] = [
+  ['a main session result is cut to the main cap', scriptPayload({ code: 'x', result: longText(3000) }), {}, 4000, 8000],
+  ['an agent result is cut to the agent cap', agentScriptPayload({ code: 'x', result: longText(3000) }), {}, 2000, 4000],
+];
+
+for (const [label, input, settings, moreThanChars, atMostChars] of scopedCaps) {
+  test(`${label}, between ${moreThanChars} and ${atMostChars} characters`, () => {
+    const cappedLength = String(updatedOutputOf(runHook(input, freshFolders(), settings)).result).length;
+
+    assert.ok(cappedLength > moreThanChars && cappedLength <= atMostChars, String(cappedLength));
+  });
+}
+
+test('an agent cap set below 2,000 cuts the same as 2,000', () => {
+  const cappedLengthAt = (agentCapChars: string) => String(updatedOutputOf(runHook(
+    agentScriptPayload({ code: 'x', result: longText(3000) }), freshFolders(), { CLAUDE_PLUGIN_OPTION_AGENT_CAP_CHARACTERS: agentCapChars },
+  )).result).length;
+
+  assert.strictEqual(cappedLengthAt('500'), cappedLengthAt('2000'));
+});
+
+test('an agent cap is logged with the agent scope', () => {
+  const hookRun = runHook(agentScriptPayload({ code: 'x', result: longText(3000) }));
+
+  assert.strictEqual(JSON.parse(readLogLines(hookRun.dataFolder, 'caps.jsonl')[0]).scope, 'agent');
 });
 
 const passedWhole: [string, string][] = [
