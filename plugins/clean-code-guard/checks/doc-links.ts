@@ -10,18 +10,19 @@ const URL_CHARACTERS = String.raw`[^\s)>\]'"\`,]*`;
 const LINK = new RegExp(String.raw`https?:\/\/${URL_CHARACTERS}|(?<![\w.@/-])(?:[\w-]+\.)+[a-z]{2,}\/${URL_CHARACTERS}`, 'gi');
 const SCHEME = /^https?:\/\//i;
 const DOCS_PATH = /(?:(?<![\w/.-])|(?<=\.\.\/))docs\/[\w-]|\b(?:see|per|in|from)\s+[\w./-]*[\w-]\.mdx?\b|\([^()]*[\w-]\.mdx?\b[^()]*(?:\d{4}-\d\d-\d\d|section|§|#)[^()]*\)/i;
-const UPSTREAM_BUG_WORDS = /\b(?:workaround|work-around|upstream|bug in|(?:library|driver|browser|sdk|framework|server) bug|known issue|until\b[^\n]*\bfixed)\b/i;
+const UPSTREAM_BUG_WORDS = /\b(?:workaround|work-around|upstream|bug in|(?:library|driver|browser|sdk|framework|server) bug|known issue|until\b[^\n]{0,80}\bfixed)\b/i;
 const TODO_LINE = /\b(TODO|FIXME|HACK|XXX)\b/;
 const DOC_TOOL_HOSTS = [
   /(^|\.)atlassian\.net$/, /jira/, /confluence/, /youtrack/, /(^|\.)linear\.app$/, /(^|\.)notion\.(so|site)$/,
   /^(docs|drive)\.google\.com$/, /(^|\.)(figma|miro|asana|trello|slack|shortcut)\.com$/, /^app\.clickup\.com$/,
 ];
+const OUTSIDE_TRACKER_HOSTS = [/(^|\.)atlassian\.net$/, /jira/, /youtrack/];
 const GITHUB_ISSUE_OR_PULL = /^(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+)\/(?:issues|pull)\/\d+/i;
 
 function isDocToolLink(link: string, originRepo: string | null, isUpstreamBugNote: boolean): boolean {
   const address = link.replace(SCHEME, '');
   const host = address.split(/[/:?#]/)[0].toLowerCase();
-  if (DOC_TOOL_HOSTS.some(pattern => pattern.test(host))) return !isUpstreamBugNote;
+  if (DOC_TOOL_HOSTS.some(pattern => pattern.test(host))) return !(isUpstreamBugNote && OUTSIDE_TRACKER_HOSTS.some(pattern => pattern.test(host)));
 
   const issueRepo = address.match(GITHUB_ISSUE_OR_PULL)?.[1].toLowerCase();
   return originRepo !== null && issueRepo === originRepo;

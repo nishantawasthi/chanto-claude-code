@@ -13,6 +13,7 @@ const PYTHON_TEST_DEF = /^[ \t]*(?:async\s+)?def\s+(test\w*)\s*\(/gm;
 const NUMBERED_TEST_NAME = /^(test\w*?)_(\d{1,2})$/;
 const GENERIC_NUMBERED_TEST_NAME = /^test_(?:(?:case|it|spec|scenario|example|test)_)?\d{1,2}$/;
 const SCRIPT_TEST_TITLE = /(?<![\w$.])(test|it|describe)(?:\.(?:only|skip|concurrent|todo|failing))*\s*\(\s*(['"`])([^'"`\\\n]*)\2/g;
+const WORDS_BEFORE_A_MEANINGFUL_NUMBER = new Set(['from', 'to', 'below', 'above', 'under', 'over', 'with', 'after', 'before', 'within', 'than', 'at', 'of', 'line', 'page', 'row', 'step', 'version', 'level', 'day', 'month', 'year']);
 const NUMBERED_TITLE = /^(?:test|case|spec|it|scenario|example)[ _-]?\d+$/i;
 
 function checksTestShape(filePath: string, marker: CommentMarker): boolean {
@@ -45,6 +46,9 @@ function isCopyNumber(testName: string, testNames: string[]): boolean {
   if (GENERIC_NUMBERED_TEST_NAME.test(testName)) return true;
 
   const stem = testName.replace(NUMBERED_TEST_NAME, '$1');
+  const wordBeforeNumber = stem.split('_').at(-1) ?? '';
+  if (/^\d+$/.test(wordBeforeNumber) || WORDS_BEFORE_A_MEANINGFUL_NUMBER.has(wordBeforeNumber)) return false;
+
   return testNames.some(otherName => otherName !== testName && (otherName === stem || otherName.replace(NUMBERED_TEST_NAME, '$1') === stem));
 }
 

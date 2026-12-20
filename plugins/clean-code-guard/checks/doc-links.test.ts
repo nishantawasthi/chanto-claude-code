@@ -35,6 +35,7 @@ const docLinks = [
   ['shortcut', '// https://app.shortcut.com/acme/story/123\nrun();'],
   ['issue in this repo', '// https://github.com/acme/shop/issues/12\nrun();'],
   ['pull request in this repo, any case', '// https://github.com/Acme/Shop/pull/34\nrun();'],
+  ['notion link beside a workaround note', '// Workaround, see https://www.notion.so/acme/Login-flow-123\nrun();'],
 ] as const;
 
 for (const [shape, content] of docLinks) {

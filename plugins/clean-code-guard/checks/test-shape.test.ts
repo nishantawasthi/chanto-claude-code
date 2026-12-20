@@ -61,6 +61,7 @@ const allowedTests: [string, CommentMarker, string][] = [
   ['python n plus 1', '#', 'def test_no_n_plus_1():\n    assert queries()'],
   ['python divide by zero', '#', 'def test_divide_by_0():\n    assert divides()'],
   ['python encoding', '#', 'def test_parse_utf_8():\n    assert parses()'],
+  ['python numbers that are the value under test', '#', 'def test_retry_after_3():\n    assert retries()\n\ndef test_retry_after_5():\n    assert retries()\n\ndef test_tls_1_2():\n    assert connects()\n\ndef test_tls_1_3():\n    assert connects()\n\ndef test_page_1():\n    assert pages()\n\ndef test_page_2():\n    assert pages()'],
   ['python different stems with numbers', '#', 'def test_exit_code_1():\n    assert exits()\n\ndef test_parse_utf_8():\n    assert parses()'],
   ['a describe named for an encoding', '//', "describe('base64', () => {});"],
   ['a describe named for a service', '//', "describe('S3', () => {});"],
