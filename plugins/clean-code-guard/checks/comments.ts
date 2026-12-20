@@ -33,14 +33,14 @@ const DENY: [string, RegExp][] = [
   ['placeholder', /^(existing|unchanged|same as (before|above)|your code here|placeholder|implementation goes here|implement(ation)? here|rest of (the )?(code|file|function|logic)|remaining (code|logic))\b/],
   ['placeholder', /^\.\.\.$/],
   ['todo in code', /^@?(todo|fixme|hack|xxx)\b/],
-  ['todo in code', /\b(TODO|FIXME|HACK|XXX)\b/],
+  ['todo in code', /\b(TODO|FIXME|HACK|XXX)\s*[:(]/],
   ['narration', /^(loop|iterate|check|fetch|get|set|call|return|create|initiali[sz]e|init|import|define|declare|parse|convert|compute|calculate|handle|process|validate|render|build|assign|store|save|load|read|write|print|log|send|open|close|start|run|execute|extract|filter|map|sort|find|increment|decrement|update|add|remove|delete|insert|append|push|pop|wait|sleep|retry|throw|catch|try|make|use|apply|format|clean|reset|clear|then|else|otherwise)(s|es|ing|ed)?\s+((through|over|across|to|from|into|out)\s+)?(the|a|an|all|each|every|this|our|user|users|data|result|results|value|values|item|items|list|array|response|request|error|errors|file|files|input|output|config|state|element|elements|key|keys|record|records|row|rows|id|ids|token|tokens|it|them|up|for|until|again|if|on)\b/],
   ['narration', /^(here |now |first |then |next |finally |so )?(we|let'?s|i|you)\s+(need|will|can|should|have|are|use|just|then|'ll|want|must|do|don'?t|start|create|call|check|loop|iterate|get|set|fetch|return|also|simply|only|try)\b/],
   ['narration', /^(this|the following|the above|below) (function|method|class|file|module|component|hook|variable|constant|block|loop|line|code|helper|util)\b/],
   ['narration', /^(helper|utility) (function|method|class|to)\b/],
 ];
 
-const SHORTCUT_EXCUSE = /\b(for now|for the time being|quick[- ]?fix|(temporary|temp|interim|short[- ]term) (fix|patch|workaround|hack|solution)|band-?aid|stopgap|kludge|hacky|a hack|until we|fix (this |it )?(properly )?later|proper fix later|good enough)\b/;
+const SHORTCUT_EXCUSE = /\b(for now|for the time being|quick[- ]?fix|(temporary|temp|interim|short[- ]term) (fix|patch|workaround|hack|solution)|band-?aid|stopgap|kludge|hacky|a hack|until we (fix|migrate|refactor|clean|rewrite|replace|switch|upgrade|have time|get (to|around))|(remove|delete|drop|revert) (this |it )?(once|when|after) we|temporarily (disabled|skipped|removed|hardcoded|hard-coded|commented)|shortcut(?=\s*:)|as a shortcut|fix (this |it )?(properly )?later|proper fix later|good enough)\b/;
 
 const PUNCTUATION_ONLY = /^[{}()[\];,\s]+$/;
 const SCRIPT_CODE_SHAPE = /^(?:(?:const|let|var)\s+[\w$[{]|(?:return|throw|await|yield)\b.*[;)]\s*$|(?:import|export)\s+(?:[{*]|.*\bfrom\b)|function\s*\*?\s*[\w$]*\s*\(|(?:if|for|while|switch|catch)\s*\(.*\)\s*\{?\s*$|class\s+[A-Z]\w*.*\{\s*$|(?:console|this|window|document|process)\.\w+|\}\s*(?:else|catch|finally)\b|[\w$.]+\s*=\s*[^=\s].*;\s*$|[\w$.]+\(.*\);?\s*$|<\/?[A-Z]\w*[\s>/])/;

@@ -1,6 +1,6 @@
 {
   "name": "clean-code-guard",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "A coding rules skill, with hooks that stop vague names, narrating or long comments, TODOs, comments that excuse a shortcut, doc links in comments, long docstrings, walls of code, swallowed errors, requests in useEffect, yes and no as text, sleeps in tests and queries in loops before they are written, and ask for a scan after a large change. Needs Node 22.18 or newer.",
   "author": {
     "name": "nishantawasthi"
