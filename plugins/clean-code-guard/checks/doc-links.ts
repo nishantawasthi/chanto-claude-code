@@ -11,7 +11,6 @@ const LINK = new RegExp(String.raw`https?:\/\/${URL_CHARACTERS}|(?<![\w.@/-])(?:
 const SCHEME = /^https?:\/\//i;
 const DOCS_PATH = /(?:(?<![\w/.-])|(?<=\.\.\/))docs\/[\w-]|\b(?:see|per|in|from)\s+[\w./-]*[\w-]\.mdx?\b|\([^()]*[\w-]\.mdx?\b[^()]*(?:\d{4}-\d\d-\d\d|section|§|#)[^()]*\)/i;
 const UPSTREAM_BUG_WORDS = /\b(?:workaround|work-around|upstream|bug in|(?:library|driver|browser|sdk|framework|server) bug|known issue|until\b[^\n]{0,80}\bfixed)\b/i;
-const TODO_LINE = /\b(TODO|FIXME|HACK|XXX)\b/;
 const DOC_TOOL_HOSTS = [
   /(^|\.)atlassian\.net$/, /jira/, /confluence/, /youtrack/, /(^|\.)linear\.app$/, /(^|\.)notion\.(so|site)$/,
   /^(docs|drive)\.google\.com$/, /(^|\.)(figma|miro|asana|trello|slack|shortcut)\.com$/, /^app\.clickup\.com$/,
@@ -46,7 +45,7 @@ function docLinksIn(block: CommentBlock, blocks: CommentBlock[], contentLines: s
   return block.lines.flatMap((commentLine, index) => {
     const lineNumber = block.firstLine + index;
     const fullLine = contentLines[lineNumber - 1].trim();
-    const isExempt = existingLines.has(fullLine) || TODO_LINE.test(commentLine) || LICENSE_NOTICE.test(commentLine);
+    const isExempt = existingLines.has(fullLine) || LICENSE_NOTICE.test(commentLine);
     return !isExempt && holdsDocLink(commentLine, blockText, originRepo) ? [{ line: lineNumber, text: fullLine }] : [];
   });
 }

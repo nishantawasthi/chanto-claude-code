@@ -43,7 +43,8 @@ const INSTRUCTIONS: Record<ViolationCategory, string> = {
   comments: 'Delete these comments, do not reword them to pass. A comment may only be: a one-line why that no ' +
     'name can carry, a workaround for a bug in outside code with the upstream link, a tool directive, or a ' +
     'one-sentence docstring stating a contract the signature cannot (units, invariants, throws, side effects). ' +
-    'Commented-out code is deleted; git keeps it.',
+    'Commented-out code is deleted; git keeps it. A shortcut in our own code is fixed properly, never explained in a ' +
+    'comment, and open work goes in the open-work doc, not in a TODO.',
   docstrings: 'Cut each docstring to one sentence that states only what the signature cannot: units, invariants, ' +
     'what it throws, side effects. Move the explanation into names and smaller functions, and a spec or ticket ' +
     'link into the commit or the decisions doc. Tags such as @throws and an @example do not count.',

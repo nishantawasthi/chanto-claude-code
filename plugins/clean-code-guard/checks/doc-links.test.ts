@@ -66,8 +66,6 @@ const allowedLinks = [
   ['mdn page under docs', '// https://developer.mozilla.org/en-US/docs/Web/API/fetch\nrun();'],
   ['library docs', '// https://nodejs.org/docs/latest/api/fs.html\nrun();'],
   ['library docs host', '// https://docs.python.org/3/library/re.html\nrun();'],
-  ['todo keeps its ticket', '// TODO(ann): drop after https://acme.atlassian.net/browse/PAY-12\nlegacy();'],
-  ['todo keeps its docs path', '// TODO(ann): move to docs/billing.md\nlegacy();'],
   ['licence notice', '// Licensed under the MIT licence, see LICENSE.md\nexport {};'],
   ['markdown glob', '// Skips *.md files\nrun();'],
   ['folder ending in docs', '// Reads the mydocs/ folder\nrun();'],

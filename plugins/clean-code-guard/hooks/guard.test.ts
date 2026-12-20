@@ -67,7 +67,7 @@ const allowed = [
   ['url in string', 'a.ts', 'const url = "https://x.example/api"'],
   ['css color', 'a.ts', 'const color = "#fff"'],
   ['floor div', 'a.py', 'half = total // 2'],
-  ['ticketed todo', 'a.ts', '// TODO(jdoe): remove after PROJ-123 ships\nlegacy()'],
+  ['temporary file why', 'a.ts', '// A temporary file keeps the old copy whole when a write fails\nwriteAtomically(path)'],
   ['shebang', 'a.sh', '#!/bin/bash\necho hi'],
   ['license', 'a.ts', '// Copyright 2026 Example Corp. Licensed under MIT.\nexport {}'],
   ['jsdoc contract', 'a.ts', '/**\n * @throws RangeError when amountCents is negative\n */\nfunction charge(amountCents: number) {}'],
@@ -312,11 +312,17 @@ const editReason = run('Edit', { file_path: legacyFile, old_string: '  return re
 assert.ok(editReason && editReason.includes('L3 tmp'), `edit reports absolute line:\n${editReason}`);
 
 assertDenied('names in a generic arrow function', 'a.ts', 'export const loadAll = <T,>(res: Array<T>, info: Map<string, T>) => res;', 'info');
-assertDenied('bare todo', 'a.ts', '// TODO: implement\nexport {}', 'ownerless todo');
-assertDenied('fixme python', 'a.py', '# FIXME later\nrows = []', 'ownerless todo');
-assertDenied('trailing hack', 'a.ts', 'retry() // HACK', 'ownerless todo');
-assertAllowed('owned todos', 'a.ts', '// TODO(jdoe): remove after PROJ-123 ships\n// FIXME: see ABC-42\nexport {}');
-assertAllowed('python owned todo', 'a.py', '# TODO @jdoe\nrows = []');
+assertDenied('bare todo', 'a.ts', '// TODO: implement\nexport {}', 'todo in code');
+assertDenied('fixme python', 'a.py', '# FIXME later\nrows = []', 'todo in code');
+assertDenied('trailing hack', 'a.ts', 'retry() // HACK', 'todo in code');
+assertDenied('owned todo', 'a.ts', '// TODO(jdoe): remove after PROJ-123 ships\nexport {}', 'todo in code');
+assertDenied('ticketed fixme', 'a.ts', '// FIXME: see ABC-42\nexport {}', 'todo in code');
+assertDenied('python owned todo', 'a.py', '# TODO @jdoe\nrows = []', 'todo in code');
+assertDenied('quick fix for now', 'a.ts', '// quick fix for now\nretry()', 'excuses a shortcut');
+assertDenied('temporary workaround', 'a.py', '# Temporary workaround until we move to the new client\nrows = []', 'excuses a shortcut');
+assertDenied('good enough', 'a.ts', 'retry() // good enough', 'excuses a shortcut');
+assertDenied('excuse on a directive', 'a.ts', '// eslint-disable-next-line no-console -- for now\nconsole.log(1)', 'excuses a shortcut');
+assertDenied('excuse with a link', 'a.ts', '// Band-aid for https://github.com/acme/shop/issues/9\nretry()', 'excuses a shortcut');
 
 for (const [label, file, content] of [
   ['declaration', 'a.ts', '// const legacy = await fetchLegacy();\nexport {}'],
@@ -425,7 +431,7 @@ assertAllowed('python docstring with a Notes section', 'services.py', pythonFunc
 assertAllowed('python docstring with an Attributes section', 'services.py', `class Ledger:\n${pythonDocstringOf('A month of invoices.', 'Attributes:', '    org_id: the organisation.', '    month: the month.')}\n    pass`);
 
 assertDenied('narration after a string closer', 'services.py', 'message = textwrap.dedent("""\n    Month closed.\n""")  # increment the counter', '(narration)');
-assertDenied('ownerless todo after a string closer', 'services.py', 'message = textwrap.dedent("""\n    Month closed.\n""")  # TODO fix this later', '(ownerless todo)');
+assertDenied('shortcut excuse after a string closer', 'services.py', 'message = textwrap.dedent("""\n    Month closed.\n""")  # TODO fix this later', '(excuses a shortcut)');
 assertDenied('one-line docstring that starts with a dot', 'services.py', 'def f():\n    """.Fetch user profile."""\n    fetch_user_profile()', '(restates the code below it)');
 
 assertDenied('long docstring under a header with a bracket in a default', 'services.py', `def month_total_cents(\n    org_id,\n    opener="(",\n) -> int:\n${pythonDocstringOf(...threeProseLines)}\n    return 1`, '[docstrings]');

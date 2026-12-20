@@ -47,7 +47,6 @@ const allowedComments = [
   ['licence notice', 'a.ts', '// Copyright 2026 Example Corp.\n// Licensed under the MIT licence.\nexport {};'],
   ['tool directive with its reason', 'a.ts', '// eslint-disable-next-line no-console\n// the CLI prints its report\nconsole.log(report);'],
   ['workaround with its upstream link', 'a.ts', '// Safari 17 drops Set-Cookie on a 302\n// https://bugs.webkit.org/show_bug.cgi?id=12345\nredirect();'],
-  ['todo with owner', 'a.ts', '// TODO(ann): drop after the v5 cutover\n// once every client calls v5\nlegacy();'],
   ['heredoc body in a shell script', 'a.sh', "cat <<EOF\n# Title\n# Second heading\nEOF"],
   ['quoted heredoc body', 'a.sh', "cat <<'EOF' > README.md\n# Title\n# Second heading\nEOF"],
   ['indented heredoc body', 'a.sh', "if true; then\n  cat <<-EOF\n\t# Title\n\t# Second heading\n\tEOF\nfi"],

@@ -5,7 +5,7 @@ Coding rules in a skill, with hooks that hold Claude to them.
 - Before Claude first writes code in a session, the guard asks it to load the `clean-code-guard:clean-code` skill.
 - After that, it turns down any write that breaks a rule a tool can check, and names the lines:
   - names: vague names such as `data` or `result`
-  - comments: comments that narrate the code or run past one line, links to tickets and docs, ownerless TODOs, commented-out code, long docstrings or ones that repeat the types
+  - comments: comments that narrate the code or run past one line, links to tickets and docs, TODOs, notes that excuse a shortcut, commented-out code, long docstrings or ones that repeat the types
   - code: walls of code with no blank line, an empty `catch` with no reason, `useEffect` outside a named hook or with a request in it, a yes or no stored as text in a Django choice list or SQL
   - tests and queries: sleeps and numbered names in tests, Django queries in a loop
 - After a large change, Claude runs a scan that also names functions past 50 lines and files past 500.
