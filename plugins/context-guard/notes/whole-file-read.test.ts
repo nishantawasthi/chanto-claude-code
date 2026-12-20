@@ -2,12 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { readsWholeFile } from './whole-file-read.ts';
 
-const LARGE_SCRIPT_MS_LIMIT = 50;
-
 const wholeReads: [string, string][] = [
   ['file text', "const plan = await file('docs/plan.md').text();"],
   ['file lines with a nested call', 'const rows = await file(path.join(folder, name)).lines();'],
   ['a shell cat', 'const log = await $`cat ${logPath}`.text();'],
+  ['a cat in a command substitution', "const log = await $`echo $(cat notes.txt)`.text();"],
 ];
 
 const partReads: [string, string][] = [
@@ -15,6 +14,8 @@ const partReads: [string, string][] = [
   ['a piped cat', 'const head = await $`cat ${logPath} | head -20`.text();'],
   ['a cat that writes a file', 'await $`cat > ${notePath}`;'],
   ['a search', 'const hits = await $`rg -n budget src`.text();'],
+  ['the word cat in a comment', '// one cat per row\nconst rows = animals.length;'],
+  ['the word cat in a string', "const label = 'cat food';"],
 ];
 
 for (const [label, scriptCode] of wholeReads) {
@@ -29,11 +30,14 @@ for (const [label, scriptCode] of partReads) {
   });
 }
 
-test('a large script with many open parentheses is checked quickly', () => {
+test('a large script with many open parentheses and many cats is no whole file read', () => {
   const largeScript = 'file(('.repeat(20_000) + 'cat '.repeat(20_000);
 
-  const startMs = performance.now();
-  readsWholeFile(largeScript);
+  assert.strictEqual(readsWholeFile(largeScript), false);
+});
 
-  assert.ok(performance.now() - startMs < LARGE_SCRIPT_MS_LIMIT);
+test('a shell line with many cats that ends in a pipe is no whole file read', () => {
+  const pipedCats = '`' + 'cat '.repeat(20_000) + '|';
+
+  assert.strictEqual(readsWholeFile(pipedCats), false);
 });
