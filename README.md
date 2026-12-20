@@ -82,10 +82,11 @@ New versions load in the next session.
 
 Cuts large Code Mode script results before Claude reads them, so one long log cannot fill the context window.
 
-- A script result over 8,000 characters is cut before Claude reads it.
+- A script result over 8,000 characters is cut before Claude reads it. When an agent runs the script, the limit is 4,000, because an agent reads its whole context again at every step.
 - The whole result is saved to a file first.
-- The cut result keeps its start and its end. A note between them names the file and outlines the cut lines: errors and test totals first, then headings and file paths, each with its line number.
+- The cut result keeps its start and its end. A note between them names the file and outlines the cut lines: errors and test totals first, then headings, file paths and returned keys, each with its line number. A long line shows its start and its size, and a JSON result lists its keys with their sizes.
 - Claude reads back only the lines it needs.
+- Claude Code also cuts a result on its own, at about 30,000 characters, and saves it to a file. context-guard cuts sooner, at a size you set, adds the outline and counts its cuts in `/context-guard:report`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-context-guard-dark.svg">
@@ -101,15 +102,17 @@ Cuts large Code Mode script results before Claude reads them, so one long log ca
 |---|---|
 | Claude needs a result whole | It puts `context-guard:whole` anywhere in the script, for example in a comment, and the result passes uncut |
 | A script reads a saved result | The result passes uncut, so reading back never cuts again |
+| An agent's script reads a whole file, with `file(path).text()` or `cat` | The agent gets a one-line hint to read a slice or search with `rg` first, and the script runs as written |
 | The hook fails | The result passes as it was, and only the error's name goes to `errors.log` |
 
 | Command | What it does |
 |---|---|
-| `/context-guard:report` | Shows the cuts, the characters kept out and the read-backs of the last 14 days, per day and per session |
+| `/context-guard:report` | Shows the cuts, the characters kept out, the read-backs and the whole-file hints of the last 14 days, per day, for the main session and agents apart, and per session |
 
 | Option | Default | What it sets |
 |---|---|---|
 | `cap_characters` | 8,000 | The most characters Claude reads from one result, at least 2,000 |
+| `agent_cap_characters` | 4,000 | The most characters an agent reads from one result, at least 2,000 |
 | `minimum_saving_characters` | 2,000 | A result is cut only when that saves at least this many characters |
 | `days_kept` | 7 | Days a session's saved results stay after its last save |
 
