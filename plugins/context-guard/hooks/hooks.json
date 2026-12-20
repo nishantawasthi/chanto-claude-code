@@ -1,20 +1,5 @@
 {
   "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "REPL",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/note-whole-read.ts"
-            ],
-            "timeout": 5
-          }
-        ]
-      }
-    ],
     "PostToolUse": [
       {
         "matcher": "REPL",

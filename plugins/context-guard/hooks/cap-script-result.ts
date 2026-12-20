@@ -3,6 +3,7 @@ import { SAVED_SECTION_PREFIX, capTextFields } from '../cut/cap-fields.ts';
 import type { CapLimits, CappedResult } from '../cut/cap-fields.ts';
 import { textFieldsOf, totalLengthOf } from '../cut/text-fields.ts';
 import type { ScriptOutcome, TextField } from '../cut/text-fields.ts';
+import { WHOLE_READ_NOTE, readsWholeFile } from '../notes/whole-file-read.ts';
 import { pruneCapsLog } from '../store/caps-entries.ts';
 import { appendCapEntry, appendFailure } from '../store/caps-log.ts';
 import type { CapEntry, CapKind, LoggedIds } from '../store/caps-log.ts';
@@ -20,7 +21,7 @@ const ESCAPE_WORD = 'context-guard:whole';
 type ScriptVerdict =
   | { kind: 'pass' }
   | { kind: 'read-back' | 'whole', characters: number }
-  | { kind: 'cap', cappedResult: CappedResult, savedFilePath: string };
+  | { kind: 'cap', cappedResult: CappedResult, savedFilePath: string, hasWholeReadNote: boolean };
 
 function readsSavedResults(scriptCode: string, resultsFolder: string): boolean {
   const spellings = [resultsFolder, resultsFolder.replaceAll('\\', '/'), JSON.stringify(resultsFolder).slice(1, -1)];
@@ -37,6 +38,19 @@ function capLimitsOf(script: ScriptHookInput, settings: GuardSettings): CapLimit
   return { capChars, minimumSavingChars: settings.minimumSavingChars };
 }
 
+// The note ends the last cut field, on a line of its own.
+function withWholeReadNote(cappedResult: CappedResult): CappedResult {
+  const cutEntries = Object.entries(cappedResult.cappedTexts);
+  const [lastFieldName, lastFieldText] = cutEntries[cutEntries.length - 1];
+  const noteText = `${lastFieldText.endsWith('\n') ? '' : '\n'}${WHOLE_READ_NOTE}`;
+
+  return {
+    ...cappedResult,
+    cappedTexts: { ...cappedResult.cappedTexts, [lastFieldName]: lastFieldText + noteText },
+    charactersAfter: cappedResult.charactersAfter + noteText.length,
+  };
+}
+
 function judgeScript(script: ScriptHookInput, settings: GuardSettings, folders: GuardFolders): ScriptVerdict {
   const fields = textFieldsOf(script.scriptOutcome);
   if (readsSavedResults(script.scriptCode, folders.resultsFolder) || holdsSavedResult(fields)) return { kind: 'read-back', characters: totalLengthOf(fields) };
@@ -44,7 +58,10 @@ function judgeScript(script: ScriptHookInput, settings: GuardSettings, folders: 
 
   const savedFilePath = savedResultPath(folders.resultsFolder, script.sessionId, script.toolUseId);
   const cappedResult = capTextFields(fields, capLimitsOf(script, settings), savedFilePath);
-  return cappedResult ? { kind: 'cap', cappedResult, savedFilePath } : { kind: 'pass' };
+  if (!cappedResult) return { kind: 'pass' };
+
+  const hasWholeReadNote = script.scope === 'agent' && readsWholeFile(script.scriptCode);
+  return { kind: 'cap', cappedResult: hasWholeReadNote ? withWholeReadNote(cappedResult) : cappedResult, savedFilePath, hasWholeReadNote };
 }
 
 // uncutOutputNote points to Code Mode's own copy of the result, which holds only part of it.
@@ -62,6 +79,10 @@ function capEntryOf(script: ScriptHookInput, verdict: Exclude<ScriptVerdict, { k
     : [verdict.characters, verdict.characters];
 
   return { time: now.toISOString(), sessionId: script.sessionId, toolUseId: script.toolUseId, scope: script.scope, kind, charactersBefore, charactersAfter };
+}
+
+function wholeReadNoteEntryOf(script: ScriptHookInput, now: Date): CapEntry {
+  return { time: now.toISOString(), sessionId: script.sessionId, toolUseId: script.toolUseId, scope: script.scope, kind: 'note', charactersBefore: 0, charactersAfter: 0 };
 }
 
 function attempt(prune: () => unknown[] | void): unknown[] {
@@ -104,6 +125,7 @@ function guardScriptResult(hookPayload: unknown, environment: NodeJS.ProcessEnv,
   const capEntry = capEntryOf(script, verdict, now);
   appendCapEntry(folders.dataFolder, capEntry);
   addToSessionTotals(folders.totalsFolder, capEntry);
+  if (verdict.kind === 'cap' && verdict.hasWholeReadNote) appendCapEntry(folders.dataFolder, wholeReadNoteEntryOf(script, now));
   if (verdict.kind === 'cap') logPruneFailures(pruneOldFiles(script, folders, settings, now), folders.dataFolder, script, now);
 }
 
