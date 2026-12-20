@@ -80,6 +80,10 @@ function pythonBlocksOf(content: string, context: DocstringContext): DocstringBl
     .filter(block => isPythonDocstringPosition(lines, bracketBalances, precedingLines.length + block.firstLine - 1, isAtFileStart));
 }
 
+function docstringBlocksOf(content: string, style: DocstringStyle, context: DocstringContext = {}): DocstringBlock[] {
+  return style === 'python' ? pythonBlocksOf(content, context) : jsdocBlocksOf(content);
+}
+
 function textLinesOf(block: DocstringBlock): string[] {
   return block.lines.map(line => line.replace(DOCSTRING_DECORATION, '').trim()).filter(Boolean);
 }
@@ -108,7 +112,7 @@ function isPreexisting(block: DocstringBlock, existingLines: Set<string>): boole
 /** Docstrings written in this snippet whose prose, before tags, sections and examples, runs past MAX_DOCSTRING_PROSE_LINES. */
 function findLongDocstrings(content: string, style: DocstringStyle, context: DocstringContext = {}): LongDocstring[] {
   const { existingLines = new Set<string>(), isAtFileStart = false } = context;
-  const blocks = style === 'python' ? pythonBlocksOf(content, context) : jsdocBlocksOf(content);
+  const blocks = docstringBlocksOf(content, style, context);
 
   return blocks
     .filter(block => !isPreexisting(block, existingLines) && !isLicenseNotice(block, isAtFileStart))
@@ -116,4 +120,6 @@ function findLongDocstrings(content: string, style: DocstringStyle, context: Doc
     .filter(({ proseLineCount }) => proseLineCount > MAX_DOCSTRING_PROSE_LINES);
 }
 
-export { findLongDocstrings, MAX_DOCSTRING_PROSE_LINES };
+export type { DocstringBlock, DocstringContext };
+
+export { docstringBlocksOf, findLongDocstrings, isPreexisting, MAX_DOCSTRING_PROSE_LINES, startsItsLine, textLinesOf };

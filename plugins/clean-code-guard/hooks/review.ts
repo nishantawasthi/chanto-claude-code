@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Stop and SubagentStop. Blocks the first stop of each agent scope that wrote enough code and asks for one
-// guard --scan run. Each scope has its own state file, because the lead often stops while a background subagent is
-// still writing; that subagent is reviewed at its own SubagentStop. The reviewRequested marker is appended before the
-// block is printed, and the scope's file is deleted at the stop that is let through, so a scope is blocked at most
-// once per run and a resumed agent is reviewed again. A subagent under the threshold is never reviewed by anyone:
-// its lines do not count toward the lead's review. Always exits 0.
-
 import fs from 'fs';
 import path from 'path';
 import { stateDirectory, stateFileFor } from './track.ts';
@@ -85,6 +78,7 @@ function reviewBeforeStop(input: string): void {
   const payload: HookPayload = JSON.parse(input.replace(/^﻿/, ''));
   if (!payload.session_id) return;
 
+  // Per scope, because the lead often stops while a background subagent still writes; its lines never count for the lead.
   const stateFile = stateFileFor(payload.session_id, payload.agent_id);
   if (!fs.existsSync(stateFile)) return;
 

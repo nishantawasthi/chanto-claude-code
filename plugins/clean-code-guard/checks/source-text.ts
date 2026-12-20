@@ -107,6 +107,16 @@ function commentRangesOf(content: string, marker: CommentMarker): TextSpan[] {
     .map(match => ({ start: match.index, end: match.index + match[0].length }));
 }
 
+/** Start and end offsets of each string literal, triple-quoted and template strings included; JSX text and regex literals are not strings. */
+function stringLiteralRangesOf(content: string, marker: CommentMarker): TextSpan[] {
+  const nonCode = LITERAL_OR_COMMENT_BY_MARKER[marker];
+  if (!nonCode) return [];
+
+  return [...content.matchAll(nonCode)]
+    .filter(([text]) => /^['"`]/.test(text))
+    .map(match => ({ start: match.index, end: match.index + match[0].length }));
+}
+
 /** Start and end offsets of each triple-quoted string, which includes every docstring; a triple quote inside a comment or another string is not one. */
 function tripleQuotedRangesOf(content: string): TextSpan[] {
   return [...content.matchAll(HASH_NON_CODE)]
@@ -158,6 +168,7 @@ export {
   isTestFile,
   lineNumberAt,
   tripleQuotedRangesOf,
+  stringLiteralRangesOf,
   stripNonCode,
   blankStringLiterals,
   commentRangesOf,

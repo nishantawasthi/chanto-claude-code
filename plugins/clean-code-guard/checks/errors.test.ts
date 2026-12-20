@@ -1,20 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import path from 'path';
-import { spawnSync } from 'child_process';
 import { findSwallowedErrors } from './errors.ts';
+import { denialFor } from '../hooks/guard-denial.ts';
 import type { CommentMarker } from './source-text.ts';
-
-const guard = path.join(import.meta.dirname, '..', 'hooks', 'guard.ts');
-
-function denialFor(filePath: string, content: string, env: Record<string, string> = {}) {
-  const guardRun = spawnSync('node', [guard], {
-    input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: filePath, content } }),
-    encoding: 'utf8',
-    env: { ...process.env, CLEAN_CODE_GUARD: '', ...env },
-  });
-  return guardRun.stdout ? JSON.parse(guardRun.stdout).hookSpecificOutput.permissionDecisionReason : null;
-}
 
 const hitLinesOf = (content: string, marker: CommentMarker) => findSwallowedErrors(content, marker).map(hit => hit.line);
 
@@ -126,7 +114,7 @@ test('the hit names the line the handler starts on', () => {
 
 test('the guard denies a swallowed error with the errors category', () => {
   const reason = denialFor('a.ts', 'try {\n  run();\n} catch (error) {}');
-  assert.ok(reason && reason.includes('[errors]'), reason);
+  assert.ok(reason && reason.includes('[errors]'), reason ?? 'the write was allowed');
   assert.ok(reason.includes('L3: } catch (error) {}'), reason);
   assert.ok(reason.includes('never personal data or secrets'), reason);
   assert.ok(reason.includes('a comment on or above the handler'), reason);
@@ -134,7 +122,7 @@ test('the guard denies a swallowed error with the errors category', () => {
 
 test('the guard checks test files for swallowed errors too', () => {
   const reason = denialFor('a.test.ts', 'try {\n  run();\n} catch {}');
-  assert.ok(reason && reason.includes('[errors]'), reason);
+  assert.ok(reason && reason.includes('[errors]'), reason ?? 'the write was allowed');
 });
 
 test('comments-only mode skips the swallowed error check', () => {

@@ -251,4 +251,4 @@ function findDenseComments(content: string, marker: CommentMarker, { existingLin
   return [{ line: countedUnits[0].firstLine, commentCount: countedUnits.length, codeLineCount, allowance }];
 }
 
-export { findSlop, findDenseComments, LICENSE_NOTICE };
+export { findSlop, findDenseComments, isAllowed, LICENSE_NOTICE };

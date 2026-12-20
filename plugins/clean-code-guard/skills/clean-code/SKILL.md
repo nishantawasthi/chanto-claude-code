@@ -132,12 +132,12 @@ Extract meaning, not lines. Ten single-use constants in a row is the wall this r
 
 Try the code first: a better name, a named constant, a smaller function, a clearer type. A comment is the last resort, and every comment in code you write or touch is exactly one of these, or it is deleted:
 
-1. **Why**, in one line, only when no name can carry it: a business or legal fact that would otherwise look like a bug. `// Consumption tax rounds down by law` beside `Math.floor`. If a name such as `roundDownPerTaxLaw` can say it, the name says it and the comment goes.
+1. **Why**, in one line, only when no name can carry it: a business or legal fact that would otherwise look like a bug. A why that needs a second line is a sign the code needs a better name or a smaller function, so the hook denies an ordinary comment past one line. `// Consumption tax rounds down by law` beside `Math.floor`. If a name such as `roundDownPerTaxLaw` can say it, the name says it and the comment goes.
 2. **Workaround** for a bug in code we cannot change, such as a library or a browser, with the link to its upstream issue, so the next reader knows when it can go. `// Safari 17 drops the Set-Cookie header on 302, see webkit.org/b/12345`. A bug in our own code is fixed, never commented.
-3. **Tool directive**: `eslint-disable`, `@ts-expect-error`, `noqa`, `type: ignore`, `pragma`, shebang, license header, each with its reason on the same line.
+3. **Tool directive**: `eslint-disable`, `@ts-expect-error`, `noqa`, `type: ignore` or `pragma`, each with its reason on the same line. A shebang and a licence header need no reason.
 4. **Contract docstring** on a public symbol, one sentence, stating only what the signature cannot: units, invariants, what it throws, side effects, ordering. Tags such as `@throws` and an `@example` do not count against the sentence. A docstring that restates the name and parameters is not a contract; delete it. The hook denies a docstring with more than two lines of prose.
 
-A link to a spec, a ticket or a design doc is not a comment. It goes in the commit message, the pull request or the project's decisions doc, where it stays true.
+A link to a spec, a ticket or a design doc is not a comment. It goes in the commit message, the pull request or the project's decisions doc, where it stays true. The hook denies a new one. Two links stay: the upstream issue of a workaround, and the ticket of a TODO.
 
 The test for a surviving comment: would a competent reader be wrong or surprised without it? If they would merely be slower, the fix is a better name or a smaller function, not a comment.
 
@@ -154,7 +154,7 @@ Everything else goes, whether you wrote it or found it:
 - Docstrings that restate the signature, or run past one sentence
 - Links to specs, tickets and docs
 
-An old comment in code you are changing follows the same list. When you cannot tell whether it is load-bearing (it names a bug, a ticket, a person, a date, a constraint you do not recognise), it stays.
+An old comment in code you are changing follows the same list. When you cannot tell whether it is load-bearing (it names a bug, a person, a date or a constraint you do not recognise), it stays. A link to a spec, ticket or doc never makes it load-bearing: the link moves to the commit or the decisions doc, and the rest of the comment is judged on its own.
 
 ## Files and folders
 
@@ -208,7 +208,7 @@ Each kind of work has one way to be done in a repo: reading from the server, sav
 
 ## Checks over prose
 
-A rule that a linter, a type checker or the hook can check is turned on in the repo's config, and that check is the rule. `lint.md` beside this file lists the check for each rule here, per language. When a write breaks a rule the repo does not check yet, add the check in its own commit and list the code that breaks it in the open-work doc. When you add a rule a tool can check, add its check in the same change.
+A rule that a linter, a type checker or the hook can check is turned on in the repo's config, and that check is the rule. `lint.md` beside this file lists the check for each rule here, per language, and says why the rest have none. A repo turns on a missing check in a commit of its own, in the first change that touches that config or breaks that rule, and lists the code the check flags in the open-work doc. When you add a rule a tool can check, add its check in the same change.
 
 ## Tests and data
 
@@ -255,7 +255,7 @@ def create(self, validated_data):
 
 A docstring follows the comment list above: one sentence, only for a contract the signature cannot state, such as units, what it raises, side effects or ordering. No `Args:` and `Returns:` block that repeats the type hints, and no docstring on a view, serializer, or model method only because it is public.
 
-A pytest name states the behaviour: `test_refund_is_denied_after_three_attempts`, not `test_refund_2`. A fixture is a noun for what it provides: `closed_school`, not `setup_data`.
+A fixture is a noun for what it provides: `closed_school`, not `setup_data`. Test names follow `tests.md`.
 
 Migrations are generated. Leave them as Django wrote them; the hooks skip `migrations/`.
 
@@ -263,7 +263,7 @@ Migrations are generated. Leave them as Django wrote them; the hooks skip `migra
 
 In the main session, code writes are denied until this skill has been invoked with the Skill tool, and again after compaction. A subagent that received the brief at its start is activated by it. Any other subagent is asked once in its own scope.
 
-A PreToolUse hook denies writes with slop comments, ownerless TODOs, commented-out code, docstrings past two lines of prose, shape names in declarations, 12 statements with no blank line, or an empty `catch` or `except` with no why comment, and names the lines. A denial means fix the code: rename, add the paragraph break, extract, or delete the comment. Never reword or reshape to slip past the pattern.
+A PreToolUse hook denies writes with slop comments, ownerless TODOs, commented-out code, a comment past one line, a link to a spec, ticket or doc in a comment, docstrings past two lines of prose or with `Args:`, `Returns:` or JSDoc types, shape names in declarations, 12 statements with no blank line, an empty `catch` or `except` with no why comment, a `useEffect` outside a named hook or with a request in it, yes and no stored as text, a sleep or a numbered name in a test, and a Django query in a loop or a count by loading rows. It names the lines. A denial means fix the code: rename, add the paragraph break, extract, or delete the comment. Never reword or reshape to slip past the pattern.
 
 After 40 or more new code lines, the first stop is blocked once and asks for a scan: `node "${CLAUDE_PLUGIN_ROOT}/hooks/guard.ts" --scan <files>` runs the same checks as the write guard, plus the size limits: a function past 50 lines and a file past 500. Functions are measured in JS, TS and Python; other languages get only the file limit. Fix the lines it names, then stop. A size hit on code you did not make grow goes to the open-work doc instead.
 
