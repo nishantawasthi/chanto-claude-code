@@ -27,7 +27,7 @@ jobs:
           MIN_README_WORDS=40
           for plugin in plugins/*/; do
             readme="${plugin}README.md"
-            word_count=$(wc -w 2>/dev/null < "$readme" || echo 0)
+            word_count=$(awk '/^```/ { in_code = !in_code; next } !in_code' "$readme" 2>/dev/null | wc -w)
             if [ "$word_count" -lt "$MIN_README_WORDS" ]; then
               echo "$readme has $word_count words. The Anthropic plugin directory needs at least $MIN_README_WORDS."
               exit 1

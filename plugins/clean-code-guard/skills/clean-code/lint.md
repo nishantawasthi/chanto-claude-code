@@ -1,10 +1,12 @@
-# Lint rules for the clean-code rules
+# Checks for the clean-code rules
 
-A rule that a linter, a type checker or the hook can check is checked by it, and the config is where the rule is enforced. This table lists the check for each rule in the skill. Each repo turns these on in its own config, in the change that first touches that config, and then fixes or lists the code that breaks them.
+Each rule in the skill, `tests.md` and `data.md` is checked by the hook, a linter or the type checker, or by nothing, and this file says which. The config is where a checked rule is enforced. A repo turns on a missing check in a commit of its own, in the first change that touches that config or breaks that rule, and lists the code the check flags in the open-work doc.
 
-Names are for oxlint 1.9x (the same names work in ESLint with its TypeScript and React plugins) and ruff 0.17. A rule marked preview needs ruff's `preview = true`.
+Names are for oxlint 1.94 (the same names work in ESLint with its TypeScript, React and Vitest plugins) and ruff 0.17. A rule marked preview needs ruff's `preview = true`. The vitest rules need oxlint's `vitest` plugin, or `jest/` with the same names for Jest.
 
-| Rule in the skill | TypeScript and JavaScript | Python | The hook |
+## Checked by a linter or the type checker
+
+| Rule | TypeScript and JavaScript | Python | The hook |
 |---|---|---|---|
 | Types are strict, set in the file | `"strict": true` in every `tsconfig`; TypeScript 7 turns it on by default, so the line only states it | `strict = true` under `[tool.mypy]` | |
 | No `any` | `typescript/no-explicit-any` | `ANN401` with `allow-star-arg-any = true`, because `**kwargs: Any` is the signature Django gives signal receivers; mypy `disallow_any_explicit = true` once the code has no other `Any` | |
@@ -13,6 +15,7 @@ Names are for oxlint 1.9x (the same names work in ESLint with its TypeScript and
 | Nesting ceiling of two levels in a function | `eslint/max-depth` at 3 | `PLR1702` (preview), `C901` | |
 | At most four parameters | `eslint/max-params` at 4 | `PLR0913` with `max-args = 4` | |
 | No boolean parameter that selects behaviour | | `FBT001`, `FBT002`; a signature a framework sets, such as the `created` and `raw` of a Django signal receiver, takes a `noqa` with that reason | |
+| Conditions read positively | `eslint/no-negated-condition` | `SIM201`, `SIM202`, `SIM208` | |
 | A function past 50 lines is split | `eslint/max-lines-per-function` at 50, skipping blank lines and comments | `PLR0915` (50 statements) | `--scan` |
 | A file past 500 lines is split | `eslint/max-lines` at 500, skipping blank lines and comments | | `--scan` |
 | No nested ternary | `eslint/no-nested-ternary` | | |
@@ -23,6 +26,43 @@ Names are for oxlint 1.9x (the same names work in ESLint with its TypeScript and
 | No unused code | `knip` for files, exports and dependencies | `F401`, `F841`, `ARG001`; a parameter a framework passes by keyword, such as `sender` of a signal receiver, takes a `noqa` with that reason | |
 | Effect dependencies are complete | `react/exhaustive-deps` | | |
 | Hooks are called the same way every render | `react/rules-of-hooks` | | |
-| Names, comments, docstrings, paragraphs | | | yes |
+| Never skip a test or commit a focused one | `vitest/no-disabled-tests`, `vitest/no-focused-tests` | | |
 
-A rule the table leaves without a check stays in the skill as prose until a tool can check it. When you add a rule to the skill that a tool can check, add its row here in the same change.
+## Checked by the hook alone
+
+The hook checks these on every write, and `--scan` checks them on files already written.
+
+| Rule | What the hook denies |
+|---|---|
+| Names state what the value is | a shape name, such as `data` or `result`, or a `Data`, `Info`, `Object`, `Wrapper`, `Manager`, `Helper` or `Utils` suffix, in a declaration |
+| Code reads in paragraphs | 12 statements with no blank line |
+| A comment is one of four things | narration, changelog notes, banners, step markers, placeholders, a TODO with no owner or ticket, commented-out code, and an ordinary comment past one line |
+| Links to specs, tickets and docs leave comments | a `docs/` or `.md` path, a link to a ticket or doc tool, or a link to an issue or pull request of the file's own repo |
+| A docstring is one sentence of contract | more than two lines of prose, a Python `Args:` or `Returns:` section, a JSDoc `{Type}` in a TypeScript file |
+| `useEffect` lives in a named hook and never sends a request | `useEffect` or `useLayoutEffect` outside a function named `use...`, and a request inside an effect |
+| A yes or no fact is a boolean | a choice list, union, enum or SQL `IN` whose only values are a yes and no pair, such as `yes` and `no` or `はい` and `いいえ` |
+| A test name states the behaviour | a pytest name ending in a number, a test title that is only a word and a number |
+| No real waiting in tests | a sleep, a timer wait or Playwright's `waitForTimeout` in a test file |
+| No query in a loop | a Django `save()`, `delete()` or `.objects` query inside a loop or comprehension |
+| Count and check in the database | `len()` of a queryset, and `if X.objects.filter(...):` without `.exists()` |
+
+## Checked by nothing
+
+These stay as prose, because no tool can tell a break from a fair use. Review catches them.
+
+| Rule | Why no tool checks it |
+|---|---|
+| Business first, names after the use case | it needs to know the business |
+| Booleans read as assertions | many imposed names, such as `disabled`, `open` and `checked`, are booleans |
+| No `Value` suffix, no `do`, `handle` or `process` prefix | React and the DOM impose `defaultValue`, `handleClick` and their kin |
+| One concept, one word | it needs to know that `fetchUser` and `getUser` mean the same |
+| Guards name the reason that fired | it needs to know which reason fired |
+| One function, one job | the size checks catch only the far end |
+| Reuse before writing, one home per job | it needs to know what else the repo has |
+| A why comment is true and needed | the hook checks the length and the kind, never the truth |
+| Logs carry no personal data | names and email addresses look like any other string |
+| Mock only what leaves the process | a mock of our own code looks like any other mock |
+| Indexes follow a measured query | only `EXPLAIN` on real volume can say |
+| Dates, money, codes and statuses have one form | each repo names its own formatter and types |
+
+When you add a rule to the skill that a tool can check, add its row here in the same change.
