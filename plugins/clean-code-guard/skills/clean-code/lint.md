@@ -41,7 +41,7 @@ The hook checks these on every write, and `--scan` checks them on files already 
 | A docstring is one sentence of contract | more than two lines of prose, a Python `Args:` or `Returns:` section, a JSDoc `{Type}` in a TypeScript file |
 | `useEffect` lives in a named hook and never sends a request | `useEffect` or `useLayoutEffect` outside a function named `use...`, and a request inside an effect |
 | A yes or no fact is a boolean | a choice list, union, enum or SQL `IN` whose only values are a yes and no pair, such as `yes` and `no` or `はい` and `いいえ` |
-| A test name states the behaviour | a pytest name ending in a number, a test title that is only a word and a number |
+| A test name states the behaviour | a pytest name or test title that ends in a counting number, such as `test_refund_2`; a number that is a value, as in `test_calls_from_17_00` or `test_returns_404`, passes |
 | No real waiting in tests | a sleep, a timer wait or Playwright's `waitForTimeout` in a test file |
 | No query in a loop | a Django `save()`, `delete()` or `.objects` query inside a loop or comprehension |
 | Count and check in the database | `len()` of a queryset, and `if X.objects.filter(...):` without `.exists()` |
