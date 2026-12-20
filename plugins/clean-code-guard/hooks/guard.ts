@@ -14,13 +14,19 @@ import { findLongComments } from '../checks/comment-length.ts';
 import { findDocLinks } from '../checks/doc-links.ts';
 import { findDocstringSections } from '../checks/docstring-sections.ts';
 import { originRepoOf } from '../checks/origin-repo.ts';
+import { checksEffects, findEffectMisuse } from '../checks/react-effects.ts';
+import { findTextBooleans } from '../checks/text-booleans.ts';
+import { checksTestShape, findTestShapeProblems } from '../checks/test-shape.ts';
+import { checksQueries, findQueryMisuse } from '../checks/loop-queries.ts';
 import { skillEventsOf, appendSkillEvent } from './track.ts';
 import type { CommentMarker } from '../checks/source-text.ts';
+import type { CodeHit } from '../checks/code-spans.ts';
 import type { HookPayload, TextEdit, ToolInput } from './hook-input.ts';
 
 type Snippet = { content: string, firstLine: number | null };
+type SnippetContext = { filePath: string, marker: CommentMarker, existingLines: Set<string> };
 
-const VIOLATION_CATEGORIES = ['comments', 'docstrings', 'names', 'walls', 'density', 'errors', 'comment length', 'doc links', 'docstring sections'] as const;
+const VIOLATION_CATEGORIES = ['comments', 'docstrings', 'names', 'walls', 'density', 'errors', 'comment length', 'doc links', 'docstring sections', 'effects', 'yes/no as text', 'tests', 'queries'] as const;
 type ViolationCategory = typeof VIOLATION_CATEGORIES[number];
 type Violations = Record<ViolationCategory, string[]>;
 
@@ -61,6 +67,16 @@ const INSTRUCTIONS: Record<ViolationCategory, string> = {
     'request or the decisions doc. The link to an outside bug that a workaround waits on stays.',
   'docstring sections': 'Delete these sections: the type hints already carry the parameters and the return value. ' +
     'Keep one sentence of contract, and a Raises: or @throws line for what it throws.',
+  effects: 'Read with the query library (useQuery) and write with its mutation hook (useMutation), never a request ' +
+    'in an effect. Compute derived values in render and handle clicks in the event handler. Move a real sync with ' +
+    'something outside React into a hook named for what it syncs, such as useWindowEvent, and call that hook.',
+  'yes/no as text': 'Store a yes or no fact as a boolean, or a nullable boolean when "not asked yet" is a real ' +
+    'answer, and show it as words only in the UI.',
+  tests: 'Control the clock instead of waiting (vi.useFakeTimers, jest fake timers, freezegun or time-machine), or ' +
+    'wait for the condition itself. Name each test for the behaviour it checks, such as ' +
+    'test_refund_is_denied_after_three_attempts, never a number.',
+  queries: 'Load related rows in one query with select_related or prefetch_related, write many rows with ' +
+    'bulk_create, bulk_update or one update(), and count or test with count() and exists().',
 };
 
 function firstLineOf(existingContent: string, oldString?: string): number | null {
@@ -94,9 +110,21 @@ function existingContextOf(filePath: string, existingContent: string, marker: Co
   return { existingLines, existingNames: new Set(existingBadNames) };
 }
 
+function addPatternViolations(violations: Violations, snippet: Snippet, { filePath, marker, existingLines }: SnippetContext): void {
+  const labelled = (hits: CodeHit[]) => hits.map(hit => `${lineLabel(snippet, hit.line)}: ${hit.text}`);
+
+  if (checksEffects(filePath)) violations.effects.push(...labelled(findEffectMisuse(snippet.content, { existingLines })));
+  violations['yes/no as text'].push(...labelled(findTextBooleans(snippet.content, marker, filePath, { existingLines })));
+  if (checksTestShape(filePath, marker)) violations.tests.push(...labelled(findTestShapeProblems(snippet.content, marker, { existingLines })));
+  if (checksQueries(filePath)) violations.queries.push(...labelled(findQueryMisuse(snippet.content, { existingLines })));
+  violations['doc links'].push(...labelled(findDocLinks(snippet.content, marker, { existingLines, originRepo: originRepoOf(filePath) })));
+  violations['comment length'].push(...findLongComments(snippet.content, filePath, { existingLines })
+    .map(comment => `${lineLabel(snippet, comment.line)}: ${comment.textLineCount} lines`));
+}
+
 function findViolations(filePath: string, snippets: Snippet[], existingContent: string, { isCommentsOnly = false } = {}): Violations {
   const marker = commentMarkerFor(filePath);
-  const violations: Violations = { comments: [], docstrings: [], names: [], walls: [], density: [], errors: [], 'comment length': [], 'doc links': [], 'docstring sections': [] };
+  const violations: Violations = { comments: [], docstrings: [], names: [], walls: [], density: [], errors: [], 'comment length': [], 'doc links': [], 'docstring sections': [], effects: [], 'yes/no as text': [], tests: [], queries: [] };
   if (!marker) return violations;
 
   const { existingLines, existingNames } = existingContextOf(filePath, existingContent, marker);
@@ -140,13 +168,7 @@ function findViolations(filePath: string, snippets: Snippet[], existingContent: 
       violations.errors.push(`${lineLabel(snippet, hit.line)}: ${hit.text}`);
     }
 
-    for (const comment of findLongComments(snippet.content, filePath, { existingLines })) {
-      violations['comment length'].push(`${lineLabel(snippet, comment.line)}: ${comment.textLineCount} lines`);
-    }
-
-    for (const link of findDocLinks(snippet.content, marker, { existingLines, originRepo: originRepoOf(filePath) })) {
-      violations['doc links'].push(`${lineLabel(snippet, link.line)}: ${link.text}`);
-    }
+    addPatternViolations(violations, snippet, { filePath, marker, existingLines });
   }
   return violations;
 }
