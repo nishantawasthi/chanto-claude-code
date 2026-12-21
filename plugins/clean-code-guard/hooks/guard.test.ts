@@ -388,6 +388,7 @@ for (const [label, file, content] of [
   ['temporary workaround with its link', 'a.ts', '// Temporary workaround for a Safari bug, https://bugs.webkit.org/show_bug.cgi?id=1234\nretry()'],
   ['workaround to remove once we upgrade', 'a.ts', '// Workaround for a Vite bug, remove once we upgrade: https://github.com/vitejs/vite/issues/123\nretry()'],
   ['workaround until we upgrade', 'a.ts', '// Workaround until we upgrade past the fix in https://github.com/vitejs/vite/issues/123\nretry()'],
+  ['monkey patch around a library bug with its link', 'a.ts', '// Monkey patch around a bug in date-fns, https://github.com/date-fns/date-fns/issues/123\npatchFormat()'],
   ['upstream types wrong for now', 'a.ts', '// @ts-expect-error upstream types are wrong for now, https://github.com/x/y/issues/1\nfoo()'],
   ['keyboard shortcut', 'a.ts', '// Keyboard shortcut: Cmd+K opens the palette\nregisterPalette()'],
   ['status named todo', 'a.ts', '// Status is one of TODO (not started), DOING or DONE\nconst STATUSES = []'],

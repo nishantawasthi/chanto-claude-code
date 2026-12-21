@@ -7,7 +7,7 @@ const MARKER_AFTER_PUNCTUATION = /[,.;]\s+(TODO|FIXME|HACK|XXX)\b|\s--\s+(TODO|F
 const MARKER_AFTER_DIRECTIVE = /\b(noqa|nolint|nosec|type:\s*ignore|ts-ignore|ts-expect-error|eslint-[\w-]+|pragma)\b.*\b(TODO|FIXME|HACK|XXX)\b/;
 const OPEN_WORK_MARKERS = [MARKER_WORD_AT_START, MARKER_WITH_COLON_OR_OWNER, MARKER_AFTER_PUNCTUATION, MARKER_AFTER_DIRECTIVE];
 
-const QUICK_AND_DIRTY = /\b(quick[- ]?fix|quick (and dirty|hack|patch|workaround)|(dirty|ugly|nasty) hack|band[- ]?aid|stopgap|kludg(e|y)|hacky|a hack|monkey[- ]?patch|tech(nical)? debt)\b/;
+const QUICK_AND_DIRTY = /\b(quick[- ]?fix|quick (and dirty|hack|patch|workaround)|(dirty|ugly|nasty) hack|band[- ]?aid|stopgap|kludg(e|y)|hacky|a hack|tech(nical)? debt)\b/;
 const SHORTCUT_LABEL = /\bas a shortcut\b|^shortcut\s*:/;
 const FIX_LATER = /\b(fix|revisit|refactor|clean up|tidy up) (this |it )?(properly )?later\b|\bproper fix later\b|\blater,? we (should|can|could|need to)\b/;
 const NOT_IDEAL = /\bnot ideal,? but (it )?works\b/;
@@ -20,7 +20,8 @@ const TEMPORARY_FIX = /\b(temporary|temp|interim|short[- ]term) (fix|patch|worka
 const TEMPORARILY_DONE = /\btemporarily (disabl|skip|remov|hard-?cod|comment|bypass|return|stub|turn|ignor)\w*/;
 const UNTIL_WE_FIX = /\buntil we (fix|migrate|refactor|clean|rewrite|replace|switch|upgrade|have time|get (to|around))\b/;
 const REMOVE_ONCE_DONE = /\b(remove|delete|drop|revert) (this |it )?(once|when|after) (we|launch|the launch|release|the release)\b/;
-const TIME_BOUND_EXCUSES = [FOR_NOW, TEMPORARY_FIX, TEMPORARILY_DONE, UNTIL_WE_FIX, REMOVE_ONCE_DONE];
+const MONKEY_PATCH = /\bmonkey[- ]?patch/;
+const EXCUSES_A_LINKED_WORKAROUND_MAY_USE = [FOR_NOW, TEMPORARY_FIX, TEMPORARILY_DONE, UNTIL_WE_FIX, REMOVE_ONCE_DONE, MONKEY_PATCH];
 
 /** Names the rule when a comment announces open work or excuses a shortcut; a linked workaround for a bug in outside code may be time-bound. */
 function openWorkRuleOf(commentText: string): string | null {
@@ -29,7 +30,7 @@ function openWorkRuleOf(commentText: string): string | null {
   if (SHORTCUT_EXCUSES.some(pattern => pattern.test(text))) return 'excuses a shortcut';
   if (OPEN_WORK_MARKERS.some(pattern => pattern.test(text) || pattern.test(trimmed))) return 'todo in code';
   if (isLinkedUpstreamWorkaround(commentText)) return null;
-  return TIME_BOUND_EXCUSES.some(pattern => pattern.test(text)) ? 'excuses a shortcut' : null;
+  return EXCUSES_A_LINKED_WORKAROUND_MAY_USE.some(pattern => pattern.test(text)) ? 'excuses a shortcut' : null;
 }
 
 export { openWorkRuleOf };
