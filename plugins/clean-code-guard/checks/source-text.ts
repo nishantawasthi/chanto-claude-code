@@ -124,6 +124,10 @@ function tripleQuotedRangesOf(content: string): TextSpan[] {
     .map(match => ({ start: match.index, end: match.index + match[0].length }));
 }
 
+function normalizeCommentText(text: string): string {
+  return text.replace(/^[\s*\/!#\-=~>|:]+/, '').trim().toLowerCase();
+}
+
 /** The index of the last line of the block indented deeper than `headerIndent` that starts after `headerIndex`. */
 function indentedBlockEndIndex(codeLines: string[], headerIndex: number, headerIndent: number): number {
   let lastBodyIndex = headerIndex;
@@ -167,6 +171,7 @@ export {
   docstringStyleFor,
   isTestFile,
   lineNumberAt,
+  normalizeCommentText,
   tripleQuotedRangesOf,
   stringLiteralRangesOf,
   stripNonCode,
