@@ -1,7 +1,6 @@
 ---
 name: where-are-we
-description: Show where every lane of the current repo stands, in one table, from the plans, the open-work doc, the open pull requests and the worktrees. Use when the user asks where things stand, what is running or what comes next.
-disable-model-invocation: true
+description: Show where every lane of the current repo stands, in one table, from the plans, the open-work doc, the open pull requests and the worktrees. Use when the user asks where things stand, what is running, what comes next, what is left or pending, whether a goal, page or item is done, or "did we finish this week's goal".
 ---
 
 # Where are we
