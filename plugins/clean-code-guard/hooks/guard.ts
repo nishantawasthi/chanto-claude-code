@@ -9,6 +9,7 @@ import { findWalls } from '../checks/walls.ts';
 import { findSwallowedErrors } from '../checks/errors.ts';
 import { findOversized } from '../checks/sizes.ts';
 import { findSlop, findDenseComments } from '../checks/comments.ts';
+import { findDocstringOpenWork } from '../checks/docstring-open-work.ts';
 import { findLongDocstrings, MAX_DOCSTRING_PROSE_LINES } from '../checks/docstrings.ts';
 import { findLongComments } from '../checks/comment-length.ts';
 import { findDocLinks } from '../checks/doc-links.ts';
@@ -125,6 +126,11 @@ function existingContextOf(filePath: string, existingContent: string, marker: Co
   return { existingLines, existingNames: new Set(existingBadNames) };
 }
 
+function docstringContextOf(snippet: Snippet, existingContent: string, existingLines: Set<string>) {
+  const precedingLines = snippet.firstLine ? existingContent.split('\n').slice(0, snippet.firstLine - 1) : [];
+  return { existingLines, isAtFileStart: snippet.firstLine === 1, precedingLines };
+}
+
 function addPatternViolations(violations: Violations, snippet: Snippet, { filePath, marker, existingLines, existingContent }: SnippetContext): void {
   const labelled = (hits: CodeHit[]) => hits.map(hit => `${lineLabel(snippet, hit.line)}: ${hit.text}`);
 
@@ -147,7 +153,9 @@ function findViolations(filePath: string, snippets: Snippet[], existingContent: 
   const docstringStyle = docstringStyleFor(filePath);
 
   for (const snippet of snippets) {
-    for (const hit of findSlop(snippet.content, marker)) {
+    const docstringContext = docstringContextOf(snippet, existingContent, existingLines);
+    const docstringOpenWork = docstringStyle === 'python' ? findDocstringOpenWork(snippet.content, docstringContext) : [];
+    for (const hit of [...findSlop(snippet.content, marker), ...docstringOpenWork]) {
       violations.comments.push(`${lineLabel(snippet, hit.line)} (${hit.rule}): ${hit.text}`);
     }
     if (isCommentsOnly) continue;
@@ -165,8 +173,6 @@ function findViolations(filePath: string, snippets: Snippet[], existingContent: 
     }
 
     if (docstringStyle) {
-      const precedingLines = snippet.firstLine ? existingContent.split('\n').slice(0, snippet.firstLine - 1) : [];
-      const docstringContext = { existingLines, isAtFileStart: snippet.firstLine === 1, precedingLines };
       for (const docstring of findLongDocstrings(snippet.content, docstringStyle, docstringContext)) {
         violations.docstrings.push(`${lineLabel(snippet, docstring.line)}: ${docstring.proseLineCount} lines of prose (cap is ${MAX_DOCSTRING_PROSE_LINES})`);
       }

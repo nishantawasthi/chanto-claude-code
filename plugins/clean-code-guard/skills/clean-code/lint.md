@@ -36,7 +36,7 @@ The hook checks these on every write, and `--scan` checks them on files already 
 |---|---|
 | Names state what the value is | a shape name, such as `data` or `result`, or a `Data`, `Info`, `Object`, `Wrapper`, `Manager`, `Helper` or `Utils` suffix, in a declaration |
 | Code reads in paragraphs | 12 statements with no blank line |
-| A comment is one of four things | narration, changelog notes, banners, step markers, placeholders, any TODO, FIXME, HACK or XXX, a note that excuses a shortcut (such as for now, quick fix, temporary fix, until we or good enough), commented-out code, and an ordinary comment past one line |
+| A comment is one of four things | narration, changelog notes, banners, step markers, placeholders, any TODO, FIXME, HACK or XXX, a note that excuses a shortcut (such as for now, quick fix, temporary fix, until we fix, until we upgrade or good enough; a workaround for a bug in outside code may say it is temporary when it carries its upstream link), commented-out code, and an ordinary comment past one line |
 | Links to specs, tickets and docs leave comments | a `docs/<file>` path, a `.md` name after see, per, in or from or in parentheses with a date or section, a link to a ticket or doc tool, or a link to an issue or pull request of the file's own repo; a tracker link in a comment that names a workaround or an upstream bug stays |
 | A docstring is one sentence of contract | more than two lines of prose, a Python `Args:` or `Returns:` section, a JSDoc `{Type}` in a TypeScript file |
 | `useEffect` lives in a named hook and never sends a request | `useEffect` or `useLayoutEffect` outside a function named `use...`, and a request inside an effect |

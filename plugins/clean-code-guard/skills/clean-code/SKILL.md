@@ -149,8 +149,8 @@ Everything else goes, whether you wrote it or found it:
 - Section banners, file-path headers, `// ==== helpers ====`
 - Step markers: `// Step 1`, `// 2.`
 - Placeholders: `// ... rest of code`, `// existing code here`
-- `TODO`, `FIXME`, `HACK` and `XXX`, even with an owner or a ticket: open work goes in the project's open-work doc
-- A note that excuses a shortcut: `for now`, `quick fix`, `temporary fix`, `until we`, `good enough`
+- `TODO`, `FIXME`, `HACK` and `XXX`, even with an owner, a ticket or a link, and even on a tool directive: open work goes in the project's open-work doc
+- A note that excuses a shortcut: `for now`, `quick fix`, `temporary fix`, `until we fix` or `until we upgrade`, `good enough`. A workaround for a bug in outside code may say it is temporary when it carries its upstream link
 - Commented-out code
 - Docstrings that restate the signature, or run past one sentence
 - Links to specs, tickets and docs
