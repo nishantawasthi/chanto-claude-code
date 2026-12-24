@@ -65,4 +65,4 @@ function readExisting(filePath: string): string {
 
 export type { TextEdit, ToolInput, HookPayload };
 
-export { checksWalls, checksNames, newContentOf, readExisting };
+export { checksWalls, checksNames, newContentOf, readExisting, MAX_EXISTING_BYTES };

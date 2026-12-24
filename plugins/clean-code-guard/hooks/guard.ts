@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Always exits 0, so a guard bug never blocks work. CLEAN_CODE_GUARD=off skips it, =comments runs comment checks only.
 
+import fs from 'fs';
 import path from 'path';
 import { commentMarkerFor, docstringStyleFor, isTestFile } from '../checks/source-text.ts';
-import { checksWalls, checksNames, newContentOf, readExisting } from './hook-input.ts';
+import { checksWalls, checksNames, newContentOf, readExisting, MAX_EXISTING_BYTES } from './hook-input.ts';
 import { findBadNames } from '../checks/names.ts';
 import { findWalls } from '../checks/walls.ts';
 import { findSwallowedErrors } from '../checks/errors.ts';
@@ -26,6 +27,7 @@ import type { HookPayload, TextEdit, ToolInput } from './hook-input.ts';
 
 type Snippet = { content: string, firstLine: number | null, lineAfter: string, editedFile: string };
 type SnippetContext = { filePath: string, marker: CommentMarker, existingLines: Set<string>, existingContent: string };
+type ScannedFile = { content: string, skipReason: string | null };
 
 const VIOLATION_CATEGORIES = ['comments', 'docstrings', 'names', 'walls', 'density', 'errors', 'comment length', 'doc links', 'docstring sections', 'effects', 'yes/no as text', 'tests', 'queries'] as const;
 type ViolationCategory = typeof VIOLATION_CATEGORIES[number];
@@ -249,6 +251,15 @@ function guardToolCall(input: string): void {
   }));
 }
 
+function readForScan(filePath: string): ScannedFile {
+  try {
+    if (fs.statSync(filePath).size > MAX_EXISTING_BYTES) return { content: '', skipReason: `the file is over ${MAX_EXISTING_BYTES} bytes` };
+    return { content: fs.readFileSync(filePath, 'utf8'), skipReason: null };
+  } catch (error) {
+    return { content: '', skipReason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 function scanFiles(filePaths: string[]): number {
   let violationCount = 0;
 
@@ -258,7 +269,12 @@ function scanFiles(filePaths: string[]): number {
   };
 
   for (const filePath of filePaths) {
-    const content = readExisting(filePath);
+    const { content, skipReason } = readForScan(filePath);
+    if (skipReason !== null) {
+      report(filePath, 'not scanned', [skipReason]);
+      continue;
+    }
+
     const violations = findViolations(path.resolve(filePath), [{ content, firstLine: 1, lineAfter: '', editedFile: content }], '');
     for (const category of VIOLATION_CATEGORIES) report(filePath, category, violations[category]);
 
