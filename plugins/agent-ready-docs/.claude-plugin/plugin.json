@@ -1,6 +1,6 @@
 {
   "name": "agent-ready-docs",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "types": "./types/index.d.ts",
   "description": "A docs layout skill that keeps every repo's docs at the same paths, with a template for each core file, so people and Claude find each fact with one read. A hook sends back a doc that grows past 50 KB, and two commands show where every lane stands and hand work to a fresh session.",
   "author": {

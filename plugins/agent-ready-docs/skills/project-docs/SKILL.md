@@ -90,9 +90,9 @@ A session claims its group before it starts, so two sessions never build the sam
 
 Each item has a permanent label, W and a number such as W123, taken from the next free one when it is added. The label is a name that other docs, plans and commits point at, never a rank, so items are never renumbered and a deleted item's label is never reused. The position in the file is the rank. Inside `open-work.md` an item is written `#### W123. Title`, its line in a group `- Title (W123): ...`, and other docs call it "open work W123". Once `open-work.md` has split, an item is written `## W123. Title` in its group's file, and the index holds its line `- W123. Title`.
 
-- A new item joins the group whose area it touches, at its rank inside it, or starts a new group at the rank of its most urgent item.
-- A group that changes code holds at least about half a day of work, because each group costs one review and one full CI run. A small item never makes a group alone: it joins the nearest group by area, even a loosely related one, and the group title names what it bundles. A group with no code change, such as plans or a review, needs no CI run and may stay small.
-- A group holds at most about two days of work. Past that it splits into two groups for the same area, each at least half a day.
+- A new item joins the group whose area it touches, at its rank inside it. When there is no group to join, it waits in Later until there is about a day of related work, which then becomes a group at the rank of its most urgent item.
+- A group that changes code holds at least about a day of work, because each group costs one session, one review and one full CI run. A small item never makes a group alone: it joins the nearest group by area, even a loosely related one, and the group title names what it bundles. A group with no code change, such as plans or a review, needs no CI run and may stay small.
+- A group holds at most about two days of work. Past that it splits into two groups for the same area, each at least about a day.
 - An item that turns out blocked moves to Later until it is unblocked. One that turns out big becomes a group of its own, so the rest of its group can still ship.
 
 ## Which file wins

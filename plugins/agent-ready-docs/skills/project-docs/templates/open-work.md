@@ -12,7 +12,7 @@
 
 *Taken: `branch-name`, YYYY-MM-DD. Only while a session builds the group.*
 
-*Items that touch the same area, half a day to about two days of work in all, one line each, with the item's permanent W label. Example:*
+*Items that touch the same area, one to about two days of work in all, one line each, with the item's permanent W label. Example:*
 
 - *The save button on the customer page shows no error when the save fails (W12).*
 
