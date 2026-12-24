@@ -1,12 +1,17 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
+import { drawHandoffBand, PANEL_COLUMNS, PANEL_ROWS } from '../handoff/handoff-band'
 import { findHandoff } from '../handoff/handoff-block'
 import type { Handoff } from '../types'
 
 const REX_START_TIMEOUT_MS = 10_000
 
 const pendingHandoff = atom({ plugin: 'agent-ready-docs', key: 'handoff' } as const, null, { shape: 'handoff-1' })
+
+async function dropHandoff($: EngineInterface): Promise<void> {
+  await update($, pendingHandoff, () => null)
+}
 
 async function fillPrompt($: EngineInterface, prompt: string): Promise<void> {
   const { isFilled } = await $.prompt.fill({ text: prompt })
@@ -15,7 +20,7 @@ async function fillPrompt($: EngineInterface, prompt: string): Promise<void> {
 
 async function pasteIntoClearedChat($: EngineInterface, { prompt }: Handoff): Promise<void> {
   await $.command.run({ command: 'clear' })
-  await update($, pendingHandoff, () => null)
+  await dropHandoff($)
   await fillPrompt($, prompt)
 }
 
@@ -25,14 +30,14 @@ async function moveToNewRexTab($: EngineInterface, { prompt, folder }: Handoff, 
   const { exitCode, stderr } = await $.process.run(newTab, { timeoutMs: REX_START_TIMEOUT_MS })
 
   if (exitCode !== 0) {
-    $.ui.toast(`Rex could not open a new session, so this one stays open. ${stderr.trim()}`)
+    $.ui.toast(`Rex could not open a new tab, so this chat stays open. ${stderr.trim()}`)
     return
   }
 
-  await update($, pendingHandoff, () => null)
+  await dropHandoff($)
 
   const { exitCode: closeExitCode } = await $.process.run(['rex', 'block', 'close', currentBlock])
-  if (closeExitCode !== 0) $.ui.toast('The new session is open. Rex did not close this one, so close it yourself.')
+  if (closeExitCode !== 0) $.ui.toast('The new tab is open. Rex did not close this one, so close it yourself.')
 }
 
 export const register: Register = on => {
@@ -60,17 +65,14 @@ export const register: Register = on => {
     if (handoff === null || e.props.hasSurvey) return next(e)
 
     const rexBlock = await $.env.get('REX_BLOCK')
-    const { Box, Button, Text } = $.ui.resolve(e)
+    const { maxRows, bodyColumns } = e.props
 
-    return (
-      <Box gap="sm">
-        <Text>Handoff ready. Paste it into:</Text>
-        <Button key="clear" label="Clear" onPress={() => pasteIntoClearedChat($, handoff)} />
-        {rexBlock !== undefined && (
-          <Button key="new-session" label="New session" onPress={() => moveToNewRexTab($, handoff, rexBlock)} />
-        )}
-        <Button key="dismiss" label="Dismiss" onPress={() => update($, pendingHandoff, () => null)} />
-      </Box>
-    )
+    return drawHandoffBand($.ui.resolve(e), {
+      promptFirstLine: handoff.prompt.split('\n', 1).join(),
+      hasRoomForPanel: e.surface === 'terminal' && maxRows >= PANEL_ROWS && bodyColumns >= PANEL_COLUMNS,
+      continueHere: () => pasteIntoClearedChat($, handoff),
+      continueInNewTab: rexBlock === undefined ? undefined : () => moveToNewRexTab($, handoff, rexBlock),
+      hideBand: () => dropHandoff($),
+    })
   })
 }

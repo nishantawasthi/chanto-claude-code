@@ -84,7 +84,7 @@ test('a turn that ends with a handoff shows the buttons', async ($, on) => {
 
   await finishTurn($, HANDOFF_ANSWER)
 
-  expect(await buttonLabels($)).toEqual(['Clear', 'New session', 'Dismiss'])
+  expect(await buttonLabels($)).toEqual(['Continue here', 'Continue in new tab', 'Not now'])
 })
 
 test('the buttons stay after a later turn with no handoff', async ($, on) => {
@@ -93,8 +93,28 @@ test('the buttons stay after a later turn with no handoff', async ($, on) => {
 
   await finishTurn($, 'Yes, the docs are committed.')
 
-  expect(await buttonLabels($)).toEqual(['Clear', 'New session', 'Dismiss'])
+  expect(await buttonLabels($)).toEqual(['Continue here', 'Continue in new tab', 'Not now'])
 })
+
+const WINDOWS = [
+  { window: 'with room', maxRows: 7, bodyColumns: 66, effects: ['clears this chat', 'closes this one'] },
+  { window: 'too short', maxRows: 6, bodyColumns: 66, effects: [] },
+  { window: 'too narrow', maxRows: 7, bodyColumns: 65, effects: [] },
+]
+
+for (const { window, maxRows, bodyColumns, effects } of WINDOWS) {
+  test(`a window ${window} shows every button, and what each does only where that fits`, async ($, on) => {
+    answerEngine(on, { environment: IN_REX })
+    await finishTurn($, HANDOFF_ANSWER)
+
+    const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, maxRows, bodyColumns } })
+    const shownEffects = (await band.findAll({ type: 'Text', text: /^(clears|closes) this/ })).map(effect => effect.text)
+
+    expect(shownEffects).toEqual(effects)
+    expect(await band.findAll({ type: 'Button' })).toHaveLength(3)
+    await band.unmount()
+  })
+}
 
 test('a handoff written by a subagent shows no buttons', async ($, on) => {
   answerEngine(on, { environment: IN_REX })
@@ -104,19 +124,19 @@ test('a handoff written by a subagent shows no buttons', async ($, on) => {
   expect(await buttonLabels($)).toEqual([])
 })
 
-test('outside Rex there is no New session button', async ($, on) => {
+test('outside Rex there is no Continue in new tab button', async ($, on) => {
   answerEngine(on)
 
   await finishTurn($, HANDOFF_ANSWER)
 
-  expect(await buttonLabels($)).toEqual(['Clear', 'Dismiss'])
+  expect(await buttonLabels($)).toEqual(['Continue here', 'Not now'])
 })
 
-test('Clear clears the chat, then pastes the prompt', async ($, on) => {
+test('Continue here clears the chat, then pastes the prompt', async ($, on) => {
   const { steps } = answerEngine(on)
   await finishTurn($, HANDOFF_ANSWER)
 
-  await press($, 'clear')
+  await press($, 'continue-here')
 
   expect(steps).toEqual(['/clear', `fill ${PROMPT}`])
   expect(await buttonLabels($)).toEqual([])
@@ -126,16 +146,16 @@ test('a prompt that could not be pasted is reported', async ($, on) => {
   const { toasts } = answerEngine(on, { canFill: false })
   await finishTurn($, HANDOFF_ANSWER)
 
-  await press($, 'clear')
+  await press($, 'continue-here')
 
   expect(toasts).toEqual([expect.stringMatching(/Could not paste the handoff prompt/)])
 })
 
-test('New session opens a tab in the handoff folder, then closes this one', async ($, on) => {
+test('Continue in new tab opens a tab in the handoff folder, then closes this one', async ($, on) => {
   const { rexCalls } = answerEngine(on, { environment: IN_REX })
   await finishTurn($, HANDOFF_ANSWER)
 
-  await press($, 'new-session')
+  await press($, 'continue-in-new-tab')
 
   expect(rexCalls).toEqual([
     ['rex', 'run', '--interactive', '--cwd', '/work/orders', '--env', `HANDOFF_PROMPT=${PROMPT}`, '--', 'claude'],
@@ -147,27 +167,27 @@ test('a new tab that does not open leaves this session and its buttons', async (
   const { rexCalls, toasts } = answerEngine(on, { environment: IN_REX, failingCommand: 'run' })
   await finishTurn($, HANDOFF_ANSWER)
 
-  await press($, 'new-session')
+  await press($, 'continue-in-new-tab')
 
   expect(rexCalls.length).toBe(1)
-  expect(toasts).toEqual([expect.stringMatching(/this one stays open. no server/)])
-  expect(await buttonLabels($)).toEqual(['Clear', 'New session', 'Dismiss'])
+  expect(toasts).toEqual([expect.stringMatching(/this chat stays open. no server/)])
+  expect(await buttonLabels($)).toEqual(['Continue here', 'Continue in new tab', 'Not now'])
 })
 
 test('a tab that does not close is reported', async ($, on) => {
   const { toasts } = answerEngine(on, { environment: IN_REX, failingCommand: 'block' })
   await finishTurn($, HANDOFF_ANSWER)
 
-  await press($, 'new-session')
+  await press($, 'continue-in-new-tab')
 
   expect(toasts).toEqual([expect.stringMatching(/close it yourself/)])
 })
 
-test('Dismiss hides the buttons and pastes nothing', async ($, on) => {
+test('Not now hides the buttons and pastes nothing', async ($, on) => {
   const { steps } = answerEngine(on)
   await finishTurn($, HANDOFF_ANSWER)
 
-  await press($, 'dismiss')
+  await press($, 'not-now')
 
   expect(steps).toEqual([])
   expect(await buttonLabels($)).toEqual([])
