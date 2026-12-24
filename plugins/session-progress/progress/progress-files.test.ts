@@ -198,6 +198,15 @@ test('a file left half written by a stopped session is kept while young and dele
   expect(files.size).toBe(0)
 })
 
+test('two saves of one session at the same time both succeed and leave one file', async () => {
+  const files = new Map<string, string>()
+  const host = hostWithFiles(files)
+
+  await Promise.all([writeSessionEntry(host, sessionEntry()), writeSessionEntry(host, sessionEntry())])
+
+  expect([...files.keys()]).toEqual([`${FOLDER}/session-1.json`])
+})
+
 test('a gone file is deleted by its listed name, whatever session id it holds', async () => {
   const files = new Map([[`${FOLDER}/renamed.json`, JSON.stringify(sessionEntry({ sessionId: '../elsewhere', heartbeatAtMs: 0 }))]])
 

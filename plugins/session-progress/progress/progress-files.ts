@@ -68,10 +68,10 @@ async function deleteFileIfPresent($: ProgressFilesHost, folder: string, fileNam
 // The rename stays inside the progress folder, because a rename across volumes fails on Windows.
 export async function writeSessionEntry($: ProgressFilesHost, entry: SessionEntry): Promise<void> {
   const folder = await readProgressFolder($)
-  const writingPath = joinPath(folder, `${entry.sessionId}${WRITING_FILE_SUFFIX}`)
+  const writingPathOfThisSave = joinPath(folder, `${entry.sessionId}.${crypto.randomUUID()}${WRITING_FILE_SUFFIX}`)
 
-  await $.fs.write(writingPath, JSON.stringify(entry))
-  await $.fs.rename(writingPath, joinPath(folder, `${entry.sessionId}${PROGRESS_FILE_SUFFIX}`))
+  await $.fs.write(writingPathOfThisSave, JSON.stringify(entry))
+  await $.fs.rename(writingPathOfThisSave, joinPath(folder, `${entry.sessionId}${PROGRESS_FILE_SUFFIX}`))
 }
 
 function parseHeartbeatAtMs(text: string): number | undefined {
