@@ -29,7 +29,7 @@ type EngineSetup = {
   storedPrompts?: Record<string, string>
 }
 
-const FOLDERS = ['/work/orders', '/work/current']
+const REMOVED_FOLDER_NAME = 'removed'
 
 function answerEngine(
   on: On,
@@ -45,7 +45,7 @@ function answerEngine(
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('env.get', (_, e) => ({ value: environment[e.name] }))
 
-  on('fs.exists', (_, e) => ({ value: FOLDERS.includes(e.path) }))
+  on('fs.exists', (_, e) => ({ value: !e.path.endsWith(REMOVED_FOLDER_NAME) }))
   on('fs.stat', () => ({ value: { kind: 'dir', size: 0, mtimeMs: 0, isLink: false } }))
   on('store.get', (_, e) => ({ value: promptsByKey.get(e.key) }))
   on('store.set', (_, e) => {
@@ -201,7 +201,7 @@ test('Continue in new tab opens a tab in the handoff folder, then closes this on
 const FAILED_TABS: { cause: string; setup: EngineSetup; folder: string; reason: RegExp }[] = [
   { cause: 'Rex refuses', setup: { failingCommand: 'run' }, folder: '/work/orders', reason: /this chat stays open.*no server/ },
   { cause: 'Rex cannot start', setup: { hasRex: false }, folder: '/work/orders', reason: /this chat stays open.*ENOENT/ },
-  { cause: 'the folder is gone', setup: {}, folder: '/work/removed', reason: /There is no folder \/work\/removed/ },
+  { cause: 'the folder is gone', setup: {}, folder: `/work/${REMOVED_FOLDER_NAME}`, reason: /There is no folder \/work\/removed/ },
 ]
 
 for (const { cause, setup, folder, reason } of FAILED_TABS) {
