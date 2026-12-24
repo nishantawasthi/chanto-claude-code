@@ -25,6 +25,7 @@ function sessionEntry(overrides: Partial<SessionEntry> = {}): SessionEntry {
 const permissionWait = { kind: 'permission', sinceMs: NOW_MS } as const
 
 const runningCoder = { id: 'agent-1', agentType: 'coder', description: 'Build it', startedAtMs: NOW_MS }
+const finishedCoder = { ...runningCoder, finishedAtMs: NOW_MS, outcome: 'failed' } as const
 
 describe('groupOf', () => {
   test('every step done is done', () => {
@@ -118,7 +119,7 @@ describe('readBoardSessions', () => {
   })
 
   test('an entry with no session name or busy flag, or with a task or finish time of another type, is skipped', async () => {
-    const wrongFields = { 'no-name': { sessionName: undefined }, 'no-busy-flag': { isBusy: undefined }, 'number-task': { task: 7 }, 'text-finish': { finishedAtMs: 'noon' } }
+    const wrongFields = { 'no-name': { sessionName: undefined }, 'no-busy-flag': { isBusy: undefined }, 'number-task': { task: 7 }, 'text-finish': { finishedAtMs: 'noon' }, 'unknown-outcome': { finishedAgents: [{ ...finishedCoder, outcome: 'paused' }] }, 'no-finish-time': { finishedAgents: [runningCoder] }, 'agents-not-listed': { finishedAgents: {} }, 'text-turn-end': { lastTurn: { endedAtMs: 'noon', isAnswered: true } }, 'no-answer-flag': { lastTurn: { endedAtMs: NOW_MS } } }
     const wrongFolder = await mkdtemp(join(tmpdir(), 'session-board-wrong-'))
     for (const [sessionId, fields] of Object.entries(wrongFields)) {
       await writeFile(join(wrongFolder, `${sessionId}.json`), JSON.stringify({ ...sessionEntry({ sessionId }), ...fields }))
@@ -128,6 +129,18 @@ describe('readBoardSessions', () => {
     await rm(wrongFolder, { recursive: true, force: true })
 
     assert.deepEqual(sessions, [])
+  })
+
+  test('finished agents and the last turn reach the board as written', async () => {
+    const restingFolder = await mkdtemp(join(tmpdir(), 'session-board-resting-'))
+    const restingFacts = { finishedAgents: [finishedCoder], lastTurn: { endedAtMs: NOW_MS, isAnswered: false } }
+    await writeFile(join(restingFolder, 'resting.json'), JSON.stringify(sessionEntry({ sessionId: 'resting', ...restingFacts })))
+
+    const [{ group, finishedAgents, lastTurn }] = await readBoardSessions(restingFolder, NOW_MS)
+    await rm(restingFolder, { recursive: true, force: true })
+
+    assert.equal(group, 'idle')
+    assert.deepEqual({ finishedAgents, lastTurn }, restingFacts)
   })
 
   test('a file that is not an entry or cannot be read is logged once, and a half written one is not', async () => {

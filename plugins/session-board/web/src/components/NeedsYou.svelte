@@ -14,9 +14,7 @@
   const isAnswerAwaited = $derived(sessions.some(session => alertKindOf(session) !== 'quiet'))
 </script>
 
-{#if sessions.length === 0}
-  <p class="all-clear"><Icon symbol="i-done" />Nothing needs you right now.</p>
-{:else}
+{#if sessions.length > 0}
   <section class="attention" class:tone--blocked={isAnswerAwaited} class:tone--stale={!isAnswerAwaited} aria-labelledby="section-attention">
     <h2 class="section-head" id="section-attention">
       <Icon symbol="i-alarm" />
@@ -37,7 +35,13 @@
             onclick={() => onopen(session.sessionId)}>
             <Icon symbol={ALERT_ICONS[kind]} />
             <span class="alert-name">{nameOf(session)}</span>
-            <span class="alert-when">{waitSinceMs === undefined ? GROUP_TITLES[session.group] : formatElapsedShort(board.nowMs - waitSinceMs)}</span>
+            <span class="alert-when">
+              {#if waitSinceMs !== undefined}
+                {formatElapsedShort(board.nowMs - waitSinceMs)}
+              {:else if session.group !== 'idle'}
+                {GROUP_TITLES[session.group]}
+              {/if}
+            </span>
             <span class="alert-text">
               {#if kind === 'quiet'}
                 <strong>No word for {formatElapsed(board.nowMs - session.heartbeatAtMs)}.</strong>

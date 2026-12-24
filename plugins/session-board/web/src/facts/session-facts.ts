@@ -15,7 +15,7 @@ export const STATE_WORDS: Record<StepState, string> = {
   blocked: 'Blocked',
 }
 
-export const GROUP_TITLES: Record<SessionGroup, string> = { working: 'Working', idle: 'Idle', done: 'Done', stale: 'Gone quiet' }
+export const GROUP_TITLES: Record<SessionGroup, string> = { working: 'Working', idle: 'Your turn', done: 'Done', stale: 'Gone quiet' }
 
 const AGENT_ICONS: Record<string, string> = {
   'ui-designer': 'a-ui-designer',
@@ -42,6 +42,15 @@ export function needsYou(session: BoardSession): boolean {
   return session.group !== 'done' && blockedStepOf(session) !== undefined
 }
 
+/** A session that rests until your next message. A blocked one waits on more than that, so it is not resting. */
+export const isResting = (session: BoardSession) => session.group === 'idle' && !needsYou(session)
+
+export function isListedUnder(filter: Filter, session: BoardSession): boolean {
+  if (filter === 'all') return true
+
+  return filter === 'idle' ? isResting(session) : session.group === filter
+}
+
 export function alertKindOf(session: BoardSession): AlertKind {
   if (session.waitingOn) return session.waitingOn.kind
 
@@ -61,6 +70,10 @@ function compareAnswerWaits(a: BoardSession, b: BoardSession): number {
 
 /** Sessions that wait on an answer come first, the longest wait on top; everything else keeps its order. */
 export const waitsOnAnswerFirst = (sessions: BoardSession[]) => sessions.toSorted(compareAnswerWaits)
+
+const restingSinceMsOf = (session: BoardSession) => session.lastTurn?.endedAtMs ?? Number.MAX_SAFE_INTEGER
+
+export const longestRestFirst = (sessions: BoardSession[]) => sessions.toSorted((a, b) => restingSinceMsOf(a) - restingSinceMsOf(b))
 
 /** The step started and not done, or else the first one still waiting. */
 export function currentStepOf(session: BoardSession): ProgressStep | undefined {

@@ -10,7 +10,7 @@ The images in this folder show each plugin at work in a demo project. The tapes 
 | `clear-replies-comparison.png` | `tapes/reply-default.tape` and `tapes/reply-clear.tape`, cropped and joined |
 | `docs-layout.png` | `tapes/docs-layout.tape` |
 | `session-progress-band.png` | `tapes/session-progress-band.tape`, cropped |
-| `session-board.png` | A browser screenshot of the board with four made-up sessions |
+| `session-board.png` | A browser screenshot of the board with five made-up sessions |
 | `header-light.svg`, `header-dark.svg` | Hand-written SVG with CSS animation. The ちゃんと stroke paths come from KanjiVG, CC BY-SA 3.0, credited in the file and in the README |
 | `terminal-light.svg`, `terminal-dark.svg` | Hand-written SVG with CSS animation of a staged session, looping every 18 seconds |
 | `replies-*.svg`, `docs-*.svg`, `progress-*.svg`, `board-*.svg` | Hand-written SVG with CSS animation of a staged demo, each looping every 15 to 19 seconds. The board page has no light theme, so only the window frame changes in the light version |
@@ -44,4 +44,4 @@ The commands use ImageMagick. `#1e1f29` is the Dracula background.
 
 ## The board
 
-Write four session files into `session-progress/` inside a scratch config folder, with `heartbeatAtMs` set to the current time. The sessions are invoice-export (working, a coder agent for 7 minutes), refund-rules (blocked on a question), search-page (in review, a code-reviewer agent for 3 minutes) and docs-cleanup (done). Start the board with `CLAUDE_CONFIG_DIR=<scratch config> BOARD_PORT=4795 node plugins/session-board/launcher/ensure-board.ts` and screenshot it in a 1512 pixel wide window. Crop to the sessions and save with `-strip`. Stop the board afterwards.
+Write five session files into `session-progress/` inside a scratch config folder, with `heartbeatAtMs` set to the current time. The sessions are invoice-export (working, a coder agent for 7 minutes and a researcher agent that completed 9 minutes ago after 12 minutes), refund-rules (blocked on a question for 4 minutes), signup-form (its last turn answered 12 minutes ago, with a step still open), search-page (in review, a code-reviewer agent for 3 minutes) and docs-cleanup (done). Start the board with `CLAUDE_CONFIG_DIR=<scratch config> BOARD_PORT=4795 node plugins/session-board/launcher/ensure-board.ts` and screenshot it in a 1512 pixel wide window with the browser's time zone set to UTC. Crop to the sessions and save with `-strip`. Stop the board afterwards.

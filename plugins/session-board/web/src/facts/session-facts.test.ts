@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import type { BoardSession, ProgressStep } from '../../../shared/board-session.ts'
-import { alertKindOf, contextSavingsLine, needsYou, waitsOnAnswerFirst } from './session-facts.ts'
+import { alertKindOf, contextSavingsLine, isListedUnder, isResting, longestRestFirst, needsYou, waitsOnAnswerFirst } from './session-facts.ts'
 
 const blockedStep: ProgressStep = { title: 'Wait for review', state: 'blocked' }
 const activeStep: ProgressStep = { title: 'Build it', state: 'active' }
@@ -28,6 +28,32 @@ describe('needsYou', () => {
   test('a session with no blocked step that is not stale does not count', () => {
     assert.equal(needsYou(session('a', 'working', [activeStep])), false)
   })
+})
+
+describe('isResting', () => {
+  test('an idle session rests, with or without a task', () => {
+    assert.equal(isResting(session('a', 'idle', [])), true)
+  })
+
+  test('a blocked or a working session does not rest', () => {
+    assert.equal(isResting(session('a', 'idle', [blockedStep])), false)
+    assert.equal(isResting(session('a', 'working', [activeStep])), false)
+  })
+})
+
+test('the your turn filter leaves out a blocked session, and the all filter keeps it', () => {
+  const blockedSession = session('a', 'idle', [blockedStep])
+
+  assert.equal(isListedUnder('idle', blockedSession), false)
+  assert.equal(isListedUnder('all', blockedSession), true)
+})
+
+test('longestRestFirst puts the longest rest on top and an unknown one last', () => {
+  const unknown = session('unknown', 'idle', [])
+  const short = { ...session('short', 'idle', []), lastTurn: { endedAtMs: 9_000, isAnswered: true } }
+  const long = { ...session('long', 'idle', []), lastTurn: { endedAtMs: 1_000, isAnswered: false } }
+
+  assert.deepEqual(longestRestFirst([unknown, short, long]).map(({ sessionId }) => sessionId), ['long', 'short', 'unknown'])
 })
 
 describe('alertKindOf', () => {

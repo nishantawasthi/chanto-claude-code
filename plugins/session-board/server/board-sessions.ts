@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { type BoardSession, HIDDEN_AFTER_MS, type SessionEntry, type SessionGroup, STALE_AFTER_MS, STEP_STATES } from '../shared/board-session.ts'
+import { AGENT_OUTCOMES, type BoardSession, HIDDEN_AFTER_MS, type SessionEntry, type SessionGroup, STALE_AFTER_MS, STEP_STATES } from '../shared/board-session.ts'
 import { errorMessageOf, hasErrorCode } from '../shared/error-details.ts'
 
 export { HIDDEN_AFTER_MS, STALE_AFTER_MS }
@@ -30,8 +30,16 @@ function isRunningAgent(agent: unknown): boolean {
   return isRecord(agent) && typeof agent.id === 'string' && typeof agent.agentType === 'string' && typeof agent.description === 'string' && typeof agent.startedAtMs === 'number'
 }
 
+function isFinishedAgent(agent: unknown): boolean {
+  return isRecord(agent) && isRunningAgent(agent) && typeof agent.finishedAtMs === 'number' && AGENT_OUTCOMES.some(outcome => outcome === agent.outcome)
+}
+
 function isSessionWait(wait: unknown): boolean {
   return isRecord(wait) && (wait.kind === 'permission' || wait.kind === 'question') && typeof wait.sinceMs === 'number'
+}
+
+function isEndedTurn(turn: unknown): boolean {
+  return isRecord(turn) && typeof turn.endedAtMs === 'number' && typeof turn.isAnswered === 'boolean'
 }
 
 const isAbsentOr = (type: 'string' | 'number', field: unknown) => field === undefined || typeof field === type
@@ -39,16 +47,18 @@ const isAbsentOr = (type: 'string' | 'number', field: unknown) => field === unde
 function isSessionEntry(parsed: unknown): parsed is SessionEntry {
   if (!isRecord(parsed)) return false
 
-  const { sessionId, sessionName, isBusy, heartbeatAtMs, steps, agents, waitingOn } = parsed
+  const { sessionId, sessionName, isBusy, heartbeatAtMs, steps, agents, finishedAgents, waitingOn, lastTurn } = parsed
   const hasIdentity = typeof sessionId === 'string' && typeof sessionName === 'string'
   const hasLiveness = typeof isBusy === 'boolean' && typeof heartbeatAtMs === 'number'
   const hasSteps = Array.isArray(steps) && steps.every(isProgressStep)
   const hasAgents = Array.isArray(agents) && agents.every(isRunningAgent)
+  const hasFinishedAgents = finishedAgents === undefined || (Array.isArray(finishedAgents) && finishedAgents.every(isFinishedAgent))
   const hasKnownWait = waitingOn === undefined || isSessionWait(waitingOn)
+  const hasLastTurn = lastTurn === undefined || isEndedTurn(lastTurn)
   const hasOptionalTexts = [parsed.task, parsed.tmuxTarget, parsed.rexBlock].every(field => isAbsentOr('string', field))
   const hasOptionalTimes = [parsed.finishedAtMs, parsed.blockedSinceMs].every(field => isAbsentOr('number', field))
 
-  return hasIdentity && hasLiveness && hasSteps && hasAgents && hasKnownWait && hasOptionalTexts && hasOptionalTimes
+  return hasIdentity && hasLiveness && hasSteps && hasAgents && hasFinishedAgents && hasKnownWait && hasLastTurn && hasOptionalTexts && hasOptionalTimes
 }
 
 const loggedSkipPaths = new Set<string>()

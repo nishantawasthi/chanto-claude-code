@@ -1,19 +1,20 @@
 <script lang="ts">
   import type { BoardSession } from '../../../shared/board-session.ts'
-  import { agentColours } from '../facts/agent-colours.ts'
   import { board, currentTimelineEndMs } from '../state/board.svelte.ts'
   import { paneEnters, paneLeaves } from '../browser/motion.ts'
-  import { agentIconOf, currentStepOf, formatClock, formatElapsed, GROUP_TITLES, contextSavingsLine, nameOf, STATE_WORDS } from '../facts/session-facts.ts'
-  import { lastGridlineOffset, startsBeforeTimeline, timelineShare } from '../facts/timeline.ts'
-  import ClockAxis from './ClockAxis.svelte'
+  import { currentStepOf, formatClock, formatElapsed, contextSavingsLine, nameOf, STATE_WORDS } from '../facts/session-facts.ts'
+  import { statusOf } from '../facts/session-status.ts'
+  import { lastGridlineOffset, timelineShare } from '../facts/timeline.ts'
   import Icon from './Icon.svelte'
+  import PaneAgents from './PaneAgents.svelte'
   import StepLine from './StepLine.svelte'
 
   let { session, onclose }: { session: BoardSession; onclose: () => void } = $props()
 
   const taskHeadingId = $derived(`pane-task-${session.sessionId}`)
   const currentStep = $derived(currentStepOf(session))
-  const colours = $derived(agentColours(session.agents.map(({ agentType }) => agentType)))
+  const status = $derived(statusOf(session))
+  const lastTurn = $derived(session.group === 'working' ? undefined : session.lastTurn)
   const endMs = $derived(currentTimelineEndMs())
   const isStale = $derived(session.group === 'stale')
 
@@ -21,7 +22,7 @@
 </script>
 
 <aside
-  class="pane tone--{session.group}"
+  class="pane tone--{status.tone}"
   aria-labelledby={taskHeadingId}
   style:--now-x={timelineShare(board.nowMs, endMs)}
   style:--grid-offset="{lastGridlineOffset(endMs) * 100}%"
@@ -29,8 +30,8 @@
   out:paneLeaves|global
 >
   <div class="pane-bar">
-    <Icon symbol="i-{session.group}" />
-    <span class="pane-group">{GROUP_TITLES[session.group]}</span>
+    <Icon symbol={status.icon} />
+    <span class="pane-group">{status.title}</span>
     <span class="dim">{nameOf(session)}</span>
     <button class="pane-close" onclick={onclose} {@attach focusOnOpen}>Close <kbd>Esc</kbd></button>
   </div>
@@ -61,27 +62,7 @@
     <p class="pane-note">This session has no task open. When it starts one, its steps show here.</p>
   {/if}
 
-  <h3 class="pane-title">Agents</h3>
-  {#if isStale}
-    <p class="pane-note">This session went quiet, so its agents are not shown as running.</p>
-  {:else if session.agents.length === 0}
-    <p class="pane-note">No agents running.</p>
-  {:else}
-    <ul class="pane-agents" role="list">
-      {#each session.agents as agent, index (agent.id)}
-        <li class="pane-agent" style:--agent={colours[index]}>
-          <span class="agent-type"><Icon symbol={agentIconOf(agent.agentType)} />{agent.agentType}</span>
-          <span class="timer">{formatElapsed(board.nowMs - agent.startedAtMs)}</span>
-          <span class="agent-desc">{agent.description}</span>
-          <span class="started">started at {formatClock(agent.startedAtMs)}</span>
-          <span class="lane">
-            <span class="bar" class:is-cut={startsBeforeTimeline(agent.startedAtMs, endMs)} style:--from={timelineShare(agent.startedAtMs, endMs)} style:--to={timelineShare(board.nowMs, endMs)}></span>
-          </span>
-        </li>
-      {/each}
-    </ul>
-    <p class="pane-axis" aria-hidden="true"><ClockAxis /></p>
-  {/if}
+  <PaneAgents {session} />
 
   <h3 class="pane-title">Session</h3>
   <dl class="pane-facts">
@@ -90,6 +71,10 @@
     {#if session.finishedAtMs}
       <dt>Finished</dt>
       <dd>at {formatClock(session.finishedAtMs)}</dd>
+    {/if}
+    {#if lastTurn}
+      <dt>Last turn</dt>
+      <dd>{lastTurn.isAnswered ? 'answered' : 'stopped'} {formatElapsed(board.nowMs - lastTurn.endedAtMs)} ago</dd>
     {/if}
     <dt>Session id</dt>
     <dd>{session.sessionId}</dd>
