@@ -51,6 +51,7 @@ const updatedOutputOf = (hookRun: HookRun): Record<string, unknown> => JSON.pars
 
 const brokenInputs: [string, string, string][] = [
   ['input that is not JSON', '{"session_id": "s", "tool_use_id": "t", tool_response', '- tool_use=- SyntaxError'],
+  ['a script result that is not an object', JSON.stringify({ session_id: SESSION_ID, tool_use_id: 'toolu_01', tool_name: 'REPL', tool_response: longText(3000) }), `session=${SESSION_ID} tool_use=toolu_01 TypeError`],
   ['a script result with an unsafe session id', JSON.stringify({ session_id: '../up', tool_use_id: 'toolu_01', tool_name: 'REPL', tool_response: { result: longText(3000) } }), '- tool_use=toolu_01 TypeError'],
 ];
 
