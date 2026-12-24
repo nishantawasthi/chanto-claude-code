@@ -119,6 +119,19 @@ test('a watcher that keeps breaking is logged once until a watch lasts a reread'
   assert.equal(loggedErrors.mock.callCount(), 2)
 })
 
+test('a folder that cannot be looked up is logged once, unlike one that is only missing', async t => {
+  const loggedErrors = silenceErrors(t)
+  const missing = watchedProgressFolder(missingProgressFolder())
+  const unreadable = watchedProgressFolder(`${missingProgressFolder()}\0`)
+
+  await missing.keepWatching()
+  assert.equal(loggedErrors.mock.callCount(), 0)
+
+  await unreadable.keepWatching()
+  await unreadable.keepWatching()
+  assert.equal(loggedErrors.mock.callCount(), 1)
+})
+
 test('a folder that cannot be watched is tried on every reread and logged once', async t => {
   const loggedErrors = silenceErrors(t)
   const folder = missingProgressFolder()
