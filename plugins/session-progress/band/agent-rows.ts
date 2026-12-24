@@ -63,7 +63,7 @@ function timelineRows(shownAgents: AgentRun[], everyAgent: AgentRun[], nowMs: nu
   const axis = { startMs: Math.min(firstStartMs, nowMs - MIN_LANE_MS), endMs: nowMs }
 
   return shownAgents.map(agent => {
-    const color = agentColor(agent.agentType, sameTypeIndex(agentsByStart, agent))
+    const color = agentColor(agent.agentType, indexAmongSameType(agentsByStart, agent))
     const lane = widthColumns >= MIN_COLUMNS_FOR_LANE ? [...laneOnAxis(agent, axis, color), { text: GAP }] : []
 
     return [...agentHead(agent, nowMs, { nameColumns, color }), ...lane, ...agentWork(agent)]
@@ -73,10 +73,11 @@ function timelineRows(shownAgents: AgentRun[], everyAgent: AgentRun[], nowMs: nu
 function agentHead(agent: AgentRun, nowMs: number, { nameColumns, color }: { nameColumns: number; color: string }): BandRow {
   const elapsedMs = (agent.finishedAtMs ?? nowMs) - agent.startedAtMs
   const ending = agent.outcome && OUTCOME_MARKS[agent.outcome]
+  const namePadding = ' '.repeat(nameColumns - displayColumns(agent.agentType))
 
   return [
     ending ? { text: `${ending.mark} `, color: ending.color } : { text: ROW_INDENT },
-    { text: agent.agentType.padEnd(nameColumns), color },
+    { text: `${agent.agentType}${namePadding}`, color },
     { text: ` ${formatElapsed(elapsedMs).padStart(ELAPSED_COLUMNS)}`, isDim: true },
     { text: GAP },
   ]
@@ -104,7 +105,8 @@ function laneOnAxis(agent: AgentRun, axis: TimeAxis, color: string): BandRow {
 }
 
 function summaryRow({ shownCount, hiddenCount, foldedCount }: { shownCount: number; hiddenCount: number; foldedCount: number }): BandRow {
-  const hiddenLabel = shownCount === 0 ? `${hiddenCount} agents` : `+${hiddenCount} more agents`
+  const agentNoun = hiddenCount === 1 ? 'agent' : 'agents'
+  const hiddenLabel = shownCount === 0 ? `${hiddenCount} ${agentNoun}` : `+${hiddenCount} more ${agentNoun}`
   const hidden = hiddenCount > 0 ? [{ text: `${ROW_INDENT}${hiddenLabel}`, isDim: true }] : []
   const foldedIndent = hiddenCount > 0 ? GAP : ''
   const folded = foldedCount > 0 ? [{ text: `${foldedIndent}${OUTCOME_MARKS.completed.mark} ${foldedCount} done`, color: DONE_COLOR }] : []
@@ -112,7 +114,7 @@ function summaryRow({ shownCount, hiddenCount, foldedCount }: { shownCount: numb
   return [...hidden, ...folded]
 }
 
-function sameTypeIndex(agents: AgentRun[], agent: AgentRun): number {
+function indexAmongSameType(agents: AgentRun[], agent: AgentRun): number {
   return agents.filter(other => other.agentType === agent.agentType).indexOf(agent)
 }
 

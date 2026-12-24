@@ -1,5 +1,5 @@
 {
-  "shared/board-session.ts": "9eeb6b594fdf2359b4c5cdd8362c43d449c176cd002a464ebdbc922db5743135",
+  "shared/board-session.ts": "177251d6dff73c899256b9cd40445119b73bbd4e1bfa3a4171376c55c50ea3d9",
   "web/index.html": "fe2af249feefdee1f60e36e904462862442650ce81b092c50bffd4cdb69e86fd",
   "web/package.json": "0b07b93005a8bcf3ce7b7eced28492bdde4d18baf7c710f57ccac94051709ac3",
   "web/src/App.svelte": "2e2c243dfecaa02d12443ed0060a31d20a869ee7685140d636cb6549ff1ae9ca",
@@ -20,7 +20,7 @@
   "web/src/components/WorkingRow.svelte": "ce733269688cbe76658f33eafa797ea22b84a6fae47583c74244ca062b4a1757",
   "web/src/components/WorkingTable.svelte": "56d6dd4d6f1577863f4f2028781657e77979eb232fd65560d5af945627a985d2",
   "web/src/facts/agent-colours.ts": "ab849d19f745f06da5c38c7a26f22e99659efd5a07d00706d071ef3375ad99c9",
-  "web/src/facts/session-facts.ts": "b915d795065d19cba48d7aa2f3350e9c3f3e525ad83d1650b7283f278994d39c",
+  "web/src/facts/session-facts.ts": "ac8f24a10bddc32ba8de5306ce76cae869bb72657e250f95381572cdf4a2bcf0",
   "web/src/facts/timeline.ts": "7a70970f4b79626460ed8e37f72f25faadcd9604a0cb8cc396faf46e466f2dac",
   "web/src/main.ts": "913737a8b4f7d0f14981f089897273eaa9bf8c9a0d24ba339b69971e03fb2a92",
   "web/src/state/board.svelte.ts": "933be8a3dc3c074b4ffac8a50daa35dbbf88c222b7b3b4dd5ac20bd52c5c3ce3",

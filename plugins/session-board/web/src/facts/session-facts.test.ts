@@ -40,7 +40,14 @@ describe('alertKindOf', () => {
 })
 
 describe('waitsOnAnswerFirst', () => {
-  test('blocked sessions come first and the others keep their order', () => {
+  test('the longest wait on an answer comes first', () => {
+    const justBlocked = { ...session('just-blocked', 'idle', [blockedStep]), blockedSinceMs: 9_000 }
+    const longPrompt = { ...session('long-prompt', 'working', []), waitingOn: { kind: 'permission', sinceMs: 1_000 } } as const
+
+    assert.deepEqual(waitsOnAnswerFirst([justBlocked, longPrompt]).map(({ sessionId }) => sessionId), ['long-prompt', 'just-blocked'])
+  })
+
+  test('sessions that wait on an answer come first and the others keep their order', () => {
     const sessions = [session('quiet', 'stale', [activeStep]), session('calm', 'idle', []), session('stuck', 'idle', [blockedStep]), session('also-calm', 'idle', [])]
 
     assert.deepEqual(waitsOnAnswerFirst(sessions).map(({ sessionId }) => sessionId), ['stuck', 'quiet', 'calm', 'also-calm'])

@@ -27,6 +27,7 @@ export function truncateRow(row: BandRow, widthColumns: number): BandRow {
     const text = truncateToColumns(segment.text, columnsLeft)
     columnsLeft -= displayColumns(text)
     truncated.push({ ...segment, text })
+    if (text !== segment.text) break
   }
 
   return truncated.filter(segment => segment.text !== '')

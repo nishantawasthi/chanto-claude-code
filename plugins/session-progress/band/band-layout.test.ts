@@ -168,7 +168,7 @@ test('completed agents fold into one count when the rows run short, a failed one
 
   expect(agentLinesAt(5)).toHaveLength(4)
   expect(agentLinesAt(4)).toEqual([expect.stringMatching(/^ {2}coder /), expect.stringMatching(/^✗ coder /), '✓ 2 done'])
-  expect(agentLinesAt(3)).toEqual([expect.stringMatching(/^ {2}coder /), '  +1 more agents  ✓ 2 done'])
+  expect(agentLinesAt(3)).toEqual([expect.stringMatching(/^ {2}coder /), '  +1 more agent  ✓ 2 done'])
 })
 
 test('the band never takes more rows than the limit, keeping the task row and the Needs you line', () => {
@@ -184,7 +184,7 @@ test('the band never takes more rows than the limit, keeping the task row and th
   expect(linesAt(3)[1]).toBe('  4 agents')
   expect(linesAt(4).slice(1, 3)).toEqual([expect.stringMatching(/^ {2}coder /), '  +3 more agents'])
   expect(linesAt(6)).toHaveLength(6)
-  expect(linesAt(6).slice(1, 5).every(line => !line.includes('more agents'))).toBe(true)
+  expect(linesAt(6).slice(1, 5).every(line => !line.includes('more agent'))).toBe(true)
   expect(formatBand(entry, NOW_MS, { widthColumns: 120, maxRows: 0 }, WORKING)).toBeUndefined()
 })
 
@@ -207,6 +207,7 @@ test('wide characters in the task count as two columns', () => {
 
   for (const line of bandLines(formatBand(entry, NOW_MS, { widthColumns: 20, maxRows: 2 }, WORKING))) {
     expect(displayColumns(line)).toBeLessThanOrEqual(20)
+    expect(line).not.toContain('……')
   }
 })
 

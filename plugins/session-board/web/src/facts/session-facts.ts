@@ -52,8 +52,15 @@ export const waitSinceMsOf = (session: BoardSession) => (alertKindOf(session) ==
 
 const waitsOnAnswer = (session: BoardSession) => needsYou(session) && alertKindOf(session) !== 'quiet'
 
-/** Sessions that wait on an answer come first; everything else keeps its order. */
-export const waitsOnAnswerFirst = (sessions: BoardSession[]) => sessions.toSorted((a, b) => Number(waitsOnAnswer(b)) - Number(waitsOnAnswer(a)))
+function compareAnswerWaits(a: BoardSession, b: BoardSession): number {
+  const waitingOrder = Number(waitsOnAnswer(b)) - Number(waitsOnAnswer(a))
+  if (waitingOrder !== 0 || !waitsOnAnswer(a)) return waitingOrder
+
+  return (waitSinceMsOf(a) ?? 0) - (waitSinceMsOf(b) ?? 0)
+}
+
+/** Sessions that wait on an answer come first, the longest wait on top; everything else keeps its order. */
+export const waitsOnAnswerFirst = (sessions: BoardSession[]) => sessions.toSorted(compareAnswerWaits)
 
 /** The step started and not done, or else the first one still waiting. */
 export function currentStepOf(session: BoardSession): ProgressStep | undefined {

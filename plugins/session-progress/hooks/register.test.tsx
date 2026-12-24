@@ -92,6 +92,7 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
     return { value: answeredId }
   })
   on('session.cwd', () => ({ value: terminal.cwd }))
+  on('session.info', () => ({ value: { transcriptPath: '' } }))
 
   on('tool.register', (_, e) => {
     toolDescriptions.push(e.description)
@@ -264,8 +265,9 @@ test('a subagent is not offered the progress tool', async ($, on) => {
 })
 
 test('the band hands the turn to the user once no turn runs, and says stopped after an interrupted one', async ($, on) => {
-  const { clock } = answerEngine(on)
+  const { files, clock } = answerEngine(on)
   on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
   await startSession($)
   await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
   expect(await bandText($, { isWorking: true })).toMatch(/working$/)
@@ -276,6 +278,12 @@ test('the band hands the turn to the user once no turn runs, and says stopped af
 
   await $.turn.complete({ reason: 'aborted', answer: '', durationMs: 1, isAborted: true, turnId: 'turn-2' })
   expect(await bandText($)).toMatch(/stopped$/)
+  await clock.advance(HEARTBEAT_MS)
+  expect(storedEntry(files)?.lastTurn).toEqual(expect.objectContaining({ isAnswered: false }))
+
+  await $.turn.start({ text: 'go on', turnId: 'turn-3' })
+  await clock.advance(HEARTBEAT_MS)
+  expect(storedEntry(files)?.lastTurn).toBeUndefined()
 })
 
 test('a prompt that waits on the user is saved with its start, and an open dialog is not', async ($, on) => {
@@ -291,6 +299,18 @@ test('a prompt that waits on the user is saved with its start, and an open dialo
   expect(storedEntry(files)?.waitingOn).toBeUndefined()
 
   await $.session.state({ status: 'waiting', waitingFor: 'dialog open' })
+  expect(storedEntry(files)?.waitingOn).toBeUndefined()
+})
+
+test('a prompt answered while the plugin reloads no longer counts as waiting', async ($, on) => {
+  const { files } = answerEngine(on)
+  on('session.state', (_, e) => ({ status: e.status }))
+  await startSession($)
+  await $.session.state({ status: 'waiting', waitingFor: 'input needed' })
+  expect(storedEntry(files)?.waitingOn).toBeDefined()
+
+  await startSession($)
+
   expect(storedEntry(files)?.waitingOn).toBeUndefined()
 })
 

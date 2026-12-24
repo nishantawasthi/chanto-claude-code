@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { type BoardSession, HIDDEN_AFTER_MS, type SessionEntry, type SessionGroup, STALE_AFTER_MS, STEP_STATES, WAIT_KINDS } from '../shared/board-session.ts'
+import { type BoardSession, HIDDEN_AFTER_MS, type SessionEntry, type SessionGroup, STALE_AFTER_MS, STEP_STATES } from '../shared/board-session.ts'
 import { hasErrorCode } from '../shared/error-details.ts'
 
 export { HIDDEN_AFTER_MS, STALE_AFTER_MS }
@@ -31,7 +31,7 @@ function isRunningAgent(agent: unknown): boolean {
 }
 
 function isSessionWait(wait: unknown): boolean {
-  return isRecord(wait) && WAIT_KINDS.includes(wait.kind as never) && typeof wait.sinceMs === 'number'
+  return isRecord(wait) && (wait.kind === 'permission' || wait.kind === 'question') && typeof wait.sinceMs === 'number'
 }
 
 function isSessionEntry(parsed: unknown): parsed is SessionEntry {

@@ -178,7 +178,8 @@ const startSession: Hook<'session.start'> = async ($, e, next) => {
   })
   const sessionId = await $.session.id()
   endedSessionIds.delete(sessionId)
-  await saveEntry($, entry => entry)
+  const isWaiting = (await $.session.info()).state?.status === 'waiting'
+  await saveEntry($, ({ waitingOn, ...entry }) => (isWaiting && waitingOn !== undefined ? { ...entry, waitingOn } : entry))
   startHeartbeat($)
   startNeedsYouRefresh($, sessionId)
 
