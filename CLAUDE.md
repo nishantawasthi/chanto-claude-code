@@ -12,6 +12,7 @@ The folders below these are in `docs/architecture.md`.
 
 - `.claude-plugin/`: `marketplace.json`, the list of plugins
 - `plugins/`: one folder per plugin, each with its own `.claude-plugin/plugin.json`
+- `scripts/`: what the plugins' typechecks share; nothing in it is installed
 - `assets/`: the README images and the vhs tapes that record them
 - `docs/`: the project docs, a clone of the private `chanto-docs` repo that this repo ignores
 - `.github/workflows/`: CI

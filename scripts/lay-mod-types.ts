@@ -1,10 +1,9 @@
 // Claude Code writes its mod API types beside a mod only when a signed-in session loads it, so CI reads them out of the binary instead.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { zstdDecompressSync } from 'node:zlib'
 
-const PLUGIN_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const PLUGIN_ROOT = process.cwd()
 const CLAUDE_PACKAGE = join(PLUGIN_ROOT, 'node_modules', '@anthropic-ai', 'claude-code')
 const TYPES_FILE = join(PLUGIN_ROOT, '.claude-plugin', 'types', 'claude-code', 'index.d.ts')
 const ZSTD_FRAME_START = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])

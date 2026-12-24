@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "claude plugin test .",
-    "typecheck": "node scripts/lay-mod-types.ts && tsc --noEmit -p tsconfig.json && tsc --noEmit -p scripts/tsconfig.json"
+    "typecheck": "node ../../scripts/lay-mod-types.ts && tsc --noEmit -p tsconfig.json && tsc --noEmit -p ../../scripts/tsconfig.json"
   },
   "devDependencies": {
     "@anthropic-ai/claude-code": "2.1.346",
