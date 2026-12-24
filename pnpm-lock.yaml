@@ -183,10 +183,17 @@ settings:
 
 importers:
 
-  .: {}
+  .:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.18.0
+        version: 22.20.8
 
   plugins/agent-ready-docs:
     devDependencies:
+      '@anthropic-ai/claude-code':
+        specifier: 2.1.346
+        version: 2.1.346
       '@types/node':
         specifier: ^22.18.0
         version: 22.20.8
