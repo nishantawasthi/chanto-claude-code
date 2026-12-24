@@ -1,3 +1,4 @@
+import { multilineStringRangesOf } from './source-text.ts';
 import type { ParsedMarker } from './source-text.ts';
 
 type LineKind = 'statement' | 'blank' | 'scaffolding';
@@ -28,18 +29,6 @@ const SCAFFOLDING = [
   /^[\w$'"[\].-]+\??:\s/,
 ];
 
-function countUnescaped(line: string, quote: string): number {
-  let count = 0;
-  for (let offset = 0; offset < line.length; offset++) {
-    if (line[offset] === '\\') offset++;
-    else if (line.startsWith(quote, offset)) {
-      count++;
-      offset += quote.length - 1;
-    }
-  }
-  return count;
-}
-
 function isScaffolding(trimmed: string, marker: ParsedMarker): boolean {
   if (COMMENT_START[marker].test(trimmed)) return true;
   if (SCAFFOLDING.some(rule => rule.test(trimmed))) return true;
@@ -48,19 +37,14 @@ function isScaffolding(trimmed: string, marker: ParsedMarker): boolean {
 }
 
 function* classifiedLines(content: string, marker: ParsedMarker) {
-  const multilineQuote = marker === '#' ? ['"""', "'''"] : ['`'];
-  let openQuote: string | null = null;
+  const multilineStrings = multilineStringRangesOf(content, marker);
+  let lineStart = 0;
   let previousTrimmed = '';
   let previousWasCaseLabel = false;
 
   for (const [index, line] of content.split('\n').entries()) {
     const trimmed = line.trim();
-    const startsInsideString = openQuote !== null;
-
-    for (const quote of multilineQuote) {
-      const isToggled = countUnescaped(line, quote) % 2 === 1;
-      if (isToggled && (openQuote === null || openQuote === quote)) openQuote = openQuote ? null : quote;
-    }
+    const startsInsideString = multilineStrings.some(({ start, end }) => start < lineStart && lineStart < end);
 
     let kind: LineKind = 'statement';
     if (trimmed === '') kind = 'blank';
@@ -69,6 +53,7 @@ function* classifiedLines(content: string, marker: ParsedMarker) {
     else if (ENDS_MID_EXPRESSION[marker].test(previousTrimmed) || previousWasCaseLabel) kind = 'scaffolding';
 
     yield { line: index + 1, trimmed, kind };
+    lineStart += line.length + 1;
     previousTrimmed = trimmed;
     previousWasCaseLabel = CASE_LABEL.test(trimmed) && /:$/.test(trimmed);
   }

@@ -117,6 +117,19 @@ function stringLiteralRangesOf(content: string, marker: CommentMarker): TextSpan
     .map(match => ({ start: match.index, end: match.index + match[0].length }));
 }
 
+const MULTILINE_STRING_OR_NON_CODE: Record<ParsedMarker, RegExp> = {
+  '//': new RegExp(`${JSX_TEXT_IN_TAG_PAIR}|${JSX_TEXT_AFTER_TAG}|${SLASH_NON_CODE.source}|\`[\\s\\S]*`, 'gm'),
+  '#': new RegExp(String.raw`"""[\s\S]*?"""|'''[\s\S]*?'''|(?:"""|''')[\s\S]*|${HASH_NON_CODE.source}`, 'g'),
+};
+const MULTILINE_STRING = /^['"`][^\n]*\n/;
+
+/** Start and end offsets of each string that spans lines, one left open by an edit included. */
+function multilineStringRangesOf(content: string, marker: ParsedMarker): TextSpan[] {
+  return [...content.matchAll(MULTILINE_STRING_OR_NON_CODE[marker])]
+    .filter(([text]) => MULTILINE_STRING.test(text))
+    .map(match => ({ start: match.index, end: match.index + match[0].length }));
+}
+
 /** Start and end offsets of each triple-quoted string, which includes every docstring; a triple quote inside a comment or another string is not one. */
 function tripleQuotedRangesOf(content: string): TextSpan[] {
   return [...content.matchAll(HASH_NON_CODE)]
@@ -178,6 +191,7 @@ export {
   docstringStyleFor,
   isTestFile,
   lineNumberAt,
+  multilineStringRangesOf,
   normalizeCommentText,
   startsItsLine,
   tripleQuotedRangesOf,
