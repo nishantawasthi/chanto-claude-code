@@ -64,23 +64,30 @@ function isSessionEntry(parsed: unknown): parsed is SessionEntry {
 const loggedSkipPaths = new Set<string>()
 
 function logFirstSkip(filePath: string, reason: string) {
-  if (!loggedSkipPaths.has(filePath)) console.error(`Left ${filePath} off the board: ${reason}`)
+  if (!loggedSkipPaths.has(filePath)) console.error(`Could not read ${filePath} for the board: ${reason}`)
   loggedSkipPaths.add(filePath)
 }
 
-// Older session-progress versions write in place, so a half written file can still appear: it is skipped and read again next time.
+const lastReadEntries = new Map<string, SessionEntry>()
+
+/** A file that is there but cannot be read, such as one an older session-progress is still writing, gives the entry it held at the last read. */
 async function readSessionEntry(filePath: string): Promise<SessionEntry | undefined> {
   try {
     const parsed: unknown = JSON.parse(await readFile(filePath, 'utf8'))
     if (!isSessionEntry(parsed)) throw new Error('it does not have the shape of a session entry')
 
     loggedSkipPaths.delete(filePath)
+    lastReadEntries.set(filePath, parsed)
     return parsed
   } catch (error) {
-    const isHalfWrittenOrGone = error instanceof SyntaxError || hasErrorCode(error, 'ENOENT')
-    if (!isHalfWrittenOrGone) logFirstSkip(filePath, errorMessageOf(error))
+    if (hasErrorCode(error, 'ENOENT')) {
+      lastReadEntries.delete(filePath)
+      return undefined
+    }
 
-    return undefined
+    const isHalfWritten = error instanceof SyntaxError
+    if (!isHalfWritten) logFirstSkip(filePath, errorMessageOf(error))
+    return lastReadEntries.get(filePath)
   }
 }
 

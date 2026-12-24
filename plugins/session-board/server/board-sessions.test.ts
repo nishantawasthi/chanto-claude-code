@@ -159,6 +159,22 @@ describe('readBoardSessions', () => {
     assert.match(loggedLines[1], /unreadable\.json/)
   })
 
+  test('a session stays on the board while its file is half written, until its heartbeat is too old', async () => {
+    const rewrittenFolder = await mkdtemp(join(tmpdir(), 'session-board-rewritten-'))
+    const sessionPath = join(rewrittenFolder, 'session-a.json')
+    const readSessionIds = async (nowMs: number) => (await readBoardSessions(rewrittenFolder, nowMs)).map(({ sessionId }) => sessionId)
+
+    await writeFile(sessionPath, JSON.stringify(sessionEntry()))
+    assert.deepEqual(await readSessionIds(NOW_MS), ['session-a'])
+
+    await writeFile(sessionPath, '{"sessionId": "sess')
+    assert.deepEqual(await readSessionIds(NOW_MS), ['session-a'])
+    assert.deepEqual(await readSessionIds(NOW_MS + HIDDEN_AFTER_MS + 1), [])
+
+    await rm(rewrittenFolder, { recursive: true, force: true })
+    assert.deepEqual(await readSessionIds(NOW_MS), [])
+  })
+
   test('a missing folder reads as no sessions', async () => {
     assert.deepEqual(await readBoardSessions(join(folder, 'missing'), NOW_MS), [])
   })
