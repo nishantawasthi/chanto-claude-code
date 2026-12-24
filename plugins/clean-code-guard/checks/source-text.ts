@@ -60,6 +60,8 @@ function blankOut(text: string): string {
 
 /** A regex literal starts where an operand may, such as after `=`, `(` or `return`; a slash after a value is division. */
 const SLASH_NON_CODE = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|(?<=(?:^|[(,=:[!&|?{};]|\breturn)\s*)\/(?![/*>])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/(?!\/)[a-z]*/gm;
+// A quote after a letter opens no string in Haskell, where a name may end in one; the capitals are SQL string prefixes.
+const DASH_NON_CODE = /(?:(?<!\w)|(?<=\b[BENX]))'(?:''|\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|--[^\n]*/g;
 const HASH_NON_CODE = /"""[\s\S]*?"""|'''[\s\S]*?'''|#[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g;
 
 const JSX_TEXT_STOPS_BEFORE_TRAILING_COMMENT = String.raw`(?!\s\/[/*])`;
@@ -78,9 +80,10 @@ const JSX_OPENING_TAG = String.raw`<(?<tag>[A-Za-z][\w.:-]*)(?:=>|[^<>\n]){0,${J
 const JSX_TAG_END = String.raw`(?:(?<![\w$)\]]\s*)(?:<[A-Za-z][\w.:-]*(?:=>|[^<>\n]){0,${JSX_ATTRIBUTES_MAX_CHARACTERS}}|<)|<\/[A-Za-z][\w.:-]*\s*)>`;
 const JSX_TEXT_IN_TAG_PAIR = String.raw`(?<=${JSX_OPENING_TAG}${JSX_TEXT_THEN_EXPRESSIONS})${JSX_TEXT_RUN}(?=${JSX_EXPRESSIONS_THEN_TEXT}<\/\k<tag>\s*>)`;
 const JSX_TEXT_AFTER_TAG = String.raw`(?<=${JSX_TAG_END}${JSX_TEXT_THEN_EXPRESSIONS})${JSX_TEXT_RUN}(?=<\/?[A-Za-z>]|\{)`;
-const LITERAL_OR_COMMENT_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = {
+const LITERAL_OR_COMMENT_BY_MARKER: Record<CommentMarker, RegExp> = {
   '//': new RegExp(`${JSX_TEXT_IN_TAG_PAIR}|${JSX_TEXT_AFTER_TAG}|${SLASH_NON_CODE.source}`, 'gm'),
   '#': HASH_NON_CODE,
+  '--': DASH_NON_CODE,
 };
 /** Text after a lone tag can be code, such as `(res: Array` after `<T,>`, so the code checks blank only text inside a tag pair. */
 const NON_CODE_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = {
@@ -94,25 +97,20 @@ const IMPORTS_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = {
   '#': /^[ \t]*(?:from\s+\S+\s+)?import\b(?:[^\n(]*\([^)]*\))?[^\n]*/gm,
 };
 
-const COMMENT_OPENER_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = { '//': /^\/[/*]/, '#': /^#/ };
+const COMMENT_OPENER_BY_MARKER: Record<CommentMarker, RegExp> = { '//': /^\/[/*]/, '#': /^#/, '--': /^--/ };
 
 /** Start and end offsets of each comment; a comment marker inside a string is not a comment. */
 function commentRangesOf(content: string, marker: CommentMarker): TextSpan[] {
-  const nonCode = LITERAL_OR_COMMENT_BY_MARKER[marker];
   const commentOpener = COMMENT_OPENER_BY_MARKER[marker];
-  if (!nonCode || !commentOpener) return [];
 
-  return [...content.matchAll(nonCode)]
+  return [...content.matchAll(LITERAL_OR_COMMENT_BY_MARKER[marker])]
     .filter(([text]) => commentOpener.test(text))
     .map(match => ({ start: match.index, end: match.index + match[0].length }));
 }
 
 /** Start and end offsets of each string literal, triple-quoted and template strings included; JSX text and regex literals are not strings. */
 function stringLiteralRangesOf(content: string, marker: CommentMarker): TextSpan[] {
-  const nonCode = LITERAL_OR_COMMENT_BY_MARKER[marker];
-  if (!nonCode) return [];
-
-  return [...content.matchAll(nonCode)]
+  return [...content.matchAll(LITERAL_OR_COMMENT_BY_MARKER[marker])]
     .filter(([text]) => /^['"`]/.test(text))
     .map(match => ({ start: match.index, end: match.index + match[0].length }));
 }
@@ -164,11 +162,9 @@ function indentedBlockEndIndex(codeLines: string[], headerIndex: number, headerI
  * Keeps line and column positions, and keeps triple-quoted strings, because the comment checks judge docstrings.
  */
 function blankStringLiterals(content: string, marker: CommentMarker): string {
-  const nonCode = LITERAL_OR_COMMENT_BY_MARKER[marker];
   const commentOpener = COMMENT_OPENER_BY_MARKER[marker];
-  if (!nonCode || !commentOpener) return content;
 
-  return content.replace(nonCode, text => commentOpener.test(text) || TRIPLE_QUOTED.test(text) ? text : blankOut(text));
+  return content.replace(LITERAL_OR_COMMENT_BY_MARKER[marker], text => commentOpener.test(text) || TRIPLE_QUOTED.test(text) ? text : blankOut(text));
 }
 
 /** Replaces comments, strings, JSX text, and import statements with spaces; line and column positions are preserved. */

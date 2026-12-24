@@ -39,12 +39,17 @@ function blankSpan(characters: string[], { start, end }: TextSpan): void {
   }
 }
 
+function blankComments(content: string, marker: CommentMarker): string {
+  const characters = content.split('');
+  for (const comment of commentRangesOf(content, marker)) blankSpan(characters, comment);
+  return characters.join('');
+}
+
 /** Comments become spaces and each string literal a mark at its first character, so offsets are kept. */
 function skeletonOf(content: string, marker: CommentMarker): LiteralSkeleton {
-  const characters = content.split('');
+  const characters = blankComments(content, marker).split('');
   const valueAt = new Map<number, string>();
 
-  for (const comment of commentRangesOf(content, marker)) blankSpan(characters, comment);
   for (const literal of stringLiteralRangesOf(content, marker)) {
     blankSpan(characters, literal);
     characters[literal.start] = LITERAL_MARK;
@@ -118,7 +123,7 @@ function sqlGroupsOf(sql: string, offset: number): LiteralGroup[] {
 }
 
 function groupsOf(content: string, marker: CommentMarker): LiteralGroup[] {
-  if (marker === '--') return sqlGroupsOf(content, 0);
+  if (marker === '--') return sqlGroupsOf(blankComments(content, marker), 0);
   if (marker !== '#') return [];
 
   const literals = skeletonOf(content, marker);
