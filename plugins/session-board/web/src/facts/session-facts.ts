@@ -15,7 +15,7 @@ export const STATE_WORDS: Record<StepState, string> = {
   blocked: 'Blocked',
 }
 
-export const GROUP_TITLES: Record<SessionGroup, string> = { working: 'Working', idle: 'Your turn', done: 'Done', stale: 'Gone quiet' }
+export const GROUP_TITLES: Record<SessionGroup, string> = { idle: 'Your turn', working: 'Working', done: 'Done', stale: 'Gone quiet' }
 
 const AGENT_ICONS: Record<string, string> = {
   'ui-designer': 'a-ui-designer',

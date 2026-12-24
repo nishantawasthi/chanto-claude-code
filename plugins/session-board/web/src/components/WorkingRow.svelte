@@ -7,7 +7,7 @@
   import { detail } from '../state/detail.svelte.ts'
   import { finishedLanesOf, recentlyFinishedAgents } from '../facts/finished-agents.ts'
   import { agentIconOf, formatElapsed, formatElapsedShort, nameOf } from '../facts/session-facts.ts'
-  import AgentBar from './AgentBar.svelte'
+  import AgentLane from './AgentLane.svelte'
   import FinishedAgentLines from './FinishedAgentLines.svelte'
   import Icon from './Icon.svelte'
   import StepLine from './StepLine.svelte'
@@ -52,7 +52,7 @@
       {#each session.agents as agent (agent.id)}
         <span class="agent-line" style:--agent={colourById.get(agent.id)}>
           <Icon symbol={agentIconOf(agent.agentType)} />
-          <span class="agent-type">{agent.agentType}</span>
+          <span class="agent-type" title={agent.agentType}>{agent.agentType}</span>
           <span class="timer">{formatElapsedShort(board.nowMs - agent.startedAtMs)}</span>
         </span>
       {/each}
@@ -62,16 +62,10 @@
   <span class="cell cell-timeline">
     <span class="lanes">
       {#each [...session.agents, ...finishedLanes.ownLaneAgents] as agent (agent.id)}
-        <span class="lane">
-          <AgentBar {agent} colour={colourById.get(agent.id)} />
-        </span>
+        <AgentLane agents={[agent]} {colourById} />
       {/each}
       {#if finishedLanes.sharedLaneAgents.length > 0}
-        <span class="lane">
-          {#each finishedLanes.sharedLaneAgents.toReversed() as agent (agent.id)}
-            <AgentBar {agent} colour={colourById.get(agent.id)} />
-          {/each}
-        </span>
+        <AgentLane agents={finishedLanes.sharedLaneAgents} {colourById} />
       {/if}
     </span>
   </span>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import type { BoardSession, FinishedAgent } from '../../../shared/board-session.ts'
-import { countOutcomes, FINISHED_AGENT_SHOWN_MS, finishedLanesOf, recentlyFinishedAgents } from './finished-agents.ts'
+import { countOutcomes, endMarksApart, FINISHED_AGENT_SHOWN_MS, finishedLanesOf, recentlyFinishedAgents } from './finished-agents.ts'
 
 const NOW_MS = 100_000_000
 
@@ -49,6 +49,23 @@ describe('finishedLanesOf', () => {
 
       assert.deepEqual(idsOf(ownLaneAgents), ownLaneIds)
       assert.deepEqual(idsOf(sharedLaneAgents), sharedLaneIds)
+    })
+  }
+})
+
+describe('endMarksApart', () => {
+  const mark = (outcome: FinishedAgent['outcome'], positionPx: number) => ({ outcome, positionPx })
+  const MARK_CASES = [
+    { rule: 'marks a full width apart are all kept', marks: [mark('completed', 0), mark('completed', 16)], keptPositions: [0, 16] },
+    { rule: 'of two that overlap the worse outcome stays', marks: [mark('completed', 10), mark('stopped', 14)], keptPositions: [14] },
+    { rule: 'failed wins over stopped and completed', marks: [mark('stopped', 0), mark('completed', 5), mark('failed', 10)], keptPositions: [10] },
+    { rule: 'within one outcome the mark given first stays', marks: [mark('completed', 20), mark('completed', 12)], keptPositions: [20] },
+    { rule: 'a mark clear of the kept one stays, though it touches a dropped one', marks: [mark('failed', 0), mark('stopped', 12), mark('completed', 24)], keptPositions: [0, 24] },
+  ]
+
+  for (const { rule, marks, keptPositions } of MARK_CASES) {
+    test(rule, () => {
+      assert.deepEqual(endMarksApart(marks, 16).map(({ positionPx }) => positionPx), keptPositions)
     })
   }
 })

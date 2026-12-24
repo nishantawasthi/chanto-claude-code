@@ -2,9 +2,10 @@
   import type { BoardSession } from '../../../shared/board-session.ts'
   import { board, currentTimelineEndMs } from '../state/board.svelte.ts'
   import { paneEnters, paneLeaves } from '../browser/motion.ts'
-  import { currentStepOf, formatClock, formatElapsed, contextSavingsLine, nameOf, STATE_WORDS } from '../facts/session-facts.ts'
+  import { currentStepOf, formatClock, formatElapsed, contextSavingsLine, nameOf, needsYou, STATE_WORDS } from '../facts/session-facts.ts'
   import { statusOf } from '../facts/session-status.ts'
   import { lastGridlineOffset, timelineShare } from '../facts/timeline.ts'
+  import AlertReason from './AlertReason.svelte'
   import Icon from './Icon.svelte'
   import PaneAgents from './PaneAgents.svelte'
   import StepLine from './StepLine.svelte'
@@ -35,6 +36,10 @@
     <span class="dim">{nameOf(session)}</span>
     <button class="pane-close" onclick={onclose} {@attach focusOnOpen}>Close <kbd>Esc</kbd></button>
   </div>
+
+  {#if needsYou(session)}
+    <p class="pane-reason"><AlertReason {session} /></p>
+  {/if}
 
   {#if session.task}
     <h2 class="pane-task" id={taskHeadingId}>{session.task}</h2>
