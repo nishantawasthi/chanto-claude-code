@@ -55,6 +55,8 @@ Never create one of these folders before there is content for it, and never leav
 
 A file starts with its `# Title`. Specs and plans then carry a `Status:` line with one of draft, approved, building, done, or replaced by a link to what replaced them. Next comes `## Summary`, at most five lines or one small table, written for the user. The detail for Claude follows under its own headings, as long as it needs to be.
 
+A paragraph or list item holds at most three sentences, so people can skim it. Longer text becomes shorter paragraphs or a list. Text quoted word for word goes in a blockquote, which has no limit.
+
 A doc in `docs/` stays under about 50 KB, so a session can read it without filling its context. The section "A doc past about 50 KB" says how a bigger one splits.
 
 Specs and plans never move once written. When one is finished or replaced, its `Status:` line changes and the file stays where it is, so old links keep working. The one exception is the move onto this layout: specs and plans moved from an older layout get a `Status:` line only, with no `## Summary`.
@@ -68,7 +70,14 @@ A session reads a whole doc to find one fact, so a big doc fills its context fas
 - A doc that must stay one file, such as one a page is built from, says so in its first five lines: `<!-- one-file: the reason -->`.
 - `sources/` and `history/` are records kept as they were, so the limit skips them.
 
-The plugin's hook checks this after every write and edit: a Markdown file under `docs/` past 50 KB, outside `sources/` and `history/` and without the marker, sends Claude back to split it. `node <plugin folder>/hooks/doc-size.ts --scan docs` lists every such file in a repo, and exits with 1 when it finds one.
+## What the hook checks
+
+After every write and edit, the plugin's hook sends Claude back when a doc breaks one of two rules:
+
+- **Size:** a Markdown file under `docs/` past 50 KB, without the marker.
+- **Paragraphs:** a paragraph or list item past three sentences, in a doc or in any `README.md`. It names only what the write added or changed, so old text never blocks other work.
+
+It skips `sources/` and `history/`. `node <plugin folder>/hooks/check-docs.ts --scan docs README.md` lists every place that breaks a rule, old text included, and exits with 1 when it finds one.
 
 ## Public repos
 

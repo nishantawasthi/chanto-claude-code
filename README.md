@@ -210,6 +210,7 @@ One docs layout for every repo, set up by Claude.
 
 - Ask Claude to set up or tidy a repo's docs. It loads the `agent-ready-docs:project-docs` skill and follows its layout.
 - A doc in `docs/` past 50 KB fills a session's context fast. After each write, a hook sends Claude back to split such a doc into a folder, with the old file as its index.
+- The same hook names each paragraph or list item past three sentences that Claude just wrote in a doc or a README, so the text stays easy to skim. Quoted text in a blockquote may be longer.
 - A doc that must stay whole says so with `<!-- one-file: the reason -->` in its first lines.
 
 | Command | What it does |
