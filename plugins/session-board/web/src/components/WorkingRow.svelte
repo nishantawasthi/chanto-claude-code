@@ -3,10 +3,10 @@
 
   import { type BoardSession, STALE_AFTER_MS } from '../../../shared/board-session.ts'
   import { agentColours } from '../facts/agent-colours.ts'
-  import { board, currentTimelineEndMs } from '../state/board.svelte.ts'
+  import { board } from '../state/board.svelte.ts'
   import { detail } from '../state/detail.svelte.ts'
   import { agentIconOf, formatElapsed, formatElapsedShort, nameOf } from '../facts/session-facts.ts'
-  import { startsBeforeTimeline, timelineShare } from '../facts/timeline.ts'
+  import AgentBar from './AgentBar.svelte'
   import Icon from './Icon.svelte'
   import StepLine from './StepLine.svelte'
   import StepNow from './StepNow.svelte'
@@ -19,7 +19,6 @@
   const HEARD_SHOWN_AFTER_MS = 30_000
 
   const colours = $derived(agentColours(session.agents.map(({ agentType }) => agentType)))
-  const endMs = $derived(currentTimelineEndMs())
   const silenceMs = $derived(board.nowMs - session.heartbeatAtMs)
   const spinner = $derived(prefersReducedMotion.current ? STILL_SPINNER : SPINNER_FRAMES[board.spinnerFrame % SPINNER_FRAMES.length])
 </script>
@@ -57,7 +56,7 @@
     <span class="lanes">
       {#each session.agents as agent, index (agent.id)}
         <span class="lane">
-          <span class="bar" class:is-cut={startsBeforeTimeline(agent.startedAtMs, endMs)} style:--agent={colours[index]} style:--from={timelineShare(agent.startedAtMs, endMs)} style:--to={timelineShare(board.nowMs, endMs)}></span>
+          <AgentBar {agent} colour={colours[index]} />
         </span>
       {/each}
     </span>

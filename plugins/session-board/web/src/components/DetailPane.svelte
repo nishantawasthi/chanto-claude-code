@@ -4,7 +4,8 @@
   import { board, currentTimelineEndMs } from '../state/board.svelte.ts'
   import { paneEnters, paneLeaves } from '../browser/motion.ts'
   import { agentIconOf, currentStepOf, formatClock, formatElapsed, GROUP_TITLES, contextSavingsLine, nameOf, STATE_WORDS } from '../facts/session-facts.ts'
-  import { lastGridlineOffset, startsBeforeTimeline, timelineShare } from '../facts/timeline.ts'
+  import { lastGridlineOffset, timelineShare } from '../facts/timeline.ts'
+  import AgentBar from './AgentBar.svelte'
   import ClockAxis from './ClockAxis.svelte'
   import Icon from './Icon.svelte'
   import StepLine from './StepLine.svelte'
@@ -75,7 +76,7 @@
           <span class="agent-desc">{agent.description}</span>
           <span class="started">started at {formatClock(agent.startedAtMs)}</span>
           <span class="lane">
-            <span class="bar" class:is-cut={startsBeforeTimeline(agent.startedAtMs, endMs)} style:--from={timelineShare(agent.startedAtMs, endMs)} style:--to={timelineShare(board.nowMs, endMs)}></span>
+            <AgentBar {agent} colour={colours[index]} />
           </span>
         </li>
       {/each}
