@@ -214,7 +214,7 @@ One docs layout for every repo, set up by Claude.
 | Command | What it does |
 |---|---|
 | `/agent-ready-docs:where-are-we` | Shows every line of work in the repo in one table, with its state, its pull request and its next step |
-| `/agent-ready-docs:handoff` | Saves where the work stands in the plan and prints a prompt to paste into a fresh session |
+| `/agent-ready-docs:handoff` | Saves where the work stands in the plan and prints a prompt for a fresh session. **Clear** above the prompt box clears the chat and pastes the prompt in. **New session** (Rex terminal only) opens a new session with the prompt pasted in and closes this one. You press Enter yourself |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-agent-ready-docs-dark.svg">

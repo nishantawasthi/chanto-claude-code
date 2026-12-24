@@ -1,16 +1,17 @@
 {
   "name": "agent-ready-docs",
   "private": true,
-  "description": "A hook that holds docs to the size limit of the project-docs skill.",
+  "description": "A hook that holds docs to the size limit of the project-docs skill, and buttons that hand work to a fresh session.",
   "type": "module",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "node --test \"checks/*.test.ts\"",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "test": "node --test \"checks/*.test.mts\" && claude plugin test .",
+    "typecheck": "node ../../scripts/lay-mod-types.ts && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.mod.json"
   },
   "devDependencies": {
+    "@anthropic-ai/claude-code": "2.1.346",
     "@types/node": "^22.18.0",
     "typescript": "^7.0.2"
   }

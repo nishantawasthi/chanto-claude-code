@@ -14,11 +14,11 @@ The user wants to end this session and carry the work into a new one. The next s
 2. Commit work in progress on its task branch, with a message that says so. Do not use `git stash`: every worktree of a repo shares one stash list, so another session can pop it.
 3. Update the plan's Progress section on the feature branch: the branch, the head commit, the pull request if any, what is done, what is half done, and the next step. Put new open items in the open-work doc. Commit both where the repo keeps its docs.
 4. List the worktrees with `git worktree list`. For each, say whether it can go now (merged, nothing uncommitted) or must stay, and why. Remove none without the user's yes.
-5. Print the prompt below in one code block, filled in, so the user can paste it as is.
+5. Print the prompt below, filled in, as the only code block of your last message. Keep the word `handoff` after the opening backticks, and put the absolute path of the folder the next session works in after it: the worktree of the branch, or the repo. The plugin reads that block and shows buttons above the prompt box. **Clear** clears this chat and pastes the prompt in, and **New session** closes this session and opens one in that folder with the prompt pasted in.
 
 ## The prompt
 
-```text
+```handoff <absolute folder path>
 Continue <lane or task> in <repo path>.
 Read first: <the plan path>, its Progress section, then <the open-work doc path>.
 State: branch <branch> at <short commit>, <pull request or "no pull request yet">.
