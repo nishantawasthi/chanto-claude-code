@@ -1,19 +1,21 @@
-import type { ProgressStep, RunningAgent, SessionEntry, StepState } from '../types'
+import type { FinishedAgent, ProgressStep, RunningAgent, SessionEntry, StepState } from '../types'
 
-export type { ProgressStep, RunningAgent, SessionEntry, StepState }
+export type { FinishedAgent, ProgressStep, RunningAgent, SessionEntry, StepState }
 
 export type ProgressUpdate = { task: string; steps: ProgressStep[] }
 
-export const STEP_EMOJIS: Record<StepState, string> = {
-  waiting: '⏳',
-  active: '🔨',
-  review: '🔍',
-  fixing: '🔧',
-  done: '✅',
-  blocked: '⛔',
+export const STEP_MARKS: Record<StepState, string> = {
+  waiting: '○',
+  active: '◉',
+  review: '◇',
+  fixing: '✚',
+  done: '●',
+  blocked: '■',
 }
 
-export const STEP_STATES = Object.keys(STEP_EMOJIS)
+const STATE_WORDS: Partial<Record<StepState, string>> = { review: 'in review', fixing: 'fixing', blocked: 'blocked' }
+
+export const STEP_STATES = Object.keys(STEP_MARKS)
 
 const SECONDS_PER_MINUTE = 60
 const MINUTES_PER_HOUR = 60
@@ -21,6 +23,7 @@ const SECOND_MS = 1_000
 const MINUTE_MS = SECONDS_PER_MINUTE * SECOND_MS
 const HOUR_MS = MINUTES_PER_HOUR * MINUTE_MS
 const ABANDONED_AGENT_AFTER_MS = 6 * HOUR_MS
+const FINISHED_AGENT_KEPT_MS = 15 * MINUTE_MS
 
 const ELLIPSIS = '…'
 const STEP_INDENT = '  '
@@ -37,8 +40,15 @@ export function applyProgressUpdate(
   update: ProgressUpdate,
   nowMs: number,
 ): SessionEntry {
-  const { finishedAtMs, ...unfinishedEntry } = entry
-  const updatedEntry = { ...unfinishedEntry, task: update.task, steps: update.steps }
+  const { finishedAtMs, blockedSinceMs, ...unfinishedEntry } = entry
+  const blockedStep = findBlockedStep(update.steps)
+  const isSameBlockedStep = blockedStep?.title === findBlockedStep(entry.steps)?.title
+  const updatedEntry = {
+    ...unfinishedEntry,
+    task: update.task,
+    steps: update.steps,
+    ...(blockedStep && { blockedSinceMs: isSameBlockedStep ? (blockedSinceMs ?? nowMs) : nowMs }),
+  }
 
   if (!isEveryStepDone(update.steps)) return updatedEntry
 
@@ -46,17 +56,47 @@ export function applyProgressUpdate(
 }
 
 export function addRunningAgent(entry: SessionEntry, agent: RunningAgent): SessionEntry {
-  return { ...entry, agents: [...entry.agents.filter(running => running.id !== agent.id), agent] }
+  return {
+    ...entry,
+    agents: [...entry.agents.filter(running => running.id !== agent.id), agent],
+    finishedAgents: (entry.finishedAgents ?? []).filter(finished => finished.id !== agent.id),
+  }
 }
 
-export function removeRunningAgent(entry: SessionEntry, agentId: string): SessionEntry {
-  return { ...entry, agents: entry.agents.filter(agent => agent.id !== agentId) }
+export function finishRunningAgent(
+  entry: SessionEntry,
+  agentId: string,
+  ending: Pick<FinishedAgent, 'finishedAtMs' | 'outcome'>,
+): SessionEntry {
+  const finishedAgent = entry.agents.find(agent => agent.id === agentId)
+  if (finishedAgent === undefined) return entry
+
+  return {
+    ...entry,
+    agents: entry.agents.filter(agent => agent.id !== agentId),
+    finishedAgents: [...(entry.finishedAgents ?? []), { ...finishedAgent, ...ending }],
+  }
 }
 
-export function dropAbandonedAgents(entry: SessionEntry, nowMs: number): SessionEntry {
-  const liveAgents = entry.agents.filter(agent => nowMs - agent.startedAtMs <= ABANDONED_AGENT_AFTER_MS)
+export function dropOldAgents(entry: SessionEntry, nowMs: number): SessionEntry {
+  return {
+    ...entry,
+    agents: entry.agents.filter(agent => nowMs - agent.startedAtMs <= ABANDONED_AGENT_AFTER_MS),
+    finishedAgents: (entry.finishedAgents ?? []).filter(agent => nowMs - agent.finishedAtMs <= FINISHED_AGENT_KEPT_MS),
+  }
+}
 
-  return { ...entry, agents: liveAgents }
+/** Under a minute reads as an empty text, because the band redraws only every 30 seconds. */
+export function formatWait(sinceMs: number | undefined, nowMs: number): string {
+  if (sinceMs === undefined || nowMs - sinceMs < MINUTE_MS) return ''
+
+  return ` ${formatElapsed(nowMs - sinceMs)}`
+}
+
+export function stepLabel(step: ProgressStep): string {
+  const stateWord = STATE_WORDS[step.state]
+
+  return stateWord === undefined ? step.title : `${stateWord}: ${step.title}`
 }
 
 export function formatElapsed(ms: number): string {
@@ -73,7 +113,7 @@ export function formatElapsed(ms: number): string {
 export function formatStepLines(entry: SessionEntry | null, nowMs: number, widthColumns: number): string[] {
   if (entry === null) return [NO_TASK_TEXT]
 
-  const stepLines = entry.steps.map(step => `${STEP_INDENT}${STEP_EMOJIS[step.state]} ${step.title}`)
+  const stepLines = entry.steps.map(step => `${STEP_INDENT}${STEP_MARKS[step.state]} ${stepLabel(step)}`)
   const agentLines = entry.agents.map(agent => `${STEP_INDENT}${AGENT_MARK} ${describeAgent(agent, nowMs)}`)
   const lines = [entry.task ?? NO_TASK_TEXT, ...stepLines, ...agentLines]
 
@@ -103,7 +143,7 @@ function isProgressStep(candidate: unknown): candidate is ProgressStep {
 
   const { title, state } = candidate as { title?: unknown; state?: unknown }
 
-  return typeof title === 'string' && typeof state === 'string' && Object.hasOwn(STEP_EMOJIS, state)
+  return typeof title === 'string' && typeof state === 'string' && Object.hasOwn(STEP_MARKS, state)
 }
 
 /** The first step being worked on, review or fixing or blocked included, else the first one waiting. */
@@ -111,6 +151,10 @@ export function findCurrentStep(steps: ProgressStep[]): ProgressStep | undefined
   return (
     steps.find(step => step.state !== 'done' && step.state !== 'waiting') ?? steps.find(step => step.state === 'waiting')
   )
+}
+
+export function findBlockedStep(steps: ProgressStep[]): ProgressStep | undefined {
+  return steps.find(step => step.state === 'blocked')
 }
 
 export function isEveryStepDone(steps: ProgressStep[]): boolean {

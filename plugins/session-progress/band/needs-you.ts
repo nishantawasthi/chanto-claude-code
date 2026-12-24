@@ -1,3 +1,4 @@
+import { findBlockedStep } from '../progress/progress-model'
 import type { NeedsYouSession, SessionEntry } from '../types'
 
 export type { NeedsYouSession }
@@ -26,12 +27,28 @@ export function sessionsNeedingYou(
     entry => entry.sessionId !== ownSessionId && nowMs - entry.heartbeatAtMs <= HIDDEN_AFTER_MS,
   )
 
-  return shownEntries.flatMap((entry): NeedsYouSession[] => {
-    const group = groupOf(entry, nowMs)
-    if (group === 'stale') return [{ sessionName: entry.sessionName, kind: 'quiet' }]
+  return shownEntries
+    .map(entry => needOf(entry, nowMs))
+    .filter(need => need !== undefined)
+    .toSorted(quietLastThenLongestWait)
+}
 
-    const hasBlockedStep = group !== 'done' && entry.steps.some(step => step.state === 'blocked')
+function needOf(entry: SessionEntry, nowMs: number): NeedsYouSession | undefined {
+  const { sessionName, waitingOn, heartbeatAtMs, blockedSinceMs } = entry
+  const isHeardFrom = nowMs - heartbeatAtMs <= STALE_AFTER_MS
+  if (waitingOn !== undefined && isHeardFrom) return { sessionName, ...waitingOn }
 
-    return hasBlockedStep ? [{ sessionName: entry.sessionName, kind: 'blocked' }] : []
-  })
+  const group = groupOf(entry, nowMs)
+  if (group === 'stale') return { sessionName, kind: 'quiet', sinceMs: heartbeatAtMs }
+
+  const blockedStep = findBlockedStep(entry.steps)
+  if (blockedStep === undefined) return undefined
+
+  return { sessionName, kind: 'blocked', stepTitle: blockedStep.title, sinceMs: blockedSinceMs }
+}
+
+function quietLastThenLongestWait(a: NeedsYouSession, b: NeedsYouSession): number {
+  const quietOrder = Number(a.kind === 'quiet') - Number(b.kind === 'quiet')
+
+  return quietOrder || (a.sinceMs ?? 0) - (b.sinceMs ?? 0)
 }

@@ -3,7 +3,7 @@
 
   import type { BoardSession, SessionGroup } from '../../../shared/board-session.ts'
   import { moveMs, receiveSession, sendSession } from '../browser/motion.ts'
-  import { blockedFirst } from '../facts/session-facts.ts'
+  import { waitsOnAnswerFirst } from '../facts/session-facts.ts'
   import SectionHead from './SectionHead.svelte'
   import SessionEntry from './SessionEntry.svelte'
 
@@ -18,7 +18,7 @@
 
 <div class="lower" class:lower--single={groups.length === 1}>
   {#each groups as group (group)}
-    {@const groupSessions = blockedFirst(sessions.filter(session => session.group === group))}
+    {@const groupSessions = waitsOnAnswerFirst(sessions.filter(session => session.group === group))}
     <section class="section section--{group} tone--{group}" aria-labelledby="section-{group}">
       <SectionHead {group} count={groupSessions.length} />
       <ul class="entries" class:is-empty={groupSessions.length === 0} role="list">

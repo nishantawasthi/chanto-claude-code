@@ -1,6 +1,6 @@
 {
   "name": "session-board",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "description": "A local web page with the progress of every running Claude Code session. Needs the session-progress plugin, which writes the progress files. Start it with /session-board:board; /session-board:autostart on starts it with each session.",
   "author": {
     "name": "nishantawasthi"

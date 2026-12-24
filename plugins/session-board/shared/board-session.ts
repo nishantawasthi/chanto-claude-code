@@ -10,6 +10,8 @@ export type ProgressStep = { title: string; state: StepState }
 
 export type RunningAgent = { id: string; agentType: string; description: string; startedAtMs: number }
 
+export type WaitKind = 'permission' | 'question'
+
 export type SessionEntry = {
   sessionId: string
   sessionName: string
@@ -20,6 +22,8 @@ export type SessionEntry = {
   steps: ProgressStep[]
   agents: RunningAgent[]
   finishedAtMs?: number
+  blockedSinceMs?: number
+  waitingOn?: { kind: WaitKind; sinceMs: number }
   heartbeatAtMs: number
 }
 

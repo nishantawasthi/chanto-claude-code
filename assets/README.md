@@ -39,7 +39,7 @@ Before you commit an image, check that it shows no plan name, no time zone other
 The commands use ImageMagick. `#1e1f29` is the Dracula background.
 
 - `clean-code-guard.gif`: `magick guard.gif -coalesce -crop 1300x730+0+135 +repage \( +clone -set delay 400 \) +swap +delete -layers Optimize clean-code-guard.gif`. The last frame holds for 4 seconds.
-- `session-progress-band.png`: crop the transcript, `-crop 1300x212+0+135`, and the band row, `-crop 1300x38+0+598`, from `band.png`. Stack them with a 40 pixel gap and a 16 pixel border, `magick transcript.png gap.png band-row.png -append -bordercolor '#1e1f29' -border 0x16 -strip`.
+- `session-progress-band.png`: crop the transcript, `-crop 1300x212+0+135`, and the band row, `-crop 1300x19+0+598`, from `band.png`. Stack them with a 40 pixel gap and a 16 pixel border, `magick transcript.png gap.png band-row.png -append -bordercolor '#1e1f29' -border 0x16 -strip`.
 - `clear-replies-comparison.png`: crop each answer below the header, label it "Default style" or "Clear replies" in Menlo 28 in `#bd93f9`, and join the two with a 4 pixel `#44475a` line between them, `magick default.png line.png clear.png +append -strip`.
 
 ## The board

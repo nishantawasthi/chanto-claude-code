@@ -1,8 +1,8 @@
-import type { BoardSession, ContextSavings, ProgressStep, SessionGroup, StepState } from '../../../shared/board-session.ts'
+import type { BoardSession, ContextSavings, ProgressStep, SessionGroup, StepState, WaitKind } from '../../../shared/board-session.ts'
 
 const SECOND_MS = 1000
 
-export type AlertKind = 'blocked' | 'quiet'
+export type AlertKind = WaitKind | 'blocked' | 'quiet'
 
 export type Filter = 'all' | SessionGroup
 
@@ -28,7 +28,7 @@ const AGENT_ICONS: Record<string, string> = {
 
 export const agentIconOf = (agentType: string) => AGENT_ICONS[agentType] ?? 'a-general'
 
-export const ALERT_ICONS: Record<AlertKind, string> = { blocked: 's-blocked', quiet: 'i-stale' }
+export const ALERT_ICONS: Record<AlertKind, string> = { permission: 's-blocked', question: 's-blocked', blocked: 's-blocked', quiet: 'i-stale' }
 
 export const nameOf = (session: BoardSession) => session.sessionName || session.sessionId.slice(0, 8)
 
@@ -36,14 +36,31 @@ export const countDone = (session: BoardSession) => session.steps.filter(({ stat
 
 export const blockedStepOf = (session: BoardSession) => session.steps.find(({ state }) => state === 'blocked')
 
-export const needsYou = (session: BoardSession) => session.group === 'stale' || (session.group !== 'done' && blockedStepOf(session) !== undefined)
+export function needsYou(session: BoardSession): boolean {
+  if (session.waitingOn || session.group === 'stale') return true
 
-export const alertKindOf = (session: BoardSession): AlertKind => (session.group === 'stale' ? 'quiet' : 'blocked')
+  return session.group !== 'done' && blockedStepOf(session) !== undefined
+}
 
-const isBlockedAlert = (session: BoardSession) => needsYou(session) && alertKindOf(session) === 'blocked'
+export function alertKindOf(session: BoardSession): AlertKind {
+  if (session.waitingOn) return session.waitingOn.kind
 
-/** Sessions that wait on a blocked step come first; everything else keeps its order. */
-export const blockedFirst = (sessions: BoardSession[]) => sessions.toSorted((a, b) => Number(isBlockedAlert(b)) - Number(isBlockedAlert(a)))
+  return session.group === 'stale' ? 'quiet' : 'blocked'
+}
+
+export const waitSinceMsOf = (session: BoardSession) => (alertKindOf(session) === 'blocked' ? session.blockedSinceMs : session.waitingOn?.sinceMs)
+
+const waitsOnAnswer = (session: BoardSession) => needsYou(session) && alertKindOf(session) !== 'quiet'
+
+function compareAnswerWaits(a: BoardSession, b: BoardSession): number {
+  const waitingOrder = Number(waitsOnAnswer(b)) - Number(waitsOnAnswer(a))
+  if (waitingOrder !== 0 || !waitsOnAnswer(a)) return waitingOrder
+
+  return (waitSinceMsOf(a) ?? 0) - (waitSinceMsOf(b) ?? 0)
+}
+
+/** Sessions that wait on an answer come first, the longest wait on top; everything else keeps its order. */
+export const waitsOnAnswerFirst = (sessions: BoardSession[]) => sessions.toSorted(compareAnswerWaits)
 
 /** The step started and not done, or else the first one still waiting. */
 export function currentStepOf(session: BoardSession): ProgressStep | undefined {

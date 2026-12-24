@@ -122,6 +122,14 @@ function isRunningAgent(agent: unknown): boolean {
   )
 }
 
+function isSessionWait(wait: unknown): boolean {
+  return isRecord(wait) && (wait.kind === 'permission' || wait.kind === 'question') && typeof wait.sinceMs === 'number'
+}
+
+function isAbsentOr(field: unknown, isValid: (field: unknown) => boolean): boolean {
+  return field === undefined || isValid(field)
+}
+
 // A half written or malformed file is left out until the next read.
 function parseSessionEntry(text: string): SessionEntry | undefined {
   try {
@@ -133,7 +141,9 @@ function parseSessionEntry(text: string): SessionEntry | undefined {
       Array.isArray(candidate.steps) &&
       candidate.steps.every(isProgressStep) &&
       Array.isArray(candidate.agents) &&
-      candidate.agents.every(isRunningAgent)
+      candidate.agents.every(isRunningAgent) &&
+      isAbsentOr(candidate.waitingOn, isSessionWait) &&
+      isAbsentOr(candidate.blockedSinceMs, sinceMs => typeof sinceMs === 'number')
     return isSessionEntry ? (candidate as SessionEntry) : undefined
   } catch {
     return undefined

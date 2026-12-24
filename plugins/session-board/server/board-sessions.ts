@@ -8,13 +8,14 @@ export { HIDDEN_AFTER_MS, STALE_AFTER_MS }
 
 const PROGRESS_FILE_SUFFIX = '.json'
 
+const hasGoneQuiet = (entry: SessionEntry, nowMs: number) => nowMs - entry.heartbeatAtMs > STALE_AFTER_MS
+
 export function groupOf(entry: SessionEntry, nowMs: number): SessionGroup {
   const isDone = entry.steps.length > 0 && entry.steps.every(step => step.state === 'done')
-  const isStale = nowMs - entry.heartbeatAtMs > STALE_AFTER_MS
   const isWorking = entry.isBusy || entry.agents.length > 0
 
   if (isDone) return 'done'
-  if (isStale) return 'stale'
+  if (hasGoneQuiet(entry, nowMs)) return 'stale'
   if (isWorking) return 'working'
   return 'idle'
 }
@@ -29,14 +30,19 @@ function isRunningAgent(agent: unknown): boolean {
   return isRecord(agent) && typeof agent.id === 'string' && typeof agent.agentType === 'string' && typeof agent.description === 'string' && typeof agent.startedAtMs === 'number'
 }
 
+function isSessionWait(wait: unknown): boolean {
+  return isRecord(wait) && (wait.kind === 'permission' || wait.kind === 'question') && typeof wait.sinceMs === 'number'
+}
+
 function isSessionEntry(parsed: unknown): parsed is SessionEntry {
   if (!isRecord(parsed)) return false
 
-  const { sessionId, heartbeatAtMs, steps, agents } = parsed
+  const { sessionId, heartbeatAtMs, steps, agents, blockedSinceMs, waitingOn } = parsed
   const hasSteps = Array.isArray(steps) && steps.every(isProgressStep)
   const hasAgents = Array.isArray(agents) && agents.every(isRunningAgent)
+  const hasKnownWaits = (blockedSinceMs === undefined || typeof blockedSinceMs === 'number') && (waitingOn === undefined || isSessionWait(waitingOn))
 
-  return typeof sessionId === 'string' && typeof heartbeatAtMs === 'number' && hasSteps && hasAgents
+  return typeof sessionId === 'string' && typeof heartbeatAtMs === 'number' && hasSteps && hasAgents && hasKnownWaits
 }
 
 // Older session-progress versions write in place, so a half written file can still appear: it is skipped and read again next time.
@@ -59,6 +65,12 @@ async function listProgressFileNames(folder: string): Promise<string[]> {
   }
 }
 
+function boardSessionOf(entry: SessionEntry, nowMs: number): BoardSession {
+  const waitingOn = hasGoneQuiet(entry, nowMs) ? undefined : entry.waitingOn
+
+  return { ...entry, waitingOn, group: groupOf(entry, nowMs) }
+}
+
 export async function readBoardSessions(folder: string, nowMs: number): Promise<BoardSession[]> {
   const fileNames = await listProgressFileNames(folder)
   const entries = await Promise.all(fileNames.map(fileName => readSessionEntry(join(folder, fileName))))
@@ -66,5 +78,5 @@ export async function readBoardSessions(folder: string, nowMs: number): Promise<
   return entries
     .filter(entry => entry !== undefined)
     .filter(entry => nowMs - entry.heartbeatAtMs <= HIDDEN_AFTER_MS)
-    .map(entry => ({ ...entry, group: groupOf(entry, nowMs) }))
+    .map(entry => boardSessionOf(entry, nowMs))
 }
