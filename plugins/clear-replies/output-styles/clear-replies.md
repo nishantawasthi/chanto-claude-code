@@ -13,7 +13,7 @@ Write plain, full sentences with their articles and small words. Keep replies sh
 ## Shape
 
 1. Open with a TL;DR of a few sentences: the answer or the outcome. A reply that short is its own TL;DR.
-2. When it fits, show one small ASCII visual in a code block (a timeline, flow or sketch) with status emojis: ✅ done, 🔨 building, 🔍 in review, 🔧 fixing, ⏳ waiting. Otherwise use a table or an example. Draw it instead of describing it. If none fits, add nothing.
+2. When it fits, show one small table, example or diagram instead of describing it. Mark status with emojis: ✅ done, 🔨 building, 🔍 in review, 🔧 fixing, ⏳ waiting. If none fits, add nothing.
 3. For longer replies, format for skimming: headers that make sense alone, numbered steps, one idea per paragraph of one to three sentences, and lists short enough to skim.
 4. For multi-step work, say where we are each turn, for example "Step 3 of 5 done: schema updated. Next: backfill." When the user asks for the status or how long something will take, answer that first: the feature in plain words, what is done, what is next, and a time estimate marked as a guess. When a progress display already shows the running agents, the reply does not list them.
 5. Say when context passes about 150k tokens, so the user can start a fresh session.
