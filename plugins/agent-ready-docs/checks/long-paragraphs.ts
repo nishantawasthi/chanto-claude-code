@@ -2,49 +2,49 @@ const MAX_PARAGRAPH_SENTENCES = 3;
 
 const CODE_FENCE = /^\s*(?<fence>`{3,}|~{3,})/;
 const HEADING_TABLE_QUOTE_OR_HTML = /^\s*(?:#{1,6}\s|[|><])/;
+const TABLE_DELIMITER_ROW = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$/;
+const INDENTED_CODE = /^(?: {4}|\t)/;
 const LIST_MARKER = /^\s*(?:[-*+]|\d+[.)])\s+/;
+const FRONT_MATTER = /^---\n[\w-]+:.*?\n---(?=\n|$)/s;
 const CODE_SPAN = /(?<ticks>`+).+?\k<ticks>/gs;
 const LINK_TARGET = /\]\([^)]*\)/g;
 const EMPHASIS_MARKS = /\*+/g;
+const ABBREVIATION_STOP = /\b([Ee]\.g|[Ii]\.e|[Cc]f|vs|Dr|Mrs?|Ms|Prof)\./g;
 const LETTER = /\p{L}/u;
 
 const sentenceSegmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
 
-type Paragraph = { lineNumber: number; startOffset: number; endOffset: number; text: string };
+type Paragraph = { lineNumber: number; text: string };
 
 export type LongParagraph = Paragraph & { sentenceCount: number };
 
-/** One piece of text a write put into a doc, and the text it took the place of. */
-export type WrittenPassage = { text: string; replacedText: string };
+type OpenBlocks = { fence: string | undefined; paragraph: Paragraph | undefined; isInList: boolean; isInTable: boolean };
 
-type OpenBlock = { fence: string | undefined; paragraph: Paragraph | undefined };
+function blankFrontMatter(markdown: string): string {
+  return markdown.replace(FRONT_MATTER, frontMatter => frontMatter.replace(/[^\n]/g, ''));
+}
 
-/** A list item counts as a paragraph of its own; code, tables, quotes, headings and HTML lines are none. */
+/** A list item counts as a paragraph of its own; front matter, code, tables, quotes, headings and HTML lines are none. */
 function paragraphsOf(markdown: string): Paragraph[] {
   const paragraphs: Paragraph[] = [];
-  const open: OpenBlock = { fence: undefined, paragraph: undefined };
-  let startOffset = 0;
+  const open: OpenBlocks = { fence: undefined, paragraph: undefined, isInList: false, isInTable: false };
 
-  for (const [index, line] of markdown.split('\n').entries()) {
+  for (const [index, line] of blankFrontMatter(markdown).split('\n').entries()) {
     const isProse = isProseLine(line, open);
     if (!isProse || LIST_MARKER.test(line)) open.paragraph = undefined;
 
-    const endOffset = startOffset + line.length;
     if (isProse && open.paragraph === undefined) {
-      open.paragraph = { lineNumber: index + 1, startOffset, endOffset, text: line };
+      open.paragraph = { lineNumber: index + 1, text: line };
       paragraphs.push(open.paragraph);
     } else if (open.paragraph !== undefined) {
       open.paragraph.text += `\n${line}`;
-      open.paragraph.endOffset = endOffset;
     }
-
-    startOffset = endOffset + 1;
   }
 
   return paragraphs;
 }
 
-function isProseLine(line: string, open: OpenBlock): boolean {
+function isProseLine(line: string, open: OpenBlocks): boolean {
   const fence = CODE_FENCE.exec(line)?.groups?.fence;
 
   if (open.fence !== undefined) {
@@ -55,45 +55,43 @@ function isProseLine(line: string, open: OpenBlock): boolean {
   }
 
   open.fence = fence;
+  if (line.trim() === '') open.isInTable = false;
+  if (fence !== undefined || line.trim() === '') return false;
 
-  return fence === undefined && line.trim() !== '' && !HEADING_TABLE_QUOTE_OR_HTML.test(line);
+  const isIndentedCode = INDENTED_CODE.test(line) && !open.isInList && open.paragraph === undefined;
+  if (isIndentedCode) return false;
+
+  open.isInList = LIST_MARKER.test(line) || (open.isInList && /^\s/.test(line));
+  open.isInTable ||= TABLE_DELIMITER_ROW.test(line);
+
+  return !open.isInTable && !HEADING_TABLE_QUOTE_OR_HTML.test(line);
 }
 
-function countSentences(paragraphText: string): number {
-  const proseText = paragraphText
-    .replace(LIST_MARKER, '')
+function proseOf({ text }: Paragraph): string {
+  return text.replace(LIST_MARKER, '').replace(/\s+/g, ' ').trim();
+}
+
+function countSentences(prose: string): number {
+  const plainProse = prose
     .replace(CODE_SPAN, 'code')
     .replace(LINK_TARGET, ']')
     .replace(EMPHASIS_MARKS, '')
-    .replace(/\s+/g, ' ');
+    .replace(ABBREVIATION_STOP, '$1');
 
-  return [...sentenceSegmenter.segment(proseText)].filter(({ segment }) => LETTER.test(segment)).length;
+  return [...sentenceSegmenter.segment(plainProse)].filter(({ segment }) => LETTER.test(segment)).length;
 }
 
 export function longParagraphsIn(markdown: string): LongParagraph[] {
   return paragraphsOf(markdown)
-    .map(paragraph => ({ ...paragraph, sentenceCount: countSentences(paragraph.text) }))
+    .map(paragraph => ({ ...paragraph, sentenceCount: countSentences(proseOf(paragraph)) }))
     .filter(({ sentenceCount }) => sentenceCount > MAX_PARAGRAPH_SENTENCES);
 }
 
-function offsetsOf(text: string, markdown: string): number[] {
-  const offsets: number[] = [];
-  if (text === '') return offsets;
+/** Leaves out the paragraphs the previous text already had, so an old doc is never sent back for its old text. */
+export function longParagraphsAdded(markdown: string, previousMarkdown: string): LongParagraph[] {
+  const previousProse = new Set(paragraphsOf(previousMarkdown).map(proseOf));
 
-  for (let offset = markdown.indexOf(text); offset !== -1; offset = markdown.indexOf(text, offset + text.length)) {
-    offsets.push(offset);
-  }
-
-  return offsets;
-}
-
-/** Leaves out the paragraphs a write only carried along unchanged, so an old doc is never sent back for its old text. */
-export function longParagraphsWritten(markdown: string, passages: WrittenPassage[]): LongParagraph[] {
-  const isWrittenBy = (paragraph: LongParagraph, { text, replacedText }: WrittenPassage) =>
-    !replacedText.includes(paragraph.text) &&
-    offsetsOf(text, markdown).some(offset => offset < paragraph.endOffset && offset + text.length > paragraph.startOffset);
-
-  return longParagraphsIn(markdown).filter(paragraph => passages.some(passage => isWrittenBy(paragraph, passage)));
+  return longParagraphsIn(markdown).filter(paragraph => !previousProse.has(proseOf(paragraph)));
 }
 
 /** The reason to shorten the paragraphs, or null when there are none. */

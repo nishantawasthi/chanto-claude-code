@@ -2,16 +2,14 @@ import fs from 'node:fs';
 
 import { isProjectDocOrReadme, markdownFilesIn } from '../checks/doc-files.ts';
 import { oversizeReason } from '../checks/doc-size.ts';
-import { longParagraphsIn, longParagraphsReason, longParagraphsWritten, type WrittenPassage } from '../checks/long-paragraphs.ts';
+import { longParagraphsAdded, longParagraphsIn, longParagraphsReason } from '../checks/long-paragraphs.ts';
 
-type TextEdit = { old_string?: string; new_string?: string };
-type WriteInput = TextEdit & { file_path?: string; content?: string; edits?: TextEdit[] };
+type HookPayload = { tool_input?: { file_path?: string }; tool_response?: { originalFile?: string | null } };
 
-function readWriteInput(): WriteInput {
+function readHookPayload(): HookPayload {
   const stdinText = fs.readFileSync(0, 'utf8');
-  const payload = stdinText.trim() ? JSON.parse(stdinText) as { tool_input?: WriteInput } : {}; // Claude Code sends the hook payload as JSON on stdin.
 
-  return payload.tool_input ?? {};
+  return stdinText.trim() ? JSON.parse(stdinText) as HookPayload : {}; // Claude Code sends the hook payload as JSON on stdin.
 }
 
 function withUnixLineEnds(text: string): string {
@@ -22,31 +20,30 @@ function readDoc(filePath: string): string {
   return withUnixLineEnds(fs.readFileSync(filePath, 'utf8'));
 }
 
-function writtenPassagesOf({ content, edits, old_string, new_string }: WriteInput): WrittenPassage[] {
-  const textEdits = edits ?? [{ old_string, new_string: content ?? new_string }];
+/** The original file is null for a new file; when Claude Code sends none at all, only a scan can name the paragraphs. */
+function addedParagraphsReason(filePath: string, originalFile: string | null | undefined): string | null {
+  if (originalFile === undefined || !isProjectDocOrReadme(filePath) || !fs.existsSync(filePath)) return null;
 
-  return textEdits.map(textEdit => ({
-    text: withUnixLineEnds(textEdit.new_string ?? ''),
-    replacedText: withUnixLineEnds(textEdit.old_string ?? ''),
-  }));
-}
-
-function writtenParagraphsReason(filePath: string, writeInput: WriteInput): string | null {
-  if (!isProjectDocOrReadme(filePath) || !fs.existsSync(filePath)) return null;
-
-  return longParagraphsReason(filePath, longParagraphsWritten(readDoc(filePath), writtenPassagesOf(writeInput)));
+  return longParagraphsReason(filePath, longParagraphsAdded(readDoc(filePath), withUnixLineEnds(originalFile ?? '')));
 }
 
 function blockWriteThatBreaksDocRules(): void {
-  const writeInput = readWriteInput();
-  const { file_path: filePath } = writeInput;
+  const { tool_input: toolInput, tool_response: toolResponse } = readHookPayload();
+  const filePath = toolInput?.file_path;
   if (!filePath) return;
 
-  const reasons = [oversizeReason(filePath), writtenParagraphsReason(filePath, writeInput)].filter(reason => reason !== null);
+  const reasons = [oversizeReason(filePath), addedParagraphsReason(filePath, toolResponse?.originalFile)].filter(reason => reason !== null);
   if (reasons.length > 0) process.stdout.write(JSON.stringify({ decision: 'block', reason: reasons.join('\n') }));
 }
 
 function scanDocs(paths: string[]): void {
+  const missingPath = paths.find(scannedPath => !fs.existsSync(scannedPath));
+  if (missingPath !== undefined) {
+    console.error(`Nothing to scan: ${missingPath} does not exist in ${process.cwd()}.`);
+    process.exitCode = 1;
+    return;
+  }
+
   const reasons = markdownFilesIn(paths)
     .filter(isProjectDocOrReadme)
     .flatMap(filePath => [oversizeReason(filePath), longParagraphsReason(filePath, longParagraphsIn(readDoc(filePath)))])

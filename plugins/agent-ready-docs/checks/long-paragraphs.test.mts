@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 
-import { longParagraphsIn, longParagraphsReason, longParagraphsWritten } from './long-paragraphs.ts';
+import { longParagraphsAdded, longParagraphsIn, longParagraphsReason } from './long-paragraphs.ts';
 
 const THREE_SENTENCES = 'The board starts. It reads the files. It shows them.';
 const FOUR_SENTENCES = `${THREE_SENTENCES} Then it waits.`;
@@ -18,6 +18,12 @@ const MARKDOWN_CASES = [
   { behaviour: 'bold sentences count like plain ones', markdown: '**The board starts.** It reads the files. **It shows them.** Then it waits.', longLines: [1] },
   { behaviour: 'a quote, a table row, a heading and an HTML line are skipped', markdown: ['> ', '| ', '## ', '<p>'].map(start => start + FOUR_SENTENCES).join('\n\n'), longLines: [] },
   { behaviour: 'a code block is skipped to its own closing fence', markdown: `\`\`\`\`md\n\`\`\`\n${FOUR_SENTENCES}\n\`\`\`\n${FOUR_SENTENCES}\n\`\`\`\`\n\n${FOUR_SENTENCES}`, longLines: [8] },
+  { behaviour: 'abbreviations end no sentence', markdown: 'Use a runtime, e.g. Node. Dr. Smith vs. Mr. Jones, i.e. The Case. It ends.', longLines: [] },
+  { behaviour: 'front matter is skipped', markdown: `---\ndescription: ${FOUR_SENTENCES}\n---\n\n${FOUR_SENTENCES}`, longLines: [5] },
+  { behaviour: 'prose between two rules is no front matter', markdown: `---\n\n${FOUR_SENTENCES}\n\n---`, longLines: [3] },
+  { behaviour: 'an indented code block is skipped', markdown: `Run this:\n\n    ${FOUR_SENTENCES}\n\n${FOUR_SENTENCES}`, longLines: [5] },
+  { behaviour: 'an indented paragraph of a list item counts', markdown: `1. One step.\n\n    ${FOUR_SENTENCES}`, longLines: [3] },
+  { behaviour: 'a table without outer pipes is skipped', markdown: `Name | Use\n--- | ---\nBoard | ${FOUR_SENTENCES}\n\n${FOUR_SENTENCES}`, longLines: [5] },
 ];
 
 for (const { behaviour, markdown, longLines } of MARKDOWN_CASES) {
@@ -28,16 +34,15 @@ const OLD_LONG_PARAGRAPH = 'The old text starts. It goes on. It goes further. It
 const DOC = `${OLD_LONG_PARAGRAPH}\n\n${FOUR_SENTENCES}\n`;
 
 const WRITE_CASES = [
-  { behaviour: 'a new file is checked whole', passage: { text: DOC, replacedText: '' }, longLines: [1, 3] },
-  { behaviour: 'an edit names only the paragraph it wrote', passage: { text: FOUR_SENTENCES, replacedText: THREE_SENTENCES }, longLines: [3] },
-  { behaviour: 'an edit that makes a paragraph too long names it', passage: { text: ' Then it waits.', replacedText: '' }, longLines: [3] },
-  { behaviour: 'an old paragraph carried along unchanged is not named', passage: { text: DOC, replacedText: `${OLD_LONG_PARAGRAPH}\n` }, longLines: [3] },
-  { behaviour: 'an edit that only removes text names nothing', passage: { text: '', replacedText: 'A removed line.' }, longLines: [] },
+  { behaviour: 'a new file is checked whole', previousMarkdown: '', longLines: [1, 3] },
+  { behaviour: 'a paragraph that grows too long is named', previousMarkdown: `${OLD_LONG_PARAGRAPH}\n\n${THREE_SENTENCES}\n`, longLines: [3] },
+  { behaviour: 'an old paragraph that moved is not named', previousMarkdown: `${FOUR_SENTENCES}\n\n${OLD_LONG_PARAGRAPH}\n`, longLines: [] },
+  { behaviour: 'old text that lost its list number and line breaks is not named', previousMarkdown: `1. ${OLD_LONG_PARAGRAPH.replaceAll('. ', '.\n   ')}\n`, longLines: [3] },
 ];
 
-for (const { behaviour, passage, longLines } of WRITE_CASES) {
+for (const { behaviour, previousMarkdown, longLines } of WRITE_CASES) {
   test(behaviour, () => {
-    assert.deepStrictEqual(longParagraphsWritten(DOC, [passage]).map(({ lineNumber }) => lineNumber), longLines);
+    assert.deepStrictEqual(longParagraphsAdded(DOC, previousMarkdown).map(({ lineNumber }) => lineNumber), longLines);
   });
 }
 
