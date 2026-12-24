@@ -10,7 +10,6 @@ const briefPath = path.join(pluginRoot, 'skills', 'clean-code', 'SESSION-BRIEF.m
 // Claude Code fills in ${CLAUDE_PLUGIN_ROOT} only in a skill it loads itself, so this hook fills it in the brief.
 const PLUGIN_ROOT_WITH_TAIL = /\$\{CLAUDE_PLUGIN_ROOT\}([^\s`"']*)/g;
 const BANNER = 'CLEAN-CODE ACTIVE: rules below apply to every line of code written or edited in this session.\n\n';
-// These agents read, search or judge and write no code, so the brief would only fill their context.
 const AGENT_TYPES_WITHOUT_CODE = new Set(['Explore', 'Plan', 'claude-code-guide', 'statusline-setup', 'researcher', 'ui-reviewer', 'web-fetch']);
 const FRESH_SESSION_SOURCES = new Set(['startup', 'clear']);
 // Compaction can drop the skill text from context, so the guard asks for it again before more code is written.
