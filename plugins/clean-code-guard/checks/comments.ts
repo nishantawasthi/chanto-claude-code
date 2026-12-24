@@ -1,6 +1,7 @@
 import { commentNotesOf, noteTextAt } from './comment-blocks.ts';
 import { openWorkRuleOf } from './open-work.ts';
 import { blankStringLiterals, normalizeCommentText } from './source-text.ts';
+import { citesUpstreamBug } from './upstream-workaround.ts';
 import type { CommentMarker } from './source-text.ts';
 
 type SlopHit = { line: number, text: string, rule: string };
@@ -22,7 +23,7 @@ const ALLOW = [
   /@ts-(ignore|expect-error|nocheck|check)\b/,
   /\bnoqa\b|type:\s*ignore|\bpylint:|\bruff:|\bmypy:|\bflake8:|\bnosec\b|\bpragma\b|\bnolint\b/i,
   /\b(istanbul|c8|v8) ignore\b|\bcoverage:|\bfmt:\s*(off|on)\b|\brustfmt::skip\b|#\[/i,
-  /https?:\/\/|\bRFC\s?\d+\b/,
+  /\bRFC\s?\d+\b/,
   /@(throws|deprecated|see|example|since|internal|remarks|template|typeparam|module|packageDocumentation)\b/,
 ];
 
@@ -118,8 +119,9 @@ function commentTextsOf(line: string, marker: CommentMarker): string[] {
   return trailingText === null ? jsxCommentTexts : [...jsxCommentTexts, trailingText];
 }
 
-function isAllowed(commentText: string, line: string): boolean {
-  return ALLOW.some(pattern => pattern.test(commentText) || pattern.test(line));
+/** The note is the whole comment the line belongs to, because a workaround may name its bug on one line and link to it on the next. */
+function isAllowed(commentText: string, line: string, noteText: string): boolean {
+  return ALLOW.some(pattern => pattern.test(commentText) || pattern.test(line)) || citesUpstreamBug(noteText);
 }
 
 function identifierTokens(codeLine: string): Set<string> {
@@ -165,7 +167,7 @@ function slopRuleOf(commentText: string, marker: CommentMarker, { line, noteText
   const openWorkRule = openWorkRuleOf(commentText, noteText);
   if (openWorkRule) return openWorkRule;
 
-  if (isAllowed(commentText, line)) return null;
+  if (isAllowed(commentText, line, noteText)) return null;
   if (!text && !/^[=\-*#_~]{4,}/.test(trimmed)) return null;
 
   const rule = DENY.find(([, pattern]) => pattern.test(text) || pattern.test(trimmed));
@@ -246,7 +248,8 @@ function findDenseComments(content: string, marker: CommentMarker, { existingLin
 
   const countedUnits = units.filter(unit => {
     const isDocstring = /^(\/\*\*|"""|''')/.test(unit.lines[0].trimmed);
-    const hasAllowedLine = unit.lines.some(({ trimmed, commentText }) => isAllowed(commentText, trimmed));
+    const noteText = unit.lines.map(({ commentText }) => commentText).join('\n');
+    const hasAllowedLine = unit.lines.some(({ trimmed, commentText }) => isAllowed(commentText, trimmed, noteText));
     const isPreexisting = unit.lines.every(({ trimmed }) => existingLines.has(trimmed));
     return !isDocstring && !hasAllowedLine && !isPreexisting;
   });

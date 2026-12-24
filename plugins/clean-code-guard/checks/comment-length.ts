@@ -45,7 +45,7 @@ function isDocComment(run: CommentRun, contentLines: string[], filePath: string,
 
 function isExempt(run: CommentRun, contentLines: string[], existingLines: Set<string>): boolean {
   const fullLines = contentLines.slice(run.firstLine - 1, run.firstLine - 1 + run.lines.length).map(line => line.trim());
-  const hasAllowedLine = run.lines.some((commentLine, index) => isAllowed(commentLine, fullLines[index]));
+  const hasAllowedLine = run.lines.some((commentLine, index) => isAllowed(commentLine, fullLines[index], run.lines.join('\n')));
   const isPreexisting = fullLines.filter(Boolean).every(line => existingLines.has(line));
   return hasAllowedLine || isPreexisting;
 }
