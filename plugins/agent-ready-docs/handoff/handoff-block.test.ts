@@ -22,8 +22,8 @@ const ANSWERS = [
   },
   {
     rule: 'Windows line ends are read the same',
-    answer: `${FENCE}handoff C:\\work\\orders\r\nContinue lane B.\r\n${FENCE}\r\n`,
-    handoff: { prompt: 'Continue lane B.', folder: 'C:\\work\\orders' },
+    answer: `${FENCE}handoff C:\\work\\orders\r\nContinue lane B.\r\nNext step: build.\r\n${FENCE}\r\n`,
+    handoff: { prompt: 'Continue lane B.\nNext step: build.', folder: 'C:\\work\\orders' },
   },
   { rule: 'another kind of block is no handoff', answer: `${FENCE}text\nContinue lane B.\n${FENCE}`, handoff: undefined },
   { rule: 'a longer word is no handoff', answer: `${FENCE}handoffs\nContinue lane B.\n${FENCE}`, handoff: undefined },

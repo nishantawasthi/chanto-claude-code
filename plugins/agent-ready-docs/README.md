@@ -9,7 +9,7 @@ One docs layout for every repo, so people and Claude find each fact with one rea
   - **Continue here** clears this chat and pastes the prompt into it.
   - **Continue in new tab** opens a new session with the prompt pasted in and closes this one. It shows only in the Rex terminal.
 
-  Both leave the prompt unsent, so you can read it and press Enter yourself.
+  Both leave the prompt unsent, so you can read it and press Enter yourself. The buttons hide while Claude works, and they need a Claude Code version that runs mods.
 
 Needs Node 22.18 or newer.
 

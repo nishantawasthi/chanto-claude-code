@@ -21,10 +21,21 @@ const PROMPT = 'Continue lane B.\nNext step: build.'
 const HANDOFF_ANSWER = `Docs updated.\n\n\`\`\`handoff /work/orders\n${PROMPT}\n\`\`\``
 const IN_REX = { REX_BLOCK: 'block:old' }
 
-type EngineSetup = { environment?: Record<string, string>; failingCommand?: 'run' | 'block'; canFill?: boolean }
+type EngineSetup = {
+  environment?: Record<string, string>
+  failingCommand?: 'run' | 'block'
+  hasRex?: boolean
+  canFill?: boolean
+  storedPrompts?: Record<string, string>
+}
 
-function answerEngine(on: On, { environment = {}, failingCommand, canFill = true }: EngineSetup = {}) {
-  const variables = new Map(Object.entries(environment))
+const FOLDERS = ['/work/orders', '/work/current']
+
+function answerEngine(
+  on: On,
+  { environment = {}, failingCommand, hasRex = true, canFill = true, storedPrompts = {} }: EngineSetup = {},
+) {
+  const promptsByKey = new Map<string, unknown>(Object.entries(storedPrompts))
   const steps: string[] = []
   const toasts: string[] = []
   const rexCalls: (readonly string[])[] = []
@@ -32,10 +43,18 @@ function answerEngine(on: On, { environment = {}, failingCommand, canFill = true
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.cwd', () => ({ value: '/work/current' }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
-  on('env.get', (_, e) => ({ value: variables.get(e.name) }))
-  on('env.set', (_, e) => {
-    if (e.value === undefined) variables.delete(e.name)
-    return { value: {} }
+  on('env.get', (_, e) => ({ value: environment[e.name] }))
+
+  on('fs.exists', (_, e) => ({ value: FOLDERS.includes(e.path) }))
+  on('fs.stat', () => ({ value: { kind: 'dir', size: 0, mtimeMs: 0, isLink: false } }))
+  on('store.get', (_, e) => ({ value: promptsByKey.get(e.key) }))
+  on('store.set', (_, e) => {
+    promptsByKey.set(e.key, e.value)
+    return { value: undefined }
+  })
+  on('store.delete', (_, e) => {
+    promptsByKey.delete(e.key)
+    return { value: undefined }
   })
 
   on('command.run', (_, e) => {
@@ -51,13 +70,15 @@ function answerEngine(on: On, { environment = {}, failingCommand, canFill = true
     return { value: undefined }
   })
   on('process.run', (_, e) => {
+    if (!hasRex) return { deny: 'spawn rex ENOENT' }
+
     rexCalls.push(e.argv)
     const hasFailed = e.argv.includes(failingCommand ?? '')
     const stderr = hasFailed ? 'no server' : ''
     return { value: { exitCode: hasFailed ? 1 : 0, stdout: '', stderr, isStdoutTruncated: false, isStderrTruncated: false } }
   })
 
-  return { variables, steps, toasts, rexCalls }
+  return { promptsByKey, steps, toasts, rexCalls }
 }
 
 async function finishTurn($: Engine, answer: string, agentId?: string): Promise<void> {
@@ -116,6 +137,16 @@ for (const { window, maxRows, bodyColumns, effects } of WINDOWS) {
   })
 }
 
+test('the buttons are away while Claude works', async ($, on) => {
+  answerEngine(on, { environment: IN_REX })
+  await finishTurn($, HANDOFF_ANSWER)
+
+  const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, isWorking: true } })
+
+  expect(await band.findAll({ type: 'Button' })).toEqual([])
+  await band.unmount()
+})
+
 test('a handoff written by a subagent shows no buttons', async ($, on) => {
   answerEngine(on, { environment: IN_REX })
 
@@ -142,37 +173,50 @@ test('Continue here clears the chat, then pastes the prompt', async ($, on) => {
   expect(await buttonLabels($)).toEqual([])
 })
 
-test('a prompt that could not be pasted is reported', async ($, on) => {
+test('a prompt that could not be pasted is reported and its buttons come back', async ($, on) => {
   const { toasts } = answerEngine(on, { canFill: false })
   await finishTurn($, HANDOFF_ANSWER)
 
   await press($, 'continue-here')
 
   expect(toasts).toEqual([expect.stringMatching(/Could not paste the handoff prompt/)])
+  expect(await buttonLabels($)).toEqual(['Continue here', 'Not now'])
 })
 
 test('Continue in new tab opens a tab in the handoff folder, then closes this one', async ($, on) => {
-  const { rexCalls } = answerEngine(on, { environment: IN_REX })
+  const { promptsByKey, rexCalls } = answerEngine(on, { environment: IN_REX })
   await finishTurn($, HANDOFF_ANSWER)
 
   await press($, 'continue-in-new-tab')
 
+  const [handoffKey] = promptsByKey.keys()
+  const keyForNewTab = `AGENT_READY_DOCS_HANDOFF_KEY=${handoffKey}`
+  expect([...promptsByKey.values()]).toEqual([PROMPT])
   expect(rexCalls).toEqual([
-    ['rex', 'run', '--interactive', '--cwd', '/work/orders', '--env', `HANDOFF_PROMPT=${PROMPT}`, '--', 'claude'],
+    ['rex', 'run', '--interactive', '--cwd', '/work/orders', '--env', keyForNewTab, '--', 'claude'],
     ['rex', 'block', 'close', 'block:old'],
   ])
 })
 
-test('a new tab that does not open leaves this session and its buttons', async ($, on) => {
-  const { rexCalls, toasts } = answerEngine(on, { environment: IN_REX, failingCommand: 'run' })
-  await finishTurn($, HANDOFF_ANSWER)
+const FAILED_TABS: { cause: string; setup: EngineSetup; folder: string; reason: RegExp }[] = [
+  { cause: 'Rex refuses', setup: { failingCommand: 'run' }, folder: '/work/orders', reason: /this chat stays open.*no server/ },
+  { cause: 'Rex cannot start', setup: { hasRex: false }, folder: '/work/orders', reason: /this chat stays open.*ENOENT/ },
+  { cause: 'the folder is gone', setup: {}, folder: '/work/removed', reason: /There is no folder \/work\/removed/ },
+]
 
-  await press($, 'continue-in-new-tab')
+for (const { cause, setup, folder, reason } of FAILED_TABS) {
+  test(`this session and its buttons stay when ${cause}`, async ($, on) => {
+    const { promptsByKey, rexCalls, toasts } = answerEngine(on, { environment: IN_REX, ...setup })
+    await finishTurn($, HANDOFF_ANSWER.replace('/work/orders', folder))
 
-  expect(rexCalls.length).toBe(1)
-  expect(toasts).toEqual([expect.stringMatching(/this chat stays open. no server/)])
-  expect(await buttonLabels($)).toEqual(['Continue here', 'Continue in new tab', 'Not now'])
-})
+    await press($, 'continue-in-new-tab')
+
+    expect(rexCalls.filter(([, command]) => command === 'block')).toEqual([])
+    expect(toasts).toEqual([expect.stringMatching(reason)])
+    expect([...promptsByKey]).toEqual([])
+    expect(await buttonLabels($)).toEqual(['Continue here', 'Continue in new tab', 'Not now'])
+  })
+}
 
 test('a tab that does not close is reported', async ($, on) => {
   const { toasts } = answerEngine(on, { environment: IN_REX, failingCommand: 'block' })
@@ -193,12 +237,24 @@ test('Not now hides the buttons and pastes nothing', async ($, on) => {
   expect(await buttonLabels($)).toEqual([])
 })
 
+const NEW_TAB: EngineSetup = {
+  environment: { AGENT_READY_DOCS_HANDOFF_KEY: 'key-1' },
+  storedPrompts: { 'key-1': PROMPT },
+}
+
 test('a new session pastes the prompt it was given, once', async ($, on) => {
-  const { steps, variables } = answerEngine(on, { environment: { HANDOFF_PROMPT: PROMPT } })
+  const { steps } = answerEngine(on, NEW_TAB)
 
   await $.session.start({ cwd: '/work/orders', surface: 'terminal', isInteractive: true })
   await $.session.start({ cwd: '/work/orders', surface: 'terminal', isInteractive: true })
 
   expect(steps).toEqual([`fill ${PROMPT}`])
-  expect(variables.has('HANDOFF_PROMPT')).toBe(false)
+})
+
+test('a new session that cannot take the prompt yet offers it with the buttons', async ($, on) => {
+  answerEngine(on, { ...NEW_TAB, canFill: false })
+
+  await $.session.start({ cwd: '/work/orders', surface: 'terminal', isInteractive: true })
+
+  expect(await buttonLabels($)).toEqual(['Continue here', 'Not now'])
 })
