@@ -152,7 +152,7 @@ function namesInParameterList(inner: string): DeclaredName[] {
 function isParameterList(code: string, openOffset: number, closeOffset: number): boolean {
   const lineStart = code.lastIndexOf('\n', openOffset) + 1;
   const textBefore = code.slice(lineStart, openOffset);
-  const textAfter = code.slice(closeOffset + 1, closeOffset + 200);
+  const textAfter = code.slice(closeOffset + 1);
 
   if (FUNCTION_HEAD.test(textBefore)) return true;
   if (ARROW_AFTER_PARAMETERS.test(textAfter)) return true;
