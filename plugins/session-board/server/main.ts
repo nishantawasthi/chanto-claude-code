@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join } from 'node:path'
@@ -65,28 +65,33 @@ function sendBoardIdentity(response: ServerResponse) {
   response.end(JSON.stringify({ version: pluginVersion, processId: process.pid }))
 }
 
-async function isFile(filePath: string): Promise<boolean> {
-  return stat(filePath).then(fileStats => fileStats.isFile(), () => false)
+function sendText(response: ServerResponse, status: number, text: string) {
+  response.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' })
+  response.end(text)
 }
 
+const isNoSuchFile = (error: unknown) => ['ENOENT', 'ENOTDIR', 'EISDIR'].some(code => hasErrorCode(error, code))
+
 async function serveDistFile(pathname: string, response: ServerResponse) {
-  const requestedPath = join(distFolder, pathname)
-  const filePath = requestedPath.startsWith(distFolder) && (await isFile(requestedPath)) ? requestedPath : join(distFolder, 'index.html')
+  const isPage = pathname === '/'
+  const filePath = join(distFolder, isPage ? 'index.html' : pathname)
+  if (!filePath.startsWith(distFolder)) return sendText(response, 404, 'Not found.')
 
   try {
     const body = await readFile(filePath)
     response.writeHead(200, { 'Content-Type': CONTENT_TYPES[extname(filePath)] ?? 'application/octet-stream' })
     response.end(body)
-  } catch {
-    response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
-    response.end('The page is not built yet. Run pnpm run build.')
+  } catch (error) {
+    if (isNoSuchFile(error)) return sendText(response, 404, isPage ? 'The page is not built yet. Run pnpm run build.' : 'Not found.')
+
+    console.error(`Reading ${filePath} failed:`, error)
+    sendText(response, 500, 'Reading the page failed.')
   }
 }
 
 const server = createServer((request, response) => {
   if (!isAllowedHost(request.headers.host, listeningPort())) {
-    response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
-    response.end('Forbidden host.')
+    sendText(response, 403, 'Forbidden host.')
     return
   }
 
