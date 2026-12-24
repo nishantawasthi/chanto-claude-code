@@ -4,7 +4,7 @@ import type { EngineInterface, Hook, On, Register, SessionState, Timer } from 'c
 import { formatBand } from '../band/band-layout'
 import { sessionsNeedingYou, type NeedsYouSession } from '../band/needs-you'
 import { deleteGoneEntries, deleteSessionEntry, readSessionEntries, writeSessionEntry } from '../progress/progress-files'
-import { PROGRESS_SECTION_ID, PROGRESS_TOOL_NAME, progressPromptSection } from '../progress/progress-prompt'
+import { PROGRESS_SECTION_ID, PROGRESS_TOOL_NAME, progressPromptSection, WHEN_TO_CALL_PROGRESS } from '../progress/progress-prompt'
 import {
   addRunningAgent,
   applyProgressUpdate,
@@ -41,8 +41,7 @@ const CONVERSATION_REPLACED_REASONS: ReadonlySet<string> = new Set(['clear', 're
 
 const PROGRESS_TOOL = {
   name: 'progress',
-  description:
-    "Shows this session's task and its steps to the user. Call it once when the plan forms, then each time a step changes, and send the whole list each time.",
+  description: `Shows this session's task and its steps to the user. Call it ${WHEN_TO_CALL_PROGRESS}.`,
   isDeferred: false,
   inputSchema: {
     type: 'object',
@@ -141,11 +140,6 @@ async function saveNextConversation($: EngineInterface, endedSessionId: string):
   }
 }
 
-function startHeartbeat($: EngineInterface): void {
-  heartbeat?.cancel()
-  heartbeat = $.clock.every(HEARTBEAT_MS, () => void saveHeartbeat($))
-}
-
 async function refreshNeedsYou($: EngineInterface): Promise<void> {
   const ownSessionId = (await read($, sessionEntry))?.sessionId
   const needing = sessionsNeedingYou(await readSessionEntries($), ownSessionId, await $.clock.now())
@@ -164,7 +158,16 @@ async function refreshNeedsYouOrLog($: EngineInterface, startedSessionId: string
   )
 }
 
-// A /clear keeps this timer, so later failures are logged under the id of the conversation that started it.
+async function saveHeartbeatOrLog($: EngineInterface, startedSessionId: string): Promise<void> {
+  await saveHeartbeat($).catch((error: unknown) => logFailure($, 'save the heartbeat', startedSessionId, error))
+}
+
+// A /clear keeps both timers, so later failures are logged under the id of the conversation that started them.
+function startHeartbeat($: EngineInterface, startedSessionId: string): void {
+  heartbeat?.cancel()
+  heartbeat = $.clock.every(HEARTBEAT_MS, () => void saveHeartbeatOrLog($, startedSessionId))
+}
+
 function startNeedsYouRefresh($: EngineInterface, startedSessionId: string): void {
   needsYouRefresh?.cancel()
   needsYouRefresh = $.clock.every(NEEDS_YOU_REFRESH_MS, () => void refreshNeedsYouOrLog($, startedSessionId))
@@ -180,7 +183,7 @@ const startSession: Hook<'session.start'> = async ($, e, next) => {
   endedSessionIds.delete(sessionId)
   const isWaiting = (await $.session.info()).state?.status === 'waiting'
   await saveEntry($, ({ waitingOn, ...entry }) => (isWaiting && waitingOn !== undefined ? { ...entry, waitingOn } : entry))
-  startHeartbeat($)
+  startHeartbeat($, sessionId)
   startNeedsYouRefresh($, sessionId)
 
   const started = await next(e)
@@ -257,9 +260,10 @@ function registerPromptSection(on: On): void {
   on('prompt.compose', async ($, e, next) => {
     const composed = await next(e)
     const isTeammatePrompt = e.traits.includes('teammate')
+    const isBandDrawn = e.surfaces.length > 0
     const hasProgressSection = composed.sections.some(section => section.id === PROGRESS_SECTION_ID)
     const progressSection = progressPromptSection(e.tools)
-    if (isTeammatePrompt || hasProgressSection || progressSection === undefined) return composed
+    if (isTeammatePrompt || !isBandDrawn || hasProgressSection || progressSection === undefined) return composed
 
     return { sections: [...composed.sections, progressSection] }
   })

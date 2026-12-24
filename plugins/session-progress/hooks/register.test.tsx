@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
-import type { On, PromptComposeTrait } from 'claude-code'
+import type { On, PromptComposeInput } from 'claude-code'
 
 const START_MS = 1_800_000_000_000
 const HEARTBEAT_MS = 30_000
@@ -71,6 +71,16 @@ function oneShotGate(): OneShotGate {
   return { holdNext, pass }
 }
 
+function collectDebugLines(on: On): string[] {
+  const debugLines: string[] = []
+  on('ui.log', (_, e) => {
+    debugLines.push(`${e.to}: ${e.text}`)
+    return { value: undefined }
+  })
+
+  return debugLines
+}
+
 function answerEngine(on: On, environment: Record<string, string> = {}): AnsweredEngine {
   const files = new Map<string, string>()
   const terminal = { windowName: 'orders', cwd: '/work/orders' }
@@ -113,6 +123,7 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
   on('fs.rename', (_, e) => {
     const text = files.get(posixKey(e.from))
     if (text === undefined) return { deny: `rename ${e.from} failed: ENOENT` }
+    if (lockedFiles.has(posixKey(e.to))) return { deny: `rename ${e.to} failed: EBUSY` }
 
     files.set(posixKey(e.to), text)
     files.delete(posixKey(e.from))
@@ -357,18 +368,19 @@ test('the progress tool tells the model when to call it and what to send', async
   await startSession($)
 
   expect(toolDescriptions).toEqual([
-    "Shows this session's task and its steps to the user. Call it once when the plan forms, then each time a step changes, and send the whole list each time.",
+    "Shows this session's task and its steps to the user. Call it once the plan of a task with steps forms, then each time a step changes state, and send the task and the whole list of steps each time.",
   ])
 })
 
-async function composeFor($: Engine, offeredTools: string[], traits: PromptComposeTrait[] = []) {
+async function composeFor($: Engine, offeredTools: string[], request: Partial<PromptComposeInput> = {}) {
   return $.prompt.compose({
     model: 'claude-test',
     promptModel: 'claude-test',
     surfaces: ['terminal'],
     tools: offeredTools,
     outputStyle: null,
-    traits,
+    traits: [],
+    ...request,
   })
 }
 
@@ -400,13 +412,20 @@ test('a session offered both scripts and the progress tool is told the script fo
   expect(await progressSectionText($, ['REPL', PROGRESS_TOOL])).toContain('from a script')
 })
 
-test("a teammate's prompt gets no progress section", async ($, on) => {
-  answerEngine(on)
+const REQUESTS_WITHOUT_A_BAND: Record<string, Partial<PromptComposeInput>> = {
+  "a teammate's prompt": { traits: ['teammate'] },
+  'a run that draws nowhere, such as claude -p,': { surfaces: [], traits: ['print'] },
+}
 
-  const { sections } = await composeFor($, ['REPL'], ['teammate'])
+for (const [requestName, request] of Object.entries(REQUESTS_WITHOUT_A_BAND)) {
+  test(`${requestName} gets no progress section`, async ($, on) => {
+    answerEngine(on)
 
-  expect(sections.map(section => section.id)).toEqual(['intro'])
-})
+    const { sections } = await composeFor($, ['REPL'], request)
+
+    expect(sections.map(section => section.id)).toEqual(['intro'])
+  })
+}
 
 test('a session offered the progress tool directly is told to call it by name', async ($, on) => {
   answerEngine(on)
@@ -454,13 +473,9 @@ test('a session in a Windows folder is named after that folder', async ($, on) =
 test('a gone session file that cannot be deleted is logged with the session id', async ($, on) => {
   const { files, clock, lockedFiles } = answerEngine(on)
   const crashedFile = `${PROGRESS_FOLDER}/crashed.json`
-  const debugLines: string[] = []
+  const debugLines = collectDebugLines(on)
   files.set(crashedFile, JSON.stringify({ sessionId: 'crashed', heartbeatAtMs: START_MS - 11 * 60_000 }))
   lockedFiles.add(crashedFile)
-  on('ui.log', (_, e) => {
-    debugLines.push(`${e.to}: ${e.text}`)
-    return { value: undefined }
-  })
 
   await startSession($)
   await clock.advance(1)
@@ -469,6 +484,19 @@ test('a gone session file that cannot be deleted is logged with the session id',
     expect.stringMatching(/^debug: session-progress could not delete the files of gone sessions for session session-1: .*crashed\.json failed: EBUSY$/),
   ])
   expect(files.has(crashedFile)).toBe(true)
+})
+
+test('a heartbeat that cannot be saved is logged with the session id', async ($, on) => {
+  const { clock, lockedFiles } = answerEngine(on)
+  const debugLines = collectDebugLines(on)
+  await startSession($)
+  lockedFiles.add(PROGRESS_FILE)
+
+  await clock.advance(HEARTBEAT_MS)
+
+  expect(debugLines).toEqual([
+    expect.stringMatching(/^debug: session-progress could not save the heartbeat for session session-1: .*session-1\.json failed: EBUSY$/),
+  ])
 })
 
 test('ending the session removes its progress file', async ($, on) => {
