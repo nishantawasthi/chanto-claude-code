@@ -41,6 +41,15 @@ test('a file the build does not have is not found, never the page in its place',
   }
 })
 
+test('an address that cannot be read is refused, and the board keeps answering', async () => {
+  const refused = await fetch(`${address}//`)
+  await refused.text()
+  const page = await fetch(address)
+  await page.text()
+
+  assert.deepEqual([refused.status, page.status], [400, 200])
+})
+
 test('a server that finds its port taken says so and ends without an error code', async () => {
   const { stderr } = await runFile(process.execPath, [SERVER_PATH], { env: { ...process.env, BOARD_PORT: String(port) } })
 

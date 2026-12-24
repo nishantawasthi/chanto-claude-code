@@ -12,8 +12,6 @@
   import { showAlertsOnTab } from './browser/tab-identity.ts'
 
   const LOWER_GROUPS: SessionGroup[] = ['idle', 'done', 'stale']
-  // The mod writes without a rename, so one read can miss a half written file; the next reread, 5 seconds on, finds it again.
-  const GONE_AFTER_MS = 6_000
 
   let activeFilter = $state<Filter>('all')
 
@@ -35,11 +33,7 @@
 
   $effect(() => {
     const isGoneFromFeed = detailSession !== undefined && liveDetailSession === undefined && board.connection === 'live'
-    if (!isGoneFromFeed) return
-
-    const goneSession = detailSession
-    const goneTimer = setTimeout(() => closeGoneDetail(goneSession), GONE_AFTER_MS)
-    return () => clearTimeout(goneTimer)
+    if (isGoneFromFeed) closeGoneDetail(detailSession)
   })
 
   $effect(() => {

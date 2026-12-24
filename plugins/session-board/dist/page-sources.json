@@ -2,7 +2,7 @@
   "shared/board-session.ts": "177251d6dff73c899256b9cd40445119b73bbd4e1bfa3a4171376c55c50ea3d9",
   "web/index.html": "fe2af249feefdee1f60e36e904462862442650ce81b092c50bffd4cdb69e86fd",
   "web/package.json": "0b07b93005a8bcf3ce7b7eced28492bdde4d18baf7c710f57ccac94051709ac3",
-  "web/src/App.svelte": "2e2c243dfecaa02d12443ed0060a31d20a869ee7685140d636cb6549ff1ae9ca",
+  "web/src/App.svelte": "a4894bc2b058aba66832859cdbcdc7e73ddb7c539233f074de793659e02b4dab",
   "web/src/board.css": "10d20a365c26086fcd6afef722bcf1fc0fc9757fd08ed60c24d1f9e9a6dcd054",
   "web/src/browser/motion.ts": "58c951e822c1ce51fb7b0e45309619c7695d2b73abecc25337e223334fc55a53",
   "web/src/browser/tab-identity.ts": "34df48d5aa0f45881b02b873a650702ae2900ed9a7c0246ad9120e8a92dc76f1",

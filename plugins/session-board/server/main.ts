@@ -94,9 +94,10 @@ const server = createServer((request, response) => {
     return
   }
 
-  const { pathname } = new URL(request.url ?? '/', `http://${BOARD_HOST}`)
+  const pathname = URL.parse(request.url ?? '/', `http://${BOARD_HOST}`)?.pathname
 
-  if (pathname === '/events') streamBoardEvents(request, response)
+  if (pathname === undefined) sendText(response, 400, 'Bad address.')
+  else if (pathname === '/events') streamBoardEvents(request, response)
   else if (pathname === BOARD_IDENTITY_PATH) sendBoardIdentity(response)
   else void serveDistFile(pathname, response)
 })
