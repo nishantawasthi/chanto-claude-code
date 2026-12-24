@@ -277,7 +277,7 @@ Claude reports its task and steps with the `progress` tool, and they show above 
 
 ## session-board
 
-A page at http://127.0.0.1:4790 with every running session. It reads the files that `session-progress` writes, so it shows nothing without that plugin.
+A page at http://127.0.0.1:4790 with every running session. Sessions blocked on you come first, then the ones waiting for your next message. An agent that finished, failed or was stopped stays on its session's timeline for 15 minutes. The page reads the files that `session-progress` writes, so it shows nothing without that plugin.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-session-board-dark.svg">
@@ -286,7 +286,7 @@ A page at http://127.0.0.1:4790 with every running session. It reads the files t
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/board-dark.svg">
-  <img alt="The board page with four sessions. invoice-export moves through its steps with a coder agent. refund-rules waits for an answer, gets it and starts working. search-page finishes its review and moves to Done, beside docs-cleanup, which is already done." src="assets/board-light.svg" width="880">
+  <img alt="The board page with four sessions. invoice-export moves through its steps with a coder agent. refund-rules has waited 4 minutes for an answer, gets it and starts working. search-page finishes its review and moves to Done, beside docs-cleanup, which is already done." src="assets/board-light.svg" width="880">
 </picture>
 
 <details>
@@ -294,7 +294,7 @@ A page at http://127.0.0.1:4790 with every running session. It reads the files t
 
 <br>
 
-![The board with four sessions: one working with a coder agent, one waiting for an answer to a question, one in review and one done.](assets/session-board.png)
+![The board with five sessions: one blocked on a question for 4 minutes, one under Your turn, one working with a coder agent and a researcher agent that is done, one in review and one done.](assets/session-board.png)
 
 </details>
 
