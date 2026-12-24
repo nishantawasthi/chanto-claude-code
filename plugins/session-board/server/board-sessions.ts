@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { type BoardSession, HIDDEN_AFTER_MS, type SessionEntry, type SessionGroup, STALE_AFTER_MS, STEP_STATES } from '../shared/board-session.ts'
-import { hasErrorCode } from '../shared/error-details.ts'
+import { errorMessageOf, hasErrorCode } from '../shared/error-details.ts'
 
 export { HIDDEN_AFTER_MS, STALE_AFTER_MS }
 
@@ -23,7 +23,7 @@ export function groupOf(entry: SessionEntry, nowMs: number): SessionGroup {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
 function isProgressStep(step: unknown): boolean {
-  return isRecord(step) && typeof step.title === 'string' && STEP_STATES.includes(step.state as never)
+  return isRecord(step) && typeof step.title === 'string' && STEP_STATES.some(state => state === step.state)
 }
 
 function isRunningAgent(agent: unknown): boolean {
@@ -34,23 +34,42 @@ function isSessionWait(wait: unknown): boolean {
   return isRecord(wait) && (wait.kind === 'permission' || wait.kind === 'question') && typeof wait.sinceMs === 'number'
 }
 
+const isAbsentOr = (type: 'string' | 'number', field: unknown) => field === undefined || typeof field === type
+
 function isSessionEntry(parsed: unknown): parsed is SessionEntry {
   if (!isRecord(parsed)) return false
 
-  const { sessionId, heartbeatAtMs, steps, agents, blockedSinceMs, waitingOn } = parsed
+  const { sessionId, sessionName, isBusy, heartbeatAtMs, steps, agents, waitingOn } = parsed
+  const hasIdentity = typeof sessionId === 'string' && typeof sessionName === 'string'
+  const hasLiveness = typeof isBusy === 'boolean' && typeof heartbeatAtMs === 'number'
   const hasSteps = Array.isArray(steps) && steps.every(isProgressStep)
   const hasAgents = Array.isArray(agents) && agents.every(isRunningAgent)
-  const hasKnownWaits = (blockedSinceMs === undefined || typeof blockedSinceMs === 'number') && (waitingOn === undefined || isSessionWait(waitingOn))
+  const hasKnownWait = waitingOn === undefined || isSessionWait(waitingOn)
+  const hasOptionalTexts = [parsed.task, parsed.tmuxTarget, parsed.rexBlock].every(field => isAbsentOr('string', field))
+  const hasOptionalTimes = [parsed.finishedAtMs, parsed.blockedSinceMs].every(field => isAbsentOr('number', field))
 
-  return typeof sessionId === 'string' && typeof heartbeatAtMs === 'number' && hasSteps && hasAgents && hasKnownWaits
+  return hasIdentity && hasLiveness && hasSteps && hasAgents && hasKnownWait && hasOptionalTexts && hasOptionalTimes
+}
+
+const loggedSkipPaths = new Set<string>()
+
+function logFirstSkip(filePath: string, reason: string) {
+  if (!loggedSkipPaths.has(filePath)) console.error(`Left ${filePath} off the board: ${reason}`)
+  loggedSkipPaths.add(filePath)
 }
 
 // Older session-progress versions write in place, so a half written file can still appear: it is skipped and read again next time.
 async function readSessionEntry(filePath: string): Promise<SessionEntry | undefined> {
   try {
     const parsed: unknown = JSON.parse(await readFile(filePath, 'utf8'))
-    return isSessionEntry(parsed) ? parsed : undefined
-  } catch {
+    if (!isSessionEntry(parsed)) throw new Error('it does not have the shape of a session entry')
+
+    loggedSkipPaths.delete(filePath)
+    return parsed
+  } catch (error) {
+    const isHalfWrittenOrGone = error instanceof SyntaxError || hasErrorCode(error, 'ENOENT')
+    if (!isHalfWrittenOrGone) logFirstSkip(filePath, errorMessageOf(error))
+
     return undefined
   }
 }

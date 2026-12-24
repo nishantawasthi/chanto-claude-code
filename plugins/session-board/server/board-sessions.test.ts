@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { after, before, describe, test } from 'node:test'
+import { after, before, beforeEach, describe, mock, test } from 'node:test'
 
 import type { SessionEntry } from '../shared/board-session.ts'
 import { groupOf, HIDDEN_AFTER_MS, readBoardSessions, STALE_AFTER_MS } from './board-sessions.ts'
@@ -64,7 +64,11 @@ describe('groupOf', () => {
 })
 
 describe('readBoardSessions', () => {
+  const loggedErrors = mock.method(console, 'error', () => {})
   let folder = ''
+
+  beforeEach(() => loggedErrors.mock.resetCalls())
+  after(() => loggedErrors.mock.restore())
 
   before(async () => {
     folder = await mkdtemp(join(tmpdir(), 'session-board-'))
@@ -111,6 +115,35 @@ describe('readBoardSessions', () => {
   test('a step, an agent or a wait that is not shaped like one skips the whole file', async () => {
     const sessionIds = (await readBoardSessions(folder, NOW_MS)).map(session => session.sessionId)
     for (const skippedId of ['null-step', 'unknown-state', 'untitled-step', 'null-agent', 'unknown-wait']) assert.ok(!sessionIds.includes(skippedId), skippedId)
+  })
+
+  test('an entry with no session name or busy flag, or with a task or finish time of another type, is skipped', async () => {
+    const wrongFields = { 'no-name': { sessionName: undefined }, 'no-busy-flag': { isBusy: undefined }, 'number-task': { task: 7 }, 'text-finish': { finishedAtMs: 'noon' } }
+    const wrongFolder = await mkdtemp(join(tmpdir(), 'session-board-wrong-'))
+    for (const [sessionId, fields] of Object.entries(wrongFields)) {
+      await writeFile(join(wrongFolder, `${sessionId}.json`), JSON.stringify({ ...sessionEntry({ sessionId }), ...fields }))
+    }
+
+    const sessions = await readBoardSessions(wrongFolder, NOW_MS)
+    await rm(wrongFolder, { recursive: true, force: true })
+
+    assert.deepEqual(sessions, [])
+  })
+
+  test('a file that is not an entry or cannot be read is logged once, and a half written one is not', async () => {
+    const skippedFolder = await mkdtemp(join(tmpdir(), 'session-board-skipped-'))
+    await writeFile(join(skippedFolder, 'half-written.json'), '{"sessionId": "half')
+    await writeFile(join(skippedFolder, 'other-shape.json'), '{}')
+    await mkdir(join(skippedFolder, 'unreadable.json'))
+
+    await readBoardSessions(skippedFolder, NOW_MS)
+    await readBoardSessions(skippedFolder, NOW_MS)
+    await rm(skippedFolder, { recursive: true, force: true })
+
+    const loggedLines = loggedErrors.mock.calls.map(({ arguments: [line] }) => String(line)).sort()
+    assert.equal(loggedLines.length, 2)
+    assert.match(loggedLines[0], /other-shape\.json/)
+    assert.match(loggedLines[1], /unreadable\.json/)
   })
 
   test('a missing folder reads as no sessions', async () => {
