@@ -103,6 +103,7 @@ function reviewBeforeStop(input: string): void {
   if (isReviewRequested || pendingLineCount < requiredLineCount || payload.stop_hook_active) {
     fs.unlinkSync(stateFile);
     removeStaleStateFiles();
+    if (rejectedSetting && !isReviewRequested) process.stdout.write(JSON.stringify({ systemMessage: rejectedSetting }));
     return;
   }
 

@@ -14,6 +14,9 @@ const longComments = [
   ['comments after a shebang', 'a.sh', '#!/bin/sh\n# Totals are in cents\n# and rounded down\necho 1', 2, 2],
   ['sql comments', 'a.sql', '-- Totals are in cents\n-- and rounded down\nSELECT 1;', 1, 2],
   ['ruby comments inside a method', 'a.rb', 'def total\n  # Totals are in cents\n  # and rounded down\n  1\nend', 2, 2],
+  ['two lines of text and a bug report', 'a.ts', '// Node drops the header\n// on a redirect\n// https://github.com/nodejs/node/issues/12\nrun();', 1, 3],
+  ['a fact and a pull request', 'a.ts', '// Node drops the header on a redirect\n// https://github.com/nodejs/node/pull/12\nrun();', 1, 2],
+  ['a fact and a path that only looks like a tracker', 'a.ts', '// Totals are in cents\n// example.com/b/1\nrun();', 1, 2],
 ] as const;
 
 for (const [shape, filePath, content, line, textLineCount] of longComments) {
@@ -47,6 +50,7 @@ const allowedComments = [
   ['licence notice', 'a.ts', '// Copyright 2026 Example Corp.\n// Licensed under the MIT licence.\nexport {};'],
   ['tool directive with its reason', 'a.ts', '// eslint-disable-next-line no-console\n// the CLI prints its report\nconsole.log(report);'],
   ['fact with a link to its bug report', 'a.ts', '// Node drops the header on a redirect,\n// https://github.com/nodejs/node/issues/12\nredirect();'],
+  ['fact and bug report in a block comment', 'a.ts', '/*\n * Node drops the header on a redirect,\n * https://github.com/nodejs/node/issues/12\n */\nredirect();'],
   ['workaround with its upstream link', 'a.ts', '// Safari 17 drops Set-Cookie on a 302\n// https://bugs.webkit.org/show_bug.cgi?id=12345\nredirect();'],
   ['heredoc body in a shell script', 'a.sh', "cat <<EOF\n# Title\n# Second heading\nEOF"],
   ['quoted heredoc body', 'a.sh', "cat <<'EOF' > README.md\n# Title\n# Second heading\nEOF"],

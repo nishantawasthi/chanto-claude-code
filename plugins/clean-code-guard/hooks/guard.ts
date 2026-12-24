@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Always exits 0, so a guard bug never blocks work. CLEAN_CODE_GUARD=off skips it, =comments runs comment checks only.
 
-import fs from 'fs';
 import path from 'path';
 import { commentMarkerFor, docstringStyleFor, isTestFile } from '../checks/source-text.ts';
 import { checksWalls, checksNames, editedPathOf, newContentOf, readExisting, readSourceFile } from './hook-input.ts';

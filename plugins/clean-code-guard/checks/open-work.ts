@@ -3,8 +3,9 @@ import { normalizeCommentText } from './source-text.ts';
 
 const MARKER = 'TODO|FIXME|HACK|XXX';
 const DOMAIN_NOUN = '(?:items?|lists?|apps?|rows?|records?|tables?|markers?|comments?|columns?|attempts?|state|status)\\b';
+const MARKER_NOUN = '(?:markers?|comments?)\\b';
 const MARKER_WORD_AT_START = new RegExp(`^@?(?:${MARKER.toLowerCase()})\\b(?!-[a-z])(?!\\s+${DOMAIN_NOUN})`);
-const MARKER_WITH_COLON_OR_OWNER = new RegExp(`\\b(?:${MARKER})(?:\\(\\w|:(?!\\s*(?:,|and\\b|or\\b|${DOMAIN_NOUN})))`);
+const MARKER_WITH_COLON_OR_OWNER = new RegExp(`\\b(?:${MARKER})(?:\\(\\w|:(?!\\s*(?:,|and\\b|or\\b|${MARKER_NOUN})))`);
 const MARKER_AFTER_PUNCTUATION = new RegExp(`[,.;]\\s+(?:${MARKER})\\b(?!\\s*(?:,|\\(|or\\b|and\\b))|\\s--\\s+(?:${MARKER})\\b(?!\\s+${DOMAIN_NOUN})`);
 const MARKER_AFTER_DIRECTIVE = new RegExp(`\\b(?:noqa|nolint|nosec|type:\\s*ignore|ts-ignore|ts-expect-error|eslint-[\\w-]+|pragma)\\b.*\\b(?:${MARKER})\\b(?!\\s+${DOMAIN_NOUN})`);
 const OPEN_WORK_LABEL = /^(to[- ]do|fix)\s*:|^(tbd|wip)\s*([:.,!(-]|$)/;

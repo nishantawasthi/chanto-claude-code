@@ -31,7 +31,7 @@ function sessionTotalsOf(sessionId: string, capEntries: CapEntry[]): SessionTota
   };
 }
 
-/** Counts the session again from the log each time, so a count that two hooks wrote at once is right again at the next cap. */
+/** Counts the session again from the log each time, so a count two hooks wrote at once is right again at the next cap, and entries pruned from the log leave the totals. */
 export function writeSessionTotals(totalsFolder: string, sessionId: string, capEntries: CapEntry[]): void {
   const totalsPath = path.join(totalsFolder, `${sessionId}${TOTALS_FILE_SUFFIX}`);
   const writingPath = path.join(totalsFolder, `${sessionId}.${process.pid}${WRITING_FILE_SUFFIX}`);

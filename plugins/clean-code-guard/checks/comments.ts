@@ -1,7 +1,7 @@
 import { commentNotesOf, noteTextAt } from './comment-blocks.ts';
 import { openWorkRuleOf } from './open-work.ts';
 import { blankStringLiterals, normalizeCommentText } from './source-text.ts';
-import { citesUpstreamBug } from './upstream-workaround.ts';
+import { isLinkedUpstreamWorkaround } from './upstream-workaround.ts';
 import type { CommentMarker } from './source-text.ts';
 
 type SlopHit = { line: number, text: string, rule: string };
@@ -121,7 +121,7 @@ function commentTextsOf(line: string, marker: CommentMarker): string[] {
 
 /** The note is the whole comment the line belongs to, because a workaround may name its bug on one line and link to it on the next. */
 function isAllowed(commentText: string, line: string, noteText: string): boolean {
-  return ALLOW.some(pattern => pattern.test(commentText) || pattern.test(line)) || citesUpstreamBug(noteText);
+  return ALLOW.some(pattern => pattern.test(commentText) || pattern.test(line)) || isLinkedUpstreamWorkaround(noteText);
 }
 
 function identifierTokens(codeLine: string): Set<string> {

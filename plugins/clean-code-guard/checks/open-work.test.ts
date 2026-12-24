@@ -23,6 +23,7 @@ const DENIED_COMMENTS: [rule: string, marker: CommentMarker, content: string][] 
   ['todo in code', '//', '// FIX: x'],
   ['todo in code', '//', '// Hack around the login redirect'],
   ['todo in code', '//', '// TODO: markers need a colour'],
+  ['todo in code', '//', 'f(); // also TODO: list the edge cases'],
   ['todo in code', '//', '// eslint-disable-next-line no-console -- the TODO status is wrong, TODO remove'],
   ['excuses a shortcut', '//', '// BUG: x'],
   ['excuses a shortcut', '//', '// a hack to pass the demo'],

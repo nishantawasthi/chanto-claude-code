@@ -616,6 +616,8 @@ assert.ok(JSON.parse(oversizedRun.stdout).systemMessage.includes('did not check 
 const specLinkReason = write('a.ts', '// fetch the user, see https://example.com/spec\nconst user = await fetchUser(id)');
 assert.ok(specLinkReason?.includes('L1 (narration)'), `a link does not excuse a comment that narrates the code: ${specLinkReason}`);
 
+assertDenied('narration above a bug report link', 'a.ts', '// fetch the user\n// https://github.com/nodejs/node/issues/12\nconst user = await fetchUser(id)', 'L1 (narration)');
+
 const commentScanTarget = path.join(scratchDirectory, 'comment-scan-target.ts');
 fs.writeFileSync(commentScanTarget, '// Totals are in cents\n// and rounded down\nrun();\n');
 const commentScanRun = spawnSync('node', [guard, '--scan', commentScanTarget], { encoding: 'utf8' });

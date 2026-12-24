@@ -35,6 +35,11 @@ function stopAfter45Lines(reviewLines: string) {
 }
 
 assert.strictEqual(stopAfter45Lines('60'), null, 'a stop below the line count in the environment passes');
+runHook('track.ts', { session_id: 'short-write', hook_event_name: 'PostToolUse', tool_name: 'Write', tool_input: { file_path: '/repo/src/billing.ts', content: codeLines(5) } });
+const shortStop = stop({ session_id: 'short-write' }, { CLEAN_CODE_REVIEW_LINES: 'many' });
+assert.strictEqual(shortStop.decision, undefined, 'a stop after a short write is not blocked');
+assert.ok(shortStop.systemMessage.includes('many'), 'a stop that passes also names the line count it did not use');
+
 assert.strictEqual(stopAfter45Lines('45').systemMessage, undefined, 'a usable line count needs no message');
 for (const badLineCount of ['0', 'many', '2.5']) {
   const { decision, systemMessage } = stopAfter45Lines(badLineCount);
