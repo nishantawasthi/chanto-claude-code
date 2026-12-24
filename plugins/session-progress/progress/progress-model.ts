@@ -23,6 +23,7 @@ const SECOND_MS = 1_000
 const MINUTE_MS = SECONDS_PER_MINUTE * SECOND_MS
 const HOUR_MS = MINUTES_PER_HOUR * MINUTE_MS
 const ABANDONED_AGENT_AFTER_MS = 6 * HOUR_MS
+// The session board shows a finished agent for the same time.
 const FINISHED_AGENT_KEPT_MS = 15 * MINUTE_MS
 
 const ELLIPSIS = '…'

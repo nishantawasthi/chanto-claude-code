@@ -1,6 +1,7 @@
 import type { AgentOutcome, BoardSession, FinishedAgent } from '../../../shared/board-session.ts'
 
 const MINUTE_MS = 60_000
+// session-progress drops a finished agent from its file after the same time, so a longer one here shows nothing more.
 export const FINISHED_AGENT_SHOWN_MS = 15 * MINUTE_MS
 
 export const OUTCOME_ICONS: Record<AgentOutcome, string> = { completed: 's-done', failed: 's-failed', stopped: 's-stopped' }

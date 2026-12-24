@@ -39,7 +39,7 @@
   --frame-max: 1880px;
   --gutter: clamp(20px, 3vw, 56px);
   --col-gap: 16px;
-  --cols: minmax(180px, 280px) minmax(300px, 3.4fr) 140px 196px minmax(240px, 1.3fr) 76px;
+  --cols: minmax(180px, 280px) minmax(300px, 3.4fr) 140px 236px minmax(240px, 1.3fr) 76px;
   --cols-list: minmax(150px, 1fr) minmax(220px, 3fr) minmax(150px, 1.4fr) minmax(150px, 1.6fr);
   --pane-top: 132px;
   --ease-out: cubic-bezier(.2, .7, .2, 1);
