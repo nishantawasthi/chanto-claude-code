@@ -9,7 +9,7 @@
             "type": "command",
             "command": "node",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/doc-size.ts"
+              "${CLAUDE_PLUGIN_ROOT}/hooks/check-docs.ts"
             ],
             "timeout": 5
           }

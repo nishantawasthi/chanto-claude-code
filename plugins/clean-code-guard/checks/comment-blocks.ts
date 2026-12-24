@@ -1,20 +1,13 @@
-import { startsItsLine } from './docstrings.ts';
-import { commentRangesOf, lineNumberAt, tripleQuotedRangesOf } from './source-text.ts';
+import { commentRangesOf, lineNumberAt, startsItsLine, tripleQuotedRangesOf } from './source-text.ts';
 import type { CommentMarker, TextSpan } from './source-text.ts';
 
 type CommentBlock = { firstLine: number, lines: string[], isAloneOnItsLine: boolean };
+type CommentNote = { firstLine: number, lines: string[] };
 
-const DASH_LITERAL_OR_COMMENT = /'(?:''|\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|--[^\n]*/g;
 const SHEBANG = /^#!/;
 const HEREDOC_OPENER = /<<[-~]?[ \t]*(['"]?)([A-Za-z_]\w*)\1/g;
 const ONLY_JSX_BRACE_BEFORE = /^\s*\{?\s*$/;
 const ONLY_JSX_BRACE_AFTER = /^\s*\}?\s*$/;
-
-function dashCommentRangesOf(content: string): TextSpan[] {
-  return [...content.matchAll(DASH_LITERAL_OR_COMMENT)]
-    .filter(([text]) => text.startsWith('--'))
-    .map(match => ({ start: match.index, end: match.index + match[0].length }));
-}
 
 function heredocBodyRangesOf(content: string): TextSpan[] {
   const bodies: TextSpan[] = [];
@@ -28,8 +21,6 @@ function heredocBodyRangesOf(content: string): TextSpan[] {
 }
 
 function rangesOf(content: string, marker: CommentMarker): TextSpan[] {
-  if (marker === '--') return dashCommentRangesOf(content);
-
   const heredocBodies = marker === '#' ? heredocBodyRangesOf(content) : [];
   const isInHeredoc = (range: TextSpan) => heredocBodies.some(body => range.start >= body.start && range.start < body.end);
   return commentRangesOf(content, marker).filter(range => (range.start > 0 || !SHEBANG.test(content)) && !isInHeredoc(range));
@@ -62,6 +53,31 @@ function standaloneStringBlocksOf(content: string): CommentBlock[] {
     .map(range => blockOf(content, range));
 }
 
-export type { CommentBlock };
+function continuesNote(note: CommentNote, previousBlock: CommentBlock, block: CommentBlock): boolean {
+  const touchesNote = block.firstLine === note.firstLine + note.lines.length;
+  return touchesNote && (block.isAloneOnItsLine || previousBlock.isAloneOnItsLine);
+}
 
-export { commentBlocksOf, standaloneStringBlocksOf };
+/** Comments and docstrings with touching ones read as one note, so a link may stand on another line than the words it belongs to. */
+function commentNotesOf(content: string, marker: CommentMarker): CommentNote[] {
+  const stringBlocks = marker === '#' ? standaloneStringBlocksOf(content) : [];
+  const blocks = [...commentBlocksOf(content, marker), ...stringBlocks].sort((first, second) => first.firstLine - second.firstLine);
+  const notes: CommentNote[] = [];
+
+  for (const [index, block] of blocks.entries()) {
+    const note = notes[notes.length - 1];
+    if (note && continuesNote(note, blocks[index - 1], block)) note.lines.push(...block.lines);
+    else notes.push({ firstLine: block.firstLine, lines: [...block.lines] });
+  }
+  return notes;
+}
+
+/** The whole note a comment line belongs to, or the comment alone when no note holds it. */
+function noteTextAt(notes: CommentNote[], lineNumber: number, commentText: string): string {
+  const note = notes.find(({ firstLine, lines }) => lines[lineNumber - firstLine]?.includes(commentText.trim()));
+  return note ? note.lines.join('\n') : commentText;
+}
+
+export type { CommentBlock, CommentNote };
+
+export { commentBlocksOf, commentNotesOf, noteTextAt };

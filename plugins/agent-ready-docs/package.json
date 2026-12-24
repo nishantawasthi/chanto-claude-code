@@ -1,13 +1,13 @@
 {
   "name": "agent-ready-docs",
   "private": true,
-  "description": "A hook that holds docs to the size limit of the project-docs skill, and buttons that hand work to a fresh session.",
+  "description": "A hook that holds docs to the size and paragraph limits of the project-docs skill, and buttons that hand work to a fresh session.",
   "type": "module",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "node --test \"checks/*.test.mts\" && claude plugin test .",
+    "test": "node --test \"{checks,hooks}/*.test.mts\" && claude plugin test .",
     "typecheck": "node ../../scripts/lay-mod-types.ts && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.mod.json"
   },
   "devDependencies": {

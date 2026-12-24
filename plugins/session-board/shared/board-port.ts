@@ -1,4 +1,5 @@
 export const BOARD_HOST = '127.0.0.1'
+export const BOARD_IDENTITY_PATH = '/__board/info'
 
 const DEFAULT_BOARD_PORT = 4790
 const LOWEST_PORT = 1

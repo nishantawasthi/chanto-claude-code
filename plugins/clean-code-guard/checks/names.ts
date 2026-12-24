@@ -8,7 +8,7 @@ type BadName = DeclaredName & { line: number };
 const SHAPE_NAMES = new Set(['data', 'temp', 'tmp', 'val', 'res', 'result', 'obj', 'arr', 'item', 'thing',
   'stuff', 'helper', 'foo', 'info']);
 const BAD_SUFFIX = /[a-z0-9](Data|Info|Object|Wrapper|Manager|Helper|Utils)$|._(data|info|object|wrapper|manager|helper|utils)$/;
-// "Master data" is a SmartRead product feature, not a shape suffix.
+// "Master data" is the business term for shared reference records, not a shape suffix.
 const DOMAIN_TERM_ENDING = /master_?data$/i;
 const CONVERTER_NAME = /^(to|as|from)(Data|Info|Object)$/;
 const TEST_CONVENTION_NAMES = new Set(['res', 'result']);
@@ -152,7 +152,7 @@ function namesInParameterList(inner: string): DeclaredName[] {
 function isParameterList(code: string, openOffset: number, closeOffset: number): boolean {
   const lineStart = code.lastIndexOf('\n', openOffset) + 1;
   const textBefore = code.slice(lineStart, openOffset);
-  const textAfter = code.slice(closeOffset + 1, closeOffset + 200);
+  const textAfter = code.slice(closeOffset + 1);
 
   if (FUNCTION_HEAD.test(textBefore)) return true;
   if (ARROW_AFTER_PARAMETERS.test(textAfter)) return true;

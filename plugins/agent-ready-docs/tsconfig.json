@@ -17,7 +17,8 @@
     "skipLibCheck": true
   },
   "include": [
-    "hooks/doc-size.ts",
+    "hooks/check-docs.ts",
+    "hooks/check-docs.test.mts",
     "checks"
   ]
 }

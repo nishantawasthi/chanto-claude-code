@@ -4,13 +4,13 @@ import type { CapLimits, CappedResult } from '../cut/cap-fields.ts';
 import { textFieldsOf, totalLengthOf } from '../cut/text-fields.ts';
 import type { ScriptOutcome, TextField } from '../cut/text-fields.ts';
 import { WHOLE_READ_NOTE, readsWholeFile } from '../notes/whole-file-read.ts';
-import { pruneCapsLog } from '../store/caps-entries.ts';
+import { pruneCapsLog, readCapEntries } from '../store/caps-entries.ts';
 import { appendCapEntry, appendFailure } from '../store/caps-log.ts';
 import type { CapEntry, CapKind, LoggedIds } from '../store/caps-log.ts';
 import { guardFoldersOf } from '../store/folders.ts';
 import type { GuardFolders } from '../store/folders.ts';
 import { pruneOldSessions, saveResult, savedResultPath } from '../store/saved-results.ts';
-import { addToSessionTotals, pruneOldTotals } from '../store/session-totals.ts';
+import { pruneOldTotals, writeSessionTotals } from '../store/session-totals.ts';
 import { loggedIdsOf, scriptHookInputOf } from './hook-input.ts';
 import type { ScriptHookInput } from './hook-input.ts';
 import { readSettings } from './settings.ts';
@@ -122,10 +122,10 @@ function guardScriptResult(hookPayload: unknown, environment: NodeJS.ProcessEnv,
     process.stdout.write(updatedToolOutputOf(script.scriptOutcome, verdict.cappedResult));
   }
 
-  const capEntry = capEntryOf(script, verdict, now);
-  appendCapEntry(folders.dataFolder, capEntry);
-  addToSessionTotals(folders.totalsFolder, capEntry);
+  appendCapEntry(folders.dataFolder, capEntryOf(script, verdict, now));
   if (verdict.kind === 'cap' && verdict.hasWholeReadNote) appendCapEntry(folders.dataFolder, wholeReadNoteEntryOf(script, now));
+  writeSessionTotals(folders.totalsFolder, script.sessionId, readCapEntries(folders.dataFolder));
+
   if (verdict.kind === 'cap') logPruneFailures(pruneOldFiles(script, folders, settings, now), folders.dataFolder, script, now);
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "session-progress",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Shows the session's task and its steps above the prompt and in a pane, and writes them to one file per session.",
   "types": "./types/index.d.ts",
   "author": {

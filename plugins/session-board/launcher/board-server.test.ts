@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
+import { createServer, type AddressInfo } from 'node:net'
 import { after, test } from 'node:test'
 
 import { readPluginVersion } from '../shared/plugin-version.ts'
@@ -73,6 +74,17 @@ test('another program on the port is reported, not stopped', async () => {
 
   await assert.rejects(ensureBoard({ port }), /Another program answers on port/)
   assert.ok(otherProgram.pid !== undefined && isRunning(otherProgram.pid))
+})
+
+test('a port that takes the connection but gives no HTTP answer is reported with the reason', async t => {
+  const silentProgram = createServer(socket => socket.destroy()).listen(0, '127.0.0.1')
+  t.after(() => silentProgram.close())
+  await once(silentProgram, 'listening')
+  const { port } = silentProgram.address() as AddressInfo // A server listening on a TCP port always has an AddressInfo.
+
+  const reasonPattern = new RegExp(`Asking port ${port} for the board failed: (?!fetch failed).+`)
+  await assert.rejects(ensureBoard({ port }), reasonPattern)
+  await assert.rejects(stopRunningBoard({ port }), reasonPattern)
 })
 
 test('stop ends a running board and frees its port', async () => {

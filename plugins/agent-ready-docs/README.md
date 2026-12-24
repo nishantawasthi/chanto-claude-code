@@ -3,7 +3,7 @@
 One docs layout for every repo, so people and Claude find each fact with one read.
 
 - Ask Claude to set up or tidy a repo's docs. It loads the `agent-ready-docs:project-docs` skill and follows its layout, with a template for each core file: start here, architecture, decisions, open work, specs and plans.
-- After each write, a hook sends Claude back to split a doc in `docs/` that grows past 50 KB.
+- After each write, a hook sends Claude back to split a doc in `docs/` that grows past 50 KB, or to shorten a paragraph it wrote past three sentences in a doc or a README.
 - `/agent-ready-docs:where-are-we` shows every line of work in the repo, with its pull request and next step.
 - `/agent-ready-docs:handoff` saves where the work stands and prints a prompt for a fresh session. Two buttons above the prompt box then carry it over:
   - **Continue here** clears this chat and pastes the prompt into it.

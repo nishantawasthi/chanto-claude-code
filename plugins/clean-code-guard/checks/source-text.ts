@@ -42,11 +42,15 @@ function commentMarkerFor(filePath: string): CommentMarker | null {
   return null;
 }
 
+function isPythonFile(filePath: string): boolean {
+  return PYTHON_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+}
+
 /** Only Python and the `//` languages have docstrings; other `#` languages use a comment for the same job. */
 function docstringStyleFor(filePath: string): DocstringStyle | null {
   const marker = commentMarkerFor(filePath);
   if (!marker) return null;
-  if (PYTHON_EXTENSIONS.has(path.extname(filePath).toLowerCase())) return 'python';
+  if (isPythonFile(filePath)) return 'python';
   return marker === '//' ? 'jsdoc' : null;
 }
 
@@ -60,6 +64,8 @@ function blankOut(text: string): string {
 
 /** A regex literal starts where an operand may, such as after `=`, `(` or `return`; a slash after a value is division. */
 const SLASH_NON_CODE = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|(?<=(?:^|[(,=:[!&|?{};]|\breturn)\s*)\/(?![/*>])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/(?!\/)[a-z]*/gm;
+// A quote after a letter opens no string in Haskell, where a name may end in one; the capitals are SQL string prefixes.
+const DASH_NON_CODE = /(?:(?<!\w)|(?<=\b[BENX]))'(?:''|\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|--[^\n]*/g;
 const HASH_NON_CODE = /"""[\s\S]*?"""|'''[\s\S]*?'''|#[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g;
 
 const JSX_TEXT_STOPS_BEFORE_TRAILING_COMMENT = String.raw`(?!\s\/[/*])`;
@@ -73,14 +79,17 @@ const JSX_EXPRESSIONS_MAX = 8;
 const JSX_SPAN_MAX_CHARACTERS = 200;
 const JSX_TEXT_THEN_EXPRESSIONS = String.raw`(?:[^<>{}\n]{0,${JSX_SPAN_MAX_CHARACTERS}}\{[^{}\n]{0,${JSX_SPAN_MAX_CHARACTERS}}\}){0,${JSX_EXPRESSIONS_MAX}}`;
 const JSX_EXPRESSIONS_THEN_TEXT = String.raw`(?:\{[^{}\n]{0,${JSX_SPAN_MAX_CHARACTERS}}\}[^<>{}\n]{0,${JSX_SPAN_MAX_CHARACTERS}}){0,${JSX_EXPRESSIONS_MAX}}`;
+
 const JSX_ATTRIBUTES_MAX_CHARACTERS = 400;
 const JSX_OPENING_TAG = String.raw`<(?<tag>[A-Za-z][\w.:-]*)(?:=>|[^<>\n]){0,${JSX_ATTRIBUTES_MAX_CHARACTERS}}>`;
 const JSX_TAG_END = String.raw`(?:(?<![\w$)\]]\s*)(?:<[A-Za-z][\w.:-]*(?:=>|[^<>\n]){0,${JSX_ATTRIBUTES_MAX_CHARACTERS}}|<)|<\/[A-Za-z][\w.:-]*\s*)>`;
 const JSX_TEXT_IN_TAG_PAIR = String.raw`(?<=${JSX_OPENING_TAG}${JSX_TEXT_THEN_EXPRESSIONS})${JSX_TEXT_RUN}(?=${JSX_EXPRESSIONS_THEN_TEXT}<\/\k<tag>\s*>)`;
 const JSX_TEXT_AFTER_TAG = String.raw`(?<=${JSX_TAG_END}${JSX_TEXT_THEN_EXPRESSIONS})${JSX_TEXT_RUN}(?=<\/?[A-Za-z>]|\{)`;
-const LITERAL_OR_COMMENT_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = {
+
+const LITERAL_OR_COMMENT_BY_MARKER: Record<CommentMarker, RegExp> = {
   '//': new RegExp(`${JSX_TEXT_IN_TAG_PAIR}|${JSX_TEXT_AFTER_TAG}|${SLASH_NON_CODE.source}`, 'gm'),
   '#': HASH_NON_CODE,
+  '--': DASH_NON_CODE,
 };
 /** Text after a lone tag can be code, such as `(res: Array` after `<T,>`, so the code checks blank only text inside a tag pair. */
 const NON_CODE_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = {
@@ -94,26 +103,34 @@ const IMPORTS_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = {
   '#': /^[ \t]*(?:from\s+\S+\s+)?import\b(?:[^\n(]*\([^)]*\))?[^\n]*/gm,
 };
 
-const COMMENT_OPENER_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = { '//': /^\/[/*]/, '#': /^#/ };
+const COMMENT_OPENER_BY_MARKER: Record<CommentMarker, RegExp> = { '//': /^\/[/*]/, '#': /^#/, '--': /^--/ };
 
 /** Start and end offsets of each comment; a comment marker inside a string is not a comment. */
 function commentRangesOf(content: string, marker: CommentMarker): TextSpan[] {
-  const nonCode = LITERAL_OR_COMMENT_BY_MARKER[marker];
   const commentOpener = COMMENT_OPENER_BY_MARKER[marker];
-  if (!nonCode || !commentOpener) return [];
 
-  return [...content.matchAll(nonCode)]
+  return [...content.matchAll(LITERAL_OR_COMMENT_BY_MARKER[marker])]
     .filter(([text]) => commentOpener.test(text))
     .map(match => ({ start: match.index, end: match.index + match[0].length }));
 }
 
 /** Start and end offsets of each string literal, triple-quoted and template strings included; JSX text and regex literals are not strings. */
 function stringLiteralRangesOf(content: string, marker: CommentMarker): TextSpan[] {
-  const nonCode = LITERAL_OR_COMMENT_BY_MARKER[marker];
-  if (!nonCode) return [];
-
-  return [...content.matchAll(nonCode)]
+  return [...content.matchAll(LITERAL_OR_COMMENT_BY_MARKER[marker])]
     .filter(([text]) => /^['"`]/.test(text))
+    .map(match => ({ start: match.index, end: match.index + match[0].length }));
+}
+
+const MULTILINE_STRING_OR_NON_CODE: Record<ParsedMarker, RegExp> = {
+  '//': new RegExp(`${JSX_TEXT_IN_TAG_PAIR}|${JSX_TEXT_AFTER_TAG}|${SLASH_NON_CODE.source}|\`[\\s\\S]*`, 'gm'),
+  '#': new RegExp(String.raw`"""[\s\S]*?"""|'''[\s\S]*?'''|(?:"""|''')[\s\S]*|${HASH_NON_CODE.source}`, 'g'),
+};
+const MULTILINE_STRING = /^['"`][^\n]*\n/;
+
+/** Start and end offsets of each string that spans lines, one left open by an edit included. */
+function multilineStringRangesOf(content: string, marker: ParsedMarker): TextSpan[] {
+  return [...content.matchAll(MULTILINE_STRING_OR_NON_CODE[marker])]
+    .filter(([text]) => MULTILINE_STRING.test(text))
     .map(match => ({ start: match.index, end: match.index + match[0].length }));
 }
 
@@ -122,6 +139,13 @@ function tripleQuotedRangesOf(content: string): TextSpan[] {
   return [...content.matchAll(HASH_NON_CODE)]
     .filter(([text]) => TRIPLE_QUOTED.test(text))
     .map(match => ({ start: match.index, end: match.index + match[0].length }));
+}
+
+const PYTHON_STRING_PREFIX = /^\s*[rRuU]?$/;
+
+function startsItsLine(content: string, offset: number): boolean {
+  const lineStart = content.lastIndexOf('\n', offset - 1) + 1;
+  return PYTHON_STRING_PREFIX.test(content.slice(lineStart, offset));
 }
 
 function normalizeCommentText(text: string): string {
@@ -144,11 +168,9 @@ function indentedBlockEndIndex(codeLines: string[], headerIndex: number, headerI
  * Keeps line and column positions, and keeps triple-quoted strings, because the comment checks judge docstrings.
  */
 function blankStringLiterals(content: string, marker: CommentMarker): string {
-  const nonCode = LITERAL_OR_COMMENT_BY_MARKER[marker];
   const commentOpener = COMMENT_OPENER_BY_MARKER[marker];
-  if (!nonCode || !commentOpener) return content;
 
-  return content.replace(nonCode, text => commentOpener.test(text) || TRIPLE_QUOTED.test(text) ? text : blankOut(text));
+  return content.replace(LITERAL_OR_COMMENT_BY_MARKER[marker], text => commentOpener.test(text) || TRIPLE_QUOTED.test(text) ? text : blankOut(text));
 }
 
 /** Replaces comments, strings, JSX text, and import statements with spaces; line and column positions are preserved. */
@@ -169,9 +191,12 @@ export type { CommentMarker, DocstringStyle, ParsedMarker, TextSpan };
 export {
   commentMarkerFor,
   docstringStyleFor,
+  isPythonFile,
   isTestFile,
   lineNumberAt,
+  multilineStringRangesOf,
   normalizeCommentText,
+  startsItsLine,
   tripleQuotedRangesOf,
   stringLiteralRangesOf,
   stripNonCode,

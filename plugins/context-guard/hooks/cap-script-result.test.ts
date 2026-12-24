@@ -18,8 +18,8 @@ function freshFolders(): { dataFolder: string, configFolder: string } {
   return { dataFolder: path.join(testFolder, 'data'), configFolder: path.join(testFolder, 'config') };
 }
 
-function runHook(input: string, folders = freshFolders(), environment: Record<string, string> = {}): HookRun {
-  const hookRun = spawnSync('node', [HOOK_PATH], {
+function runHook(input: string, folders = freshFolders(), environment: Record<string, string> = {}, hookPath = HOOK_PATH): HookRun {
+  const hookRun = spawnSync('node', [hookPath], {
     input,
     encoding: 'utf8',
     env: { ...process.env, CLAUDE_PLUGIN_DATA: folders.dataFolder, CLAUDE_CONFIG_DIR: folders.configFolder, ...environment },
@@ -51,6 +51,7 @@ const updatedOutputOf = (hookRun: HookRun): Record<string, unknown> => JSON.pars
 
 const brokenInputs: [string, string, string][] = [
   ['input that is not JSON', '{"session_id": "s", "tool_use_id": "t", tool_response', '- tool_use=- SyntaxError'],
+  ['a script result that is not an object', JSON.stringify({ session_id: SESSION_ID, tool_use_id: 'toolu_01', tool_name: 'REPL', tool_response: longText(3000) }), `session=${SESSION_ID} tool_use=toolu_01 TypeError`],
   ['a script result with an unsafe session id', JSON.stringify({ session_id: '../up', tool_use_id: 'toolu_01', tool_name: 'REPL', tool_response: { result: longText(3000) } }), '- tool_use=toolu_01 TypeError'],
 ];
 
@@ -180,6 +181,27 @@ test('a cap deletes other session totals older than the days kept', () => {
   runHook(scriptPayload({ code: 'x', result: longText(3000) }), folders);
 
   assert.deepStrictEqual(fs.readdirSync(totalsFolder).sort(), ['recent-session.json', `${SESSION_ID}.json`]);
+});
+
+test('the cap follows the default and the minimum in the plugin manifest', () => {
+  const pluginCopy = fs.mkdtempSync(path.join(os.tmpdir(), 'context-guard-plugin-'));
+  for (const name of ['hooks', 'cut', 'notes', 'store', 'package.json', '.claude-plugin']) {
+    fs.cpSync(path.join(import.meta.dirname, '..', name), path.join(pluginCopy, name), { recursive: true });
+  }
+
+  const manifestPath = path.join(pluginCopy, '.claude-plugin', 'plugin.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  manifest.userConfig.cap_characters = { ...manifest.userConfig.cap_characters, default: 20000, min: 12000 };
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+
+  const cappedLengthWith = (settings: Record<string, string>) => String(updatedOutputOf(
+    runHook(scriptPayload({ code: 'x', result: longText(3000) }), freshFolders(), settings, path.join(pluginCopy, 'hooks', 'cap-script-result.ts')),
+  ).result).length;
+  const [defaultLength, lengthBelowMinimum] = [cappedLengthWith({}), cappedLengthWith({ CLAUDE_PLUGIN_OPTION_CAP_CHARACTERS: '3000' })];
+  fs.rmSync(pluginCopy, { recursive: true });
+
+  assert.ok(defaultLength > 12000 && defaultLength <= 20000, String(defaultLength));
+  assert.ok(lengthBelowMinimum > 8000 && lengthBelowMinimum <= 12000, String(lengthBelowMinimum));
 });
 
 test('the cap and minimum saving come from the plugin settings', () => {

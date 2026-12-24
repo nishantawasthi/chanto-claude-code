@@ -1,8 +1,8 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { type BoardSession, HIDDEN_AFTER_MS, type SessionEntry, type SessionGroup, STALE_AFTER_MS, STEP_STATES } from '../shared/board-session.ts'
-import { hasErrorCode } from '../shared/error-details.ts'
+import { AGENT_OUTCOMES, type BoardSession, HIDDEN_AFTER_MS, type SessionEntry, type SessionGroup, STALE_AFTER_MS, STEP_STATES } from '../shared/board-session.ts'
+import { errorMessageOf, hasErrorCode } from '../shared/error-details.ts'
 
 export { HIDDEN_AFTER_MS, STALE_AFTER_MS }
 
@@ -23,35 +23,71 @@ export function groupOf(entry: SessionEntry, nowMs: number): SessionGroup {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
 function isProgressStep(step: unknown): boolean {
-  return isRecord(step) && typeof step.title === 'string' && STEP_STATES.includes(step.state as never)
+  return isRecord(step) && typeof step.title === 'string' && STEP_STATES.some(state => state === step.state)
 }
 
 function isRunningAgent(agent: unknown): boolean {
   return isRecord(agent) && typeof agent.id === 'string' && typeof agent.agentType === 'string' && typeof agent.description === 'string' && typeof agent.startedAtMs === 'number'
 }
 
+function isFinishedAgent(agent: unknown): boolean {
+  return isRecord(agent) && isRunningAgent(agent) && typeof agent.finishedAtMs === 'number' && AGENT_OUTCOMES.some(outcome => outcome === agent.outcome)
+}
+
 function isSessionWait(wait: unknown): boolean {
   return isRecord(wait) && (wait.kind === 'permission' || wait.kind === 'question') && typeof wait.sinceMs === 'number'
 }
 
+function isEndedTurn(turn: unknown): boolean {
+  return isRecord(turn) && typeof turn.endedAtMs === 'number' && typeof turn.isAnswered === 'boolean'
+}
+
+const isAbsentOr = (type: 'string' | 'number', field: unknown) => field === undefined || typeof field === type
+
 function isSessionEntry(parsed: unknown): parsed is SessionEntry {
   if (!isRecord(parsed)) return false
 
-  const { sessionId, heartbeatAtMs, steps, agents, blockedSinceMs, waitingOn } = parsed
+  const { sessionId, sessionName, isBusy, heartbeatAtMs, steps, agents, finishedAgents, waitingOn, lastTurn } = parsed
+  const hasIdentity = typeof sessionId === 'string' && typeof sessionName === 'string'
+  const hasLiveness = typeof isBusy === 'boolean' && typeof heartbeatAtMs === 'number'
   const hasSteps = Array.isArray(steps) && steps.every(isProgressStep)
   const hasAgents = Array.isArray(agents) && agents.every(isRunningAgent)
-  const hasKnownWaits = (blockedSinceMs === undefined || typeof blockedSinceMs === 'number') && (waitingOn === undefined || isSessionWait(waitingOn))
+  const hasFinishedAgents = finishedAgents === undefined || (Array.isArray(finishedAgents) && finishedAgents.every(isFinishedAgent))
+  const hasKnownWait = waitingOn === undefined || isSessionWait(waitingOn)
+  const hasLastTurn = lastTurn === undefined || isEndedTurn(lastTurn)
+  const hasOptionalTexts = [parsed.task, parsed.tmuxTarget, parsed.rexBlock].every(field => isAbsentOr('string', field))
+  const hasOptionalTimes = [parsed.finishedAtMs, parsed.blockedSinceMs].every(field => isAbsentOr('number', field))
 
-  return typeof sessionId === 'string' && typeof heartbeatAtMs === 'number' && hasSteps && hasAgents && hasKnownWaits
+  return hasIdentity && hasLiveness && hasSteps && hasAgents && hasFinishedAgents && hasKnownWait && hasLastTurn && hasOptionalTexts && hasOptionalTimes
 }
 
-// Older session-progress versions write in place, so a half written file can still appear: it is skipped and read again next time.
+const loggedSkipPaths = new Set<string>()
+
+function logFirstSkip(filePath: string, reason: string) {
+  if (!loggedSkipPaths.has(filePath)) console.error(`Could not read ${filePath} for the board: ${reason}`)
+  loggedSkipPaths.add(filePath)
+}
+
+const lastReadEntries = new Map<string, SessionEntry>()
+
+/** A file that is there but cannot be read, such as one an older session-progress is still writing, gives the entry it held at the last read. */
 async function readSessionEntry(filePath: string): Promise<SessionEntry | undefined> {
   try {
     const parsed: unknown = JSON.parse(await readFile(filePath, 'utf8'))
-    return isSessionEntry(parsed) ? parsed : undefined
-  } catch {
-    return undefined
+    if (!isSessionEntry(parsed)) throw new Error('it does not have the shape of a session entry')
+
+    loggedSkipPaths.delete(filePath)
+    lastReadEntries.set(filePath, parsed)
+    return parsed
+  } catch (error) {
+    if (hasErrorCode(error, 'ENOENT')) {
+      lastReadEntries.delete(filePath)
+      return undefined
+    }
+
+    const isHalfWritten = error instanceof SyntaxError
+    if (!isHalfWritten) logFirstSkip(filePath, errorMessageOf(error))
+    return lastReadEntries.get(filePath)
   }
 }
 

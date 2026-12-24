@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { after, before, describe, test } from 'node:test'
+import { after, before, beforeEach, describe, mock, test } from 'node:test'
 
 import type { SessionEntry } from '../shared/board-session.ts'
 import { groupOf, HIDDEN_AFTER_MS, readBoardSessions, STALE_AFTER_MS } from './board-sessions.ts'
@@ -25,6 +25,7 @@ function sessionEntry(overrides: Partial<SessionEntry> = {}): SessionEntry {
 const permissionWait = { kind: 'permission', sinceMs: NOW_MS } as const
 
 const runningCoder = { id: 'agent-1', agentType: 'coder', description: 'Build it', startedAtMs: NOW_MS }
+const finishedCoder = { ...runningCoder, finishedAtMs: NOW_MS, outcome: 'failed' } as const
 
 describe('groupOf', () => {
   test('every step done is done', () => {
@@ -64,7 +65,11 @@ describe('groupOf', () => {
 })
 
 describe('readBoardSessions', () => {
+  const loggedErrors = mock.method(console, 'error', () => {})
   let folder = ''
+
+  beforeEach(() => loggedErrors.mock.resetCalls())
+  after(() => loggedErrors.mock.restore())
 
   before(async () => {
     folder = await mkdtemp(join(tmpdir(), 'session-board-'))
@@ -111,6 +116,63 @@ describe('readBoardSessions', () => {
   test('a step, an agent or a wait that is not shaped like one skips the whole file', async () => {
     const sessionIds = (await readBoardSessions(folder, NOW_MS)).map(session => session.sessionId)
     for (const skippedId of ['null-step', 'unknown-state', 'untitled-step', 'null-agent', 'unknown-wait']) assert.ok(!sessionIds.includes(skippedId), skippedId)
+  })
+
+  test('an entry with no session name or busy flag, or with a task or finish time of another type, is skipped', async () => {
+    const wrongFields = { 'no-name': { sessionName: undefined }, 'no-busy-flag': { isBusy: undefined }, 'number-task': { task: 7 }, 'text-finish': { finishedAtMs: 'noon' }, 'unknown-outcome': { finishedAgents: [{ ...finishedCoder, outcome: 'paused' }] }, 'no-finish-time': { finishedAgents: [runningCoder] }, 'agents-not-listed': { finishedAgents: {} }, 'text-turn-end': { lastTurn: { endedAtMs: 'noon', isAnswered: true } }, 'no-answer-flag': { lastTurn: { endedAtMs: NOW_MS } } }
+    const wrongFolder = await mkdtemp(join(tmpdir(), 'session-board-wrong-'))
+    for (const [sessionId, fields] of Object.entries(wrongFields)) {
+      await writeFile(join(wrongFolder, `${sessionId}.json`), JSON.stringify({ ...sessionEntry({ sessionId }), ...fields }))
+    }
+
+    const sessions = await readBoardSessions(wrongFolder, NOW_MS)
+    await rm(wrongFolder, { recursive: true, force: true })
+
+    assert.deepEqual(sessions, [])
+  })
+
+  test('finished agents and the last turn reach the board as written', async () => {
+    const restingFolder = await mkdtemp(join(tmpdir(), 'session-board-resting-'))
+    const restingFacts = { finishedAgents: [finishedCoder], lastTurn: { endedAtMs: NOW_MS, isAnswered: false } }
+    await writeFile(join(restingFolder, 'resting.json'), JSON.stringify(sessionEntry({ sessionId: 'resting', ...restingFacts })))
+
+    const [{ group, finishedAgents, lastTurn }] = await readBoardSessions(restingFolder, NOW_MS)
+    await rm(restingFolder, { recursive: true, force: true })
+
+    assert.equal(group, 'idle')
+    assert.deepEqual({ finishedAgents, lastTurn }, restingFacts)
+  })
+
+  test('a file that is not an entry or cannot be read is logged once, and a half written one is not', async () => {
+    const skippedFolder = await mkdtemp(join(tmpdir(), 'session-board-skipped-'))
+    await writeFile(join(skippedFolder, 'half-written.json'), '{"sessionId": "half')
+    await writeFile(join(skippedFolder, 'other-shape.json'), '{}')
+    await mkdir(join(skippedFolder, 'unreadable.json'))
+
+    await readBoardSessions(skippedFolder, NOW_MS)
+    await readBoardSessions(skippedFolder, NOW_MS)
+    await rm(skippedFolder, { recursive: true, force: true })
+
+    const loggedLines = loggedErrors.mock.calls.map(({ arguments: [line] }) => String(line)).sort()
+    assert.equal(loggedLines.length, 2)
+    assert.match(loggedLines[0], /other-shape\.json/)
+    assert.match(loggedLines[1], /unreadable\.json/)
+  })
+
+  test('a session stays on the board while its file is half written, until its heartbeat is too old', async () => {
+    const rewrittenFolder = await mkdtemp(join(tmpdir(), 'session-board-rewritten-'))
+    const sessionPath = join(rewrittenFolder, 'session-a.json')
+    const readSessionIds = async (nowMs: number) => (await readBoardSessions(rewrittenFolder, nowMs)).map(({ sessionId }) => sessionId)
+
+    await writeFile(sessionPath, JSON.stringify(sessionEntry()))
+    assert.deepEqual(await readSessionIds(NOW_MS), ['session-a'])
+
+    await writeFile(sessionPath, '{"sessionId": "sess')
+    assert.deepEqual(await readSessionIds(NOW_MS), ['session-a'])
+    assert.deepEqual(await readSessionIds(NOW_MS + HIDDEN_AFTER_MS + 1), [])
+
+    await rm(rewrittenFolder, { recursive: true, force: true })
+    assert.deepEqual(await readSessionIds(NOW_MS), [])
   })
 
   test('a missing folder reads as no sessions', async () => {

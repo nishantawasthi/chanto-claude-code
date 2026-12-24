@@ -28,6 +28,25 @@ const trackWrite = (filePath: string, lineCount: number, agentId?: string) => ru
 const stop = (extraPayload: Record<string, unknown> = {}, env: Record<string, string> = {}) => runHook('review.ts', { hook_event_name: 'Stop', cwd: '/repo', ...extraPayload }, env);
 const subagentStop = (agentId: string) => runHook('review.ts', { hook_event_name: 'SubagentStop', agent_id: agentId });
 
+function stopAfter45Lines(reviewLines: string) {
+  const session = { session_id: `review-lines-${reviewLines}` };
+  runHook('track.ts', { ...session, hook_event_name: 'PostToolUse', tool_name: 'Write', tool_input: { file_path: '/repo/src/billing.ts', content: codeLines(45) } });
+  return stop(session, { CLEAN_CODE_REVIEW_LINES: reviewLines });
+}
+
+assert.strictEqual(stopAfter45Lines('60'), null, 'a stop below the line count in the environment passes');
+runHook('track.ts', { session_id: 'short-write', hook_event_name: 'PostToolUse', tool_name: 'Write', tool_input: { file_path: '/repo/src/billing.ts', content: codeLines(5) } });
+const shortStop = stop({ session_id: 'short-write' }, { CLEAN_CODE_REVIEW_LINES: 'many' });
+assert.strictEqual(shortStop.decision, undefined, 'a stop after a short write is not blocked');
+assert.ok(shortStop.systemMessage.includes('many'), 'a stop that passes also names the line count it did not use');
+
+assert.strictEqual(stopAfter45Lines('45').systemMessage, undefined, 'a usable line count needs no message');
+for (const badLineCount of ['0', 'many', '2.5']) {
+  const { decision, systemMessage } = stopAfter45Lines(badLineCount);
+  assert.strictEqual(decision, 'block', 'a line count that is no whole number above 0 falls back to the default');
+  assert.ok(systemMessage.includes(badLineCount), 'the stop names the line count it did not use');
+}
+
 trackWrite('/repo/src/billing.ts', 30);
 trackWrite('/repo/src/summary.tsx', 20);
 trackWrite('/repo/README.md', 200);
@@ -47,6 +66,10 @@ assert.strictEqual(stop(), null, 'third stop without state is allowed');
 trackWrite('/repo/src/small.ts', 10);
 assert.strictEqual(stop(), null, 'under the threshold no review is requested');
 assert.ok(!fs.existsSync(stateFile));
+
+runHook('track.ts', { hook_event_name: 'PostToolUse', tool_name: 'Write', tool_input: { path: '/repo/src/ledger.ts', content: codeLines(45) } });
+assert.strictEqual(stop()?.decision, 'block', 'a write whose file is named by path counts, as it does for the guard');
+assert.strictEqual(stop(), null);
 
 const agentStateFile = (agentId: string) => path.join(stateDirectory, `${sessionId}.${agentId}.jsonl`);
 const eventsIn = (filePath: string) => fs.readFileSync(filePath, 'utf8').trim().split('\n').map(line => JSON.parse(line).event);

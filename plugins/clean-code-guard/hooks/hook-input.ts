@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { commentMarkerFor } from '../checks/source-text.ts';
+import { commentMarkerFor, isPythonFile } from '../checks/source-text.ts';
 import type { CommentMarker, ParsedMarker } from '../checks/source-text.ts';
 
 type HookPayload = {
@@ -17,7 +17,8 @@ type HookPayload = {
   last_assistant_message?: string,
 };
 
-type TextEdit = { old_string?: string, new_string?: string };
+type TextEdit = { old_string?: string, new_string?: string, replace_all?: boolean };
+type SourceFile = { content: string, skipReason: string | null };
 
 type ToolInput = TextEdit & {
   file_path?: string,
@@ -31,19 +32,22 @@ type ToolInput = TextEdit & {
   source?: string,
 };
 
-const PYTHON_EXTENSIONS = new Set(['.py', '.pyi']);
 const NAME_CHECKED_EXTENSIONS = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts',
   '.vue', '.svelte', '.astro', '.py', '.pyi']);
 
-const MAX_EXISTING_BYTES = 1024 * 1024;
+const MAX_CHECKED_BYTES = 1024 * 1024;
 
 function checksWalls(filePath: string, marker: CommentMarker): marker is ParsedMarker {
   if (marker === '//') return true;
-  return marker === '#' && PYTHON_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+  return marker === '#' && isPythonFile(filePath);
 }
 
 function checksNames(filePath: string): boolean {
   return commentMarkerFor(filePath) !== null && NAME_CHECKED_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+}
+
+function editedPathOf(toolInput: ToolInput): string {
+  return toolInput.file_path || toolInput.notebook_path || toolInput.path || '';
 }
 
 function newContentOf(toolName: string, toolInput: ToolInput): string[] {
@@ -54,15 +58,20 @@ function newContentOf(toolName: string, toolInput: ToolInput): string[] {
   return [];
 }
 
-function readExisting(filePath: string): string {
+function readSourceFile(filePath: string): SourceFile {
   try {
-    if (fs.statSync(filePath).size > MAX_EXISTING_BYTES) return '';
-    return fs.readFileSync(filePath, 'utf8');
+    if (fs.statSync(filePath).size > MAX_CHECKED_BYTES) return { content: '', skipReason: `the file is over ${MAX_CHECKED_BYTES} bytes` };
+    return { content: fs.readFileSync(filePath, 'utf8'), skipReason: null };
   } catch (error) {
-    return '';
+    return { content: '', skipReason: error instanceof Error ? error.message : String(error) };
   }
+}
+
+/** A file that does not exist yet reads as empty; any other file that cannot be read gives its skip reason. */
+function readExisting(filePath: string): SourceFile {
+  return fs.existsSync(filePath) ? readSourceFile(filePath) : { content: '', skipReason: null };
 }
 
 export type { TextEdit, ToolInput, HookPayload };
 
-export { checksWalls, checksNames, newContentOf, readExisting };
+export { checksWalls, checksNames, editedPathOf, newContentOf, readExisting, readSourceFile };

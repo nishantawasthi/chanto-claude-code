@@ -1,6 +1,8 @@
 import { watch } from 'node:fs'
 import { stat } from 'node:fs/promises'
 
+import { hasErrorCode } from '../shared/error-details.ts'
+
 type FolderWatcher = { close(): void; on(event: 'error', listener: (error: Error) => void): unknown }
 
 type ProgressWatchOptions = {
@@ -11,10 +13,13 @@ type ProgressWatchOptions = {
 
 // The inode tells a folder removed and made again apart from the one being watched, which a watch can no longer see.
 async function folderIdOf(folder: string): Promise<number | undefined> {
-  return stat(folder).then(
-    folderStats => (folderStats.isDirectory() ? folderStats.ino : undefined),
-    () => undefined,
-  )
+  try {
+    const folderStats = await stat(folder)
+    return folderStats.isDirectory() ? folderStats.ino : undefined
+  } catch (error) {
+    if (hasErrorCode(error, 'ENOENT')) return undefined
+    throw error
+  }
 }
 
 /** keepWatching is called on every reread, so a folder made, removed or made again after the board started is watched within one reread. */
@@ -48,8 +53,17 @@ export function createProgressWatch({ folder, onChange, watchFolder = watch }: P
     }
   }
 
+  async function lookUpFolderId(): Promise<number | undefined> {
+    try {
+      return await folderIdOf(folder)
+    } catch (error) {
+      logFirstFailure(`Cannot look up ${folder}, so it is not watched until that works:`, error)
+      return undefined
+    }
+  }
+
   async function keepWatching() {
-    const folderId = await folderIdOf(folder)
+    const folderId = await lookUpFolderId()
     if (folderId === watchedFolderId) {
       // A watch that lasts until the next reread ends the failure streak; one that breaks at once stays in it, so a broken folder logs once.
       if (watcher) isFailureLogged = false

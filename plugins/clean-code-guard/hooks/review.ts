@@ -6,6 +6,7 @@ import type { HookPayload } from './hook-input.ts';
 
 type StateEntry = { t: number, agent: string | null, event?: string, file?: string, lines?: number };
 type WriteEntry = StateEntry & { file: string, lines: number };
+type ReviewThreshold = { lineCount: number, rejectedSetting?: string };
 
 const DEFAULT_REVIEW_LINE_THRESHOLD = 40;
 const ENTRY_MAX_AGE_MS = 2 * 60 * 60 * 1000;
@@ -13,8 +14,17 @@ const STATE_FILE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_FILES_LISTED = 6;
 const guardScriptPath = path.join(import.meta.dirname, 'guard.ts');
 
-function reviewLineThreshold(): number {
-  return Number(process.env.CLEAN_CODE_REVIEW_LINES) || DEFAULT_REVIEW_LINE_THRESHOLD;
+function reviewThreshold(): ReviewThreshold {
+  const setting = process.env.CLEAN_CODE_REVIEW_LINES;
+  if (!setting) return { lineCount: DEFAULT_REVIEW_LINE_THRESHOLD };
+
+  const lineCount = Number(setting);
+  if (Number.isInteger(lineCount) && lineCount > 0) return { lineCount };
+
+  return {
+    lineCount: DEFAULT_REVIEW_LINE_THRESHOLD,
+    rejectedSetting: `clean-code-guard uses ${DEFAULT_REVIEW_LINE_THRESHOLD} lines, because CLEAN_CODE_REVIEW_LINES is not a whole number above 0: ${setting}`,
+  };
 }
 
 function readEntries(stateFile: string): StateEntry[] {
@@ -89,9 +99,11 @@ function reviewBeforeStop(input: string): void {
   const pendingWrites = entries.filter((entry): entry is WriteEntry => Boolean(entry.lines));
   const pendingLineCount = pendingWrites.reduce((sum, entry) => sum + entry.lines, 0);
 
-  if (isReviewRequested || pendingLineCount < reviewLineThreshold() || payload.stop_hook_active) {
+  const { lineCount: requiredLineCount, rejectedSetting } = reviewThreshold();
+  if (isReviewRequested || pendingLineCount < requiredLineCount || payload.stop_hook_active) {
     fs.unlinkSync(stateFile);
     removeStaleStateFiles();
+    if (rejectedSetting && !isReviewRequested) process.stdout.write(JSON.stringify({ systemMessage: rejectedSetting }));
     return;
   }
 
@@ -99,7 +111,7 @@ function reviewBeforeStop(input: string): void {
   if (isAskingTheUser) return;
 
   fs.appendFileSync(stateFile, JSON.stringify({ t: Date.now(), agent: scope, event: 'reviewRequested' }) + '\n');
-  process.stdout.write(JSON.stringify({ decision: 'block', reason: checklistFor(pendingWrites, payload.cwd) }));
+  process.stdout.write(JSON.stringify({ decision: 'block', reason: checklistFor(pendingWrites, payload.cwd), systemMessage: rejectedSetting }));
 }
 
 if (import.meta.main) {

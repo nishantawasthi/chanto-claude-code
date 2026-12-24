@@ -2,11 +2,13 @@
   import { prefersReducedMotion } from 'svelte/motion'
 
   import { type BoardSession, STALE_AFTER_MS } from '../../../shared/board-session.ts'
-  import { agentColours } from '../facts/agent-colours.ts'
-  import { board, currentTimelineEndMs } from '../state/board.svelte.ts'
+  import { agentColoursById } from '../facts/agent-colours.ts'
+  import { board } from '../state/board.svelte.ts'
   import { detail } from '../state/detail.svelte.ts'
+  import { finishedLanesOf, recentlyFinishedAgents } from '../facts/finished-agents.ts'
   import { agentIconOf, formatElapsed, formatElapsedShort, nameOf } from '../facts/session-facts.ts'
-  import { startsBeforeTimeline, timelineShare } from '../facts/timeline.ts'
+  import AgentLane from './AgentLane.svelte'
+  import FinishedAgentLines from './FinishedAgentLines.svelte'
   import Icon from './Icon.svelte'
   import StepLine from './StepLine.svelte'
   import StepNow from './StepNow.svelte'
@@ -17,9 +19,12 @@
   const STILL_SPINNER = '✻'
   // A live session beats every few seconds, so its silence is worth showing only once it runs long.
   const HEARD_SHOWN_AFTER_MS = 30_000
+  // Finished agents never push a row past this height; only running ones may.
+  const CALM_LANE_COUNT = 3
 
-  const colours = $derived(agentColours(session.agents.map(({ agentType }) => agentType)))
-  const endMs = $derived(currentTimelineEndMs())
+  const finishedAgents = $derived(recentlyFinishedAgents(session, board.nowMs))
+  const finishedLanes = $derived(finishedLanesOf(finishedAgents, CALM_LANE_COUNT - session.agents.length))
+  const colourById = $derived(agentColoursById([...session.agents, ...finishedAgents]))
   const silenceMs = $derived(board.nowMs - session.heartbeatAtMs)
   const spinner = $derived(prefersReducedMotion.current ? STILL_SPINNER : SPINNER_FRAMES[board.spinnerFrame % SPINNER_FRAMES.length])
 </script>
@@ -44,22 +49,24 @@
   </span>
   <span class="cell cell-agent">
     <span class="lanes">
-      {#each session.agents as agent, index (agent.id)}
-        <span class="agent-line" style:--agent={colours[index]}>
+      {#each session.agents as agent (agent.id)}
+        <span class="agent-line" style:--agent={colourById.get(agent.id)}>
           <Icon symbol={agentIconOf(agent.agentType)} />
-          <span class="agent-type">{agent.agentType}</span>
+          <span class="agent-type" title={agent.agentType}>{agent.agentType}</span>
           <span class="timer">{formatElapsedShort(board.nowMs - agent.startedAtMs)}</span>
         </span>
       {/each}
+      <FinishedAgentLines lanes={finishedLanes} {colourById} />
     </span>
   </span>
   <span class="cell cell-timeline">
     <span class="lanes">
-      {#each session.agents as agent, index (agent.id)}
-        <span class="lane">
-          <span class="bar" class:is-cut={startsBeforeTimeline(agent.startedAtMs, endMs)} style:--agent={colours[index]} style:--from={timelineShare(agent.startedAtMs, endMs)} style:--to={timelineShare(board.nowMs, endMs)}></span>
-        </span>
+      {#each [...session.agents, ...finishedLanes.ownLaneAgents] as agent (agent.id)}
+        <AgentLane agents={[agent]} {colourById} />
       {/each}
+      {#if finishedLanes.sharedLaneAgents.length > 0}
+        <AgentLane agents={finishedLanes.sharedLaneAgents} {colourById} />
+      {/if}
     </span>
   </span>
   <span class="cell cell-heard" class:is-quiet={silenceMs > STALE_AFTER_MS}>{silenceMs > HEARD_SHOWN_AFTER_MS ? formatElapsed(silenceMs) : ''}</span>

@@ -1,11 +1,14 @@
+import { commentNotesOf, noteTextAt } from './comment-blocks.ts';
 import { openWorkRuleOf } from './open-work.ts';
 import { blankStringLiterals, normalizeCommentText } from './source-text.ts';
+import { isLinkedUpstreamWorkaround } from './upstream-workaround.ts';
 import type { CommentMarker } from './source-text.ts';
 
 type SlopHit = { line: number, text: string, rule: string };
 type CommentLine = { trimmed: string, commentText: string };
 type CommentUnit = { firstLine: number, lines: CommentLine[] };
-type CommentContext = { line: string, nextCodeLine: string | undefined, isExampleCode: boolean };
+type SnippetPlace = { editedFile?: string, firstLine?: number | null };
+type CommentContext = { line: string, noteText: string, nextCodeLine: string | undefined, isExampleCode: boolean };
 type DenseComments = { line: number, commentCount: number, codeLineCount: number, allowance: number };
 
 const DENSITY_FLOOR_LINES = 40;
@@ -20,7 +23,7 @@ const ALLOW = [
   /@ts-(ignore|expect-error|nocheck|check)\b/,
   /\bnoqa\b|type:\s*ignore|\bpylint:|\bruff:|\bmypy:|\bflake8:|\bnosec\b|\bpragma\b|\bnolint\b/i,
   /\b(istanbul|c8|v8) ignore\b|\bcoverage:|\bfmt:\s*(off|on)\b|\brustfmt::skip\b|#\[/i,
-  /https?:\/\/|\bRFC\s?\d+\b/,
+  /\bRFC\s?\d+\b/,
   /@(throws|deprecated|see|example|since|internal|remarks|template|typeparam|module|packageDocumentation)\b/,
 ];
 
@@ -46,7 +49,7 @@ const CODE_SHAPE_BY_MARKER: Partial<Record<CommentMarker, RegExp>> = { '//': SCR
 
 const COMMENT_LINE_START: Record<CommentMarker, RegExp> = { '//': /^(\/\/|\/\*|\*|\{\/\*)/, '#': /^(#|"""|''')/, '--': /^--/ };
 const SLASH_COMMENT_LINE_START = /^(\/\/|\/\*|\*)/;
-const TRAILING_SLASH_COMMENT = /\s\/\/\s/;
+const TRAILING_SLASH_COMMENT = /[\s;]\/\//;
 const JSX_COMMENT = /\{\/\*\s?((?:(?!\*\/)[^\n])*?)\s*\*\/\}/g;
 
 const STOP_WORDS = new Set(['the', 'a', 'an', 'this', 'that', 'of', 'to', 'for', 'by', 'and', 'or', 'with',
@@ -84,7 +87,7 @@ function commentTextOf(line: string, marker: CommentMarker): string | null {
     if (docstringMatch && !isStringCloserLine) return docstringMatch[2];
   }
 
-  const trailingMatch = line.match(new RegExp('\\s' + escaped + '\\s+(.*)$'));
+  const trailingMatch = line.match(new RegExp('[\\s;]' + escaped + '\\s*(.*)$'));
   return trailingMatch ? trailingMatch[1] : null;
 }
 
@@ -116,8 +119,9 @@ function commentTextsOf(line: string, marker: CommentMarker): string[] {
   return trailingText === null ? jsxCommentTexts : [...jsxCommentTexts, trailingText];
 }
 
-function isAllowed(commentText: string, line: string): boolean {
-  return ALLOW.some(pattern => pattern.test(commentText) || pattern.test(line));
+/** The note is the whole comment the line belongs to, because a workaround may name its bug on one line and link to it on the next. */
+function isAllowed(commentText: string, line: string, noteText: string): boolean {
+  return ALLOW.some(pattern => pattern.test(commentText) || pattern.test(line)) || isLinkedUpstreamWorkaround(noteText);
 }
 
 function identifierTokens(codeLine: string): Set<string> {
@@ -157,13 +161,13 @@ function nextCodeLineAfter(lines: string[], index: number, marker: CommentMarker
   return lines[next];
 }
 
-function slopRuleOf(commentText: string, marker: CommentMarker, { line, nextCodeLine, isExampleCode }: CommentContext): string | null {
+function slopRuleOf(commentText: string, marker: CommentMarker, { line, noteText, nextCodeLine, isExampleCode }: CommentContext): string | null {
   const trimmed = commentText.trim();
   const text = normalizeCommentText(commentText);
-  const openWorkRule = openWorkRuleOf(commentText);
+  const openWorkRule = openWorkRuleOf(commentText, noteText);
   if (openWorkRule) return openWorkRule;
 
-  if (isAllowed(commentText, line)) return null;
+  if (isAllowed(commentText, line, noteText)) return null;
   if (!text && !/^[=\-*#_~]{4,}/.test(trimmed)) return null;
 
   const rule = DENY.find(([, pattern]) => pattern.test(text) || pattern.test(trimmed));
@@ -173,9 +177,12 @@ function slopRuleOf(commentText: string, marker: CommentMarker, { line, nextCode
   return null;
 }
 
-function findSlop(content: string, marker: CommentMarker): SlopHit[] {
+/** The content may be one edit of a file, which starts at firstLine of editedFile. */
+function findSlop(content: string, marker: CommentMarker, { editedFile = content, firstLine = 1 }: SnippetPlace = {}): SlopHit[] {
   const originalLines = content.split('\n');
   const lines = blankStringLiterals(content, marker).split('\n');
+  const notes = commentNotesOf(editedFile, marker);
+  const firstNoteLine = firstLine ?? 1;
   const hits: SlopHit[] = [];
   let isInsideExample = false;
   let isInsideFence = false;
@@ -195,8 +202,10 @@ function findSlop(content: string, marker: CommentMarker): SlopHit[] {
     isInsideDoctest = firstTrimmed.startsWith('>>>') || (isInsideDoctest && firstTrimmed.startsWith('...'));
 
     const isExampleCode = isInsideExample || isInsideFence || isInsideDoctest;
-    const context = { line, nextCodeLine: nextCodeLineAfter(lines, index, marker), isExampleCode };
-    const rules = commentTexts.map(commentText => slopRuleOf(commentText, marker, context)).filter(rule => rule !== null);
+    const nextCodeLine = nextCodeLineAfter(lines, index, marker);
+    const rules = commentTexts
+      .map(commentText => slopRuleOf(commentText, marker, { line, noteText: noteTextAt(notes, firstNoteLine + index, commentText), nextCodeLine, isExampleCode }))
+      .filter(rule => rule !== null);
     hits.push(...rules.map(rule => ({ line: index + 1, text: originalLines[index].trim(), rule })));
   }
   return hits;
@@ -239,7 +248,8 @@ function findDenseComments(content: string, marker: CommentMarker, { existingLin
 
   const countedUnits = units.filter(unit => {
     const isDocstring = /^(\/\*\*|"""|''')/.test(unit.lines[0].trimmed);
-    const hasAllowedLine = unit.lines.some(({ trimmed, commentText }) => isAllowed(commentText, trimmed));
+    const noteText = unit.lines.map(({ commentText }) => commentText).join('\n');
+    const hasAllowedLine = unit.lines.some(({ trimmed, commentText }) => isAllowed(commentText, trimmed, noteText));
     const isPreexisting = unit.lines.every(({ trimmed }) => existingLines.has(trimmed));
     return !isDocstring && !hasAllowedLine && !isPreexisting;
   });

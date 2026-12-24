@@ -59,10 +59,20 @@ function isMissingFileError(error: unknown): boolean {
   return error instanceof Error && MISSING_FILE_CODE.test(error.message)
 }
 
-async function deleteFileIfPresent($: ProgressFilesHost, folder: string, fileName: string): Promise<void> {
-  await $.fs.remove(joinPath(folder, fileName)).catch((error: unknown) => {
+function answerWhenMissing<Answer>(answer: Answer): (error: unknown) => Answer {
+  return error => {
     if (!isMissingFileError(error)) throw error
-  })
+
+    return answer
+  }
+}
+
+function listProgressFolder($: ProgressFilesHost, folder: string): Promise<ListedProgressFile[]> {
+  return $.fs.list(folder).catch(answerWhenMissing<ListedProgressFile[]>([]))
+}
+
+async function deleteFileIfPresent($: ProgressFilesHost, folder: string, fileName: string): Promise<void> {
+  await $.fs.remove(joinPath(folder, fileName)).catch(answerWhenMissing(undefined))
 }
 
 // The rename stays inside the progress folder, because a rename across volumes fails on Windows.
@@ -92,7 +102,7 @@ async function lastSignOfLifeMs($: ProgressFilesHost, folder: string, listedFile
 export async function deleteGoneEntries($: ProgressFilesHost, keptSessionId: string, nowMs: number): Promise<void> {
   const folder = await readProgressFolder($)
   const keptFileName = `${keptSessionId}${PROGRESS_FILE_SUFFIX}`
-  const listedFiles = await $.fs.list(folder).catch(() => [])
+  const listedFiles = await listProgressFolder($, folder)
   const otherProgressFiles = listedFiles.filter(listedFile => isProgressFile(listedFile) && listedFile.name !== keptFileName)
 
   const goneFlags = await Promise.all(
@@ -152,8 +162,10 @@ function parseSessionEntry(text: string): SessionEntry | undefined {
 
 export async function readSessionEntries($: ProgressFilesHost): Promise<SessionEntry[]> {
   const folder = await readProgressFolder($)
-  const progressFiles = (await $.fs.list(folder).catch(() => [])).filter(isProgressFile)
-  const texts = await Promise.all(progressFiles.map(listedFile => $.fs.read(joinPath(folder, listedFile.name)).catch(() => '')))
+  const progressFiles = (await listProgressFolder($, folder)).filter(isProgressFile)
+  const texts = await Promise.all(
+    progressFiles.map(listedFile => $.fs.read(joinPath(folder, listedFile.name)).catch(answerWhenMissing(''))),
+  )
 
   return texts.map(parseSessionEntry).filter(entry => entry !== undefined)
 }

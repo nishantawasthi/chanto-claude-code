@@ -1,10 +1,10 @@
-import { readFile, stat } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { BOARD_HOST, boardPortFrom } from '../shared/board-port.ts'
+import { BOARD_HOST, BOARD_IDENTITY_PATH, boardPortFrom } from '../shared/board-port.ts'
 import { hasErrorCode } from '../shared/error-details.ts'
 import { readPluginVersion } from '../shared/plugin-version.ts'
 import { isAllowedHost } from './allowed-host.ts'
@@ -14,7 +14,6 @@ import { withContextSavings } from './context-savings.ts'
 import { contextSavingsFolderFrom, progressFolderFrom } from './progress-folder.ts'
 import { createProgressWatch } from './progress-watch.ts'
 
-const BOARD_IDENTITY_PATH = '/__board/info'
 // Stale and hidden marks change with time alone, so the folder is read again even when nothing in it changed.
 const REREAD_EVERY_MS = 5_000
 const WATCH_SETTLE_MS = 100
@@ -65,34 +64,40 @@ function sendBoardIdentity(response: ServerResponse) {
   response.end(JSON.stringify({ version: pluginVersion, processId: process.pid }))
 }
 
-async function isFile(filePath: string): Promise<boolean> {
-  return stat(filePath).then(fileStats => fileStats.isFile(), () => false)
+function sendText(response: ServerResponse, status: number, text: string) {
+  response.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' })
+  response.end(text)
 }
 
+const isNoSuchFile = (error: unknown) => ['ENOENT', 'ENOTDIR', 'EISDIR'].some(code => hasErrorCode(error, code))
+
 async function serveDistFile(pathname: string, response: ServerResponse) {
-  const requestedPath = join(distFolder, pathname)
-  const filePath = requestedPath.startsWith(distFolder) && (await isFile(requestedPath)) ? requestedPath : join(distFolder, 'index.html')
+  const isPage = pathname === '/'
+  const filePath = join(distFolder, isPage ? 'index.html' : pathname)
+  if (!filePath.startsWith(distFolder)) return sendText(response, 404, 'Not found.')
 
   try {
     const body = await readFile(filePath)
     response.writeHead(200, { 'Content-Type': CONTENT_TYPES[extname(filePath)] ?? 'application/octet-stream' })
     response.end(body)
-  } catch {
-    response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
-    response.end('The page is not built yet. Run pnpm run build.')
+  } catch (error) {
+    if (isNoSuchFile(error)) return sendText(response, 404, isPage ? 'The page is not built yet. Run pnpm run build.' : 'Not found.')
+
+    console.error(`Reading ${filePath} failed:`, error)
+    sendText(response, 500, 'Reading the page failed.')
   }
 }
 
 const server = createServer((request, response) => {
   if (!isAllowedHost(request.headers.host, listeningPort())) {
-    response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
-    response.end('Forbidden host.')
+    sendText(response, 403, 'Forbidden host.')
     return
   }
 
-  const { pathname } = new URL(request.url ?? '/', `http://${BOARD_HOST}`)
+  const pathname = URL.parse(request.url ?? '/', `http://${BOARD_HOST}`)?.pathname
 
-  if (pathname === '/events') streamBoardEvents(request, response)
+  if (pathname === undefined) sendText(response, 400, 'Bad address.')
+  else if (pathname === '/events') streamBoardEvents(request, response)
   else if (pathname === BOARD_IDENTITY_PATH) sendBoardIdentity(response)
   else void serveDistFile(pathname, response)
 })
@@ -109,7 +114,7 @@ function startBoard() {
 
 server.on('error', error => {
   // Two sessions can start a board at once; the one that finds the port taken leaves it to the other.
-  if (hasErrorCode(error, 'EADDRINUSE')) process.exit(0)
-  throw error
+  if (!hasErrorCode(error, 'EADDRINUSE')) throw error
+  console.error(`Port ${requestedPort} is already taken, so this board did not start.`)
 })
 server.listen(requestedPort, BOARD_HOST, startBoard)

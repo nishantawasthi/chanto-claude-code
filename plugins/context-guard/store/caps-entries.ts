@@ -4,6 +4,7 @@ import { CAP_KINDS, CAP_SCOPES, CAPS_LOG_NAME, REPORT_DAYS } from './caps-log.ts
 import type { CapEntry, CapKind, CapScope } from './caps-log.ts';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
+const DAYS_BETWEEN_PRUNES = 1;
 
 function isCapKind(value: unknown): value is CapKind {
   return CAP_KINDS.some(capKind => capKind === value);
@@ -46,18 +47,17 @@ export function readCapEntries(dataFolder: string): CapEntry[] {
   return capLogLinesOf(path.join(dataFolder, CAPS_LOG_NAME)).flatMap(line => parseCapEntry(line) ?? []);
 }
 
-/** Drops the entries older than the report window and any line that is not an entry, and rewrites the log only when something goes. */
+/** Rewrites the log about once a day, because a line another hook adds during the rewrite is lost; the report skips expired lines itself. */
 export function pruneCapsLog(dataFolder: string, nowMs: number): void {
   const capsLogPath = path.join(dataFolder, CAPS_LOG_NAME);
   const oldestShownMs = nowMs - REPORT_DAYS * MILLISECONDS_PER_DAY;
-  const logLines = capLogLinesOf(capsLogPath);
-  const keptLines = logLines.filter(line => {
-    const capEntry = parseCapEntry(line);
-    return capEntry !== undefined && Date.parse(capEntry.time) >= oldestShownMs;
-  });
-  if (keptLines.length === logLines.length) return;
+  const pruneDueMs = oldestShownMs - DAYS_BETWEEN_PRUNES * MILLISECONDS_PER_DAY;
 
+  const capEntries = readCapEntries(dataFolder);
+  if (capEntries.every(({ time }) => Date.parse(time) >= pruneDueMs)) return;
+
+  const keptEntries = capEntries.filter(({ time }) => Date.parse(time) >= oldestShownMs);
   const writingPath = `${capsLogPath}.${process.pid}.writing`;
-  fs.writeFileSync(writingPath, keptLines.map(line => `${line}\n`).join(''));
+  fs.writeFileSync(writingPath, keptEntries.map(capEntry => `${JSON.stringify(capEntry)}\n`).join(''));
   fs.renameSync(writingPath, capsLogPath);
 }

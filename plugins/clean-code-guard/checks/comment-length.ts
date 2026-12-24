@@ -2,6 +2,7 @@ import path from 'path';
 import { isAllowed } from './comments.ts';
 import { commentBlocksOf } from './comment-blocks.ts';
 import { commentMarkerFor } from './source-text.ts';
+import { isBugReportLink } from './upstream-workaround.ts';
 import type { CommentBlock } from './comment-blocks.ts';
 
 type CommentRun = { firstLine: number, lines: string[], isLineComments: boolean };
@@ -43,11 +44,16 @@ function isDocComment(run: CommentRun, contentLines: string[], filePath: string,
   return declaration !== undefined && declaration.test(lineAfterRun(run, contentLines, lineAfterSnippet).trim());
 }
 
+function isFactWithItsBugReport(run: CommentRun): boolean {
+  const textLines = run.lines.filter(line => HAS_TEXT.test(line));
+  return textLines.length === MAX_COMMENT_TEXT_LINES + 1 && isBugReportLink(textLines[textLines.length - 1]);
+}
+
 function isExempt(run: CommentRun, contentLines: string[], existingLines: Set<string>): boolean {
   const fullLines = contentLines.slice(run.firstLine - 1, run.firstLine - 1 + run.lines.length).map(line => line.trim());
-  const hasAllowedLine = run.lines.some((commentLine, index) => isAllowed(commentLine, fullLines[index]));
+  const hasAllowedLine = run.lines.some((commentLine, index) => isAllowed(commentLine, fullLines[index], run.lines.join('\n')));
   const isPreexisting = fullLines.filter(Boolean).every(line => existingLines.has(line));
-  return hasAllowedLine || isPreexisting;
+  return hasAllowedLine || isPreexisting || isFactWithItsBugReport(run);
 }
 
 /** Comments that run past one line of text, each reported once at its first line; docstrings belong to the docstring check. */

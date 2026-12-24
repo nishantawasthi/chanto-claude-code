@@ -26,10 +26,10 @@ function scriptCodeOf(toolInput: unknown, scriptOutcome: ScriptOutcome): string 
   return typeof scriptOutcome.code === 'string' ? scriptOutcome.code : '';
 }
 
-/** The script's ids, code and outcome, or undefined for any other tool; throws when a script result has unsafe ids. */
+/** The script's ids, code and outcome, or undefined for any other tool; throws when a script result is not an object or has unsafe ids. */
 export function scriptHookInputOf(hookPayload: unknown): ScriptHookInput | undefined {
   if (!isRecord(hookPayload) || hookPayload.tool_name !== SCRIPT_TOOL_NAME) return undefined;
-  if (!isRecord(hookPayload.tool_response)) return undefined;
+  if (!isRecord(hookPayload.tool_response)) throw new TypeError('The script result is not an object.');
 
   const { sessionId, toolUseId } = loggedIdsOf(hookPayload);
   if (!sessionId || !toolUseId) throw new TypeError('The hook input has no usable session_id or tool_use_id.');

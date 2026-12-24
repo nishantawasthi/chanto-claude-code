@@ -50,6 +50,7 @@ const typedHeaders = [
   ['default parameters that call functions', '  run(a = now(), b = 1) {', 'function run'],
   ['a function return type with braces', 'function f(a): { ok: boolean } {', 'function f'],
   ['a method return type with braces', '  run(a): { ok: boolean } {', 'function run'],
+  ['a comment before the braces of its return type', 'function f(a): /* true once the month is closed */ { ok: boolean } {', 'function f'],
   ['a union return type with braces', '  run(a): { ok: true } | { ok: false } {', 'function run'],
   ['a generic return type with braces', '  run(a): Promise<{ ok: boolean }> {', 'function run'],
   ['a conditional return type with braces', '  run<T>(a: T): T extends string ? { ok: true } : { ok: false } {', 'function run'],
@@ -96,6 +97,13 @@ test('a docstring and a bare triple-quoted string are not code lines', () => {
   const bareString = ["    '''", '    a note', "    '''"];
   const body = Array.from({ length: FUNCTION_MAX_CODE_LINES - 1 }, (_, index) => `    total_${index} = ${index}`);
   const content = ['def long_step():', ...docstring, ...bareString, ...body].join('\n');
+  assert.deepStrictEqual(findOversized('a.py', content), []);
+});
+
+test('triple quotes inside an ordinary string do not hide the docstring after them', () => {
+  const docstring = ['    """Summary line.', '', '    Details line.', '    """'];
+  const body = Array.from({ length: FUNCTION_MAX_CODE_LINES - 1 }, (_, index) => `    total_${index} = ${index}`);
+  const content = ["TRIPLE_QUOTE = '\"\"\"'", 'def long_step():', ...docstring, ...body].join('\n');
   assert.deepStrictEqual(findOversized('a.py', content), []);
 });
 

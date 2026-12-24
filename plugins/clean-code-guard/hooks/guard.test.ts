@@ -581,6 +581,43 @@ fs.writeFileSync(scanTarget, 'const tmp = 1;\n');
 const scanRun = spawnSync('node', [guard, '--scan', scanTarget], { encoding: 'utf8' });
 assert.strictEqual(scanRun.status, 1, 'scan exits 1 on hits');
 assert.ok(scanRun.stdout.includes('[names] L1 tmp'), `scan output: ${scanRun.stdout}`);
+const openWorkScanTarget = path.join(scratchDirectory, 'open-work-scan-target.ts');
+fs.writeFileSync(openWorkScanTarget, 'retry(); //TODO x\n// Workaround for a Safari bug, remove once we upgrade:\n// https://bugs.webkit.org/show_bug.cgi?id=1234\nretry();\n');
+const openWorkScanRun = spawnSync('node', [guard, '--scan', openWorkScanTarget], { encoding: 'utf8' });
+assert.ok(openWorkScanRun.stdout.includes('[comments] L1 (todo in code)'), `scan output: ${openWorkScanRun.stdout}`);
+assert.ok(!openWorkScanRun.stdout.includes('(excuses a shortcut)'), `scan output: ${openWorkScanRun.stdout}`);
+
+const wrappedWorkaroundFile = path.join(scratchDirectory, 'wrapped-workaround.ts');
+fs.writeFileSync(wrappedWorkaroundFile, '// Workaround for a Safari bug:\n// https://bugs.webkit.org/show_bug.cgi?id=1234\nretry();\nretry();\n');
+const workaroundEdit = { old_string: '// Workaround for a Safari bug:', new_string: '// Workaround for a Safari bug, remove once we upgrade:' };
+const openWorkEdit = { old_string: 'retry();\nretry();', new_string: 'retry(); //TODO x\nretry();' };
+assert.strictEqual(run('Edit', { file_path: wrappedWorkaroundFile, ...workaroundEdit }), null, 'an edit reads the link on the line after it');
+assert.ok(run('Edit', { file_path: wrappedWorkaroundFile, ...openWorkEdit })?.includes('L3 (todo in code)'), 'an edit that adds a todo is denied');
+const openWorkMultiEditReason = run('MultiEdit', { file_path: wrappedWorkaroundFile, edits: [workaroundEdit, openWorkEdit] });
+assert.ok(openWorkMultiEditReason?.includes('L3 (todo in code)'), 'a multiedit that adds a todo is denied');
+assert.ok(!openWorkMultiEditReason?.includes('(excuses a shortcut)'), 'a multiedit reads the link on the line after an edit');
+
+const laterEditReason = run('MultiEdit', { file_path: wrappedWorkaroundFile, edits: [{ old_string: 'retry();\nretry();', new_string: 'retry();\nsend();' }, { old_string: 'send();', new_string: 'send(); //TODO x' }] });
+assert.ok(laterEditReason?.includes('L4 (todo in code)'), `an edit is located in the text the edit before it left: ${laterEditReason}`);
+const repeatedCallFile = path.join(scratchDirectory, 'repeated-call.ts');
+fs.writeFileSync(repeatedCallFile, 'start();\nretry();\nretry();\n');
+const replaceAllReason = run('MultiEdit', { file_path: repeatedCallFile, edits: [{ old_string: 'retry();', new_string: 'send();', replace_all: true }, { old_string: 'send();\nsend();', new_string: 'send();\nsend(); //TODO x' }] });
+assert.ok(replaceAllReason?.includes('L3 (todo in code)'), `replace_all changes every match before the next edit is located: ${replaceAllReason}`);
+
+const oversizedFile = path.join(scratchDirectory, 'oversized.ts');
+fs.writeFileSync(oversizedFile, 'run();\n'.repeat(200_000));
+const oversizedRun = spawnSync('node', [guard], {
+  input: JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: oversizedFile, old_string: 'run();', new_string: 'run(); //TODO x' } }),
+  encoding: 'utf8',
+  env: { ...process.env, CLEAN_CODE_GUARD: '' },
+});
+assert.ok(JSON.parse(oversizedRun.stdout).systemMessage.includes('did not check this write'), 'a write to a file too large to check says so');
+
+const specLinkReason = write('a.ts', '// fetch the user, see https://example.com/spec\nconst user = await fetchUser(id)');
+assert.ok(specLinkReason?.includes('L1 (narration)'), `a link does not excuse a comment that narrates the code: ${specLinkReason}`);
+
+assertDenied('narration above a bug report link', 'a.ts', '// fetch the user\n// https://github.com/nodejs/node/issues/12\nconst user = await fetchUser(id)', 'L1 (narration)');
+
 const commentScanTarget = path.join(scratchDirectory, 'comment-scan-target.ts');
 fs.writeFileSync(commentScanTarget, '// Totals are in cents\n// and rounded down\nrun();\n');
 const commentScanRun = spawnSync('node', [guard, '--scan', commentScanTarget], { encoding: 'utf8' });

@@ -1,3 +1,5 @@
+import type { RunningAgent } from '../../../shared/board-session.ts'
+
 // The band in the session-progress mod keeps a copy of this table, so change both together.
 const AGENT_TYPES_WITH_OWN_COLOUR = ['coder', 'ui-designer', 'ui-reviewer', 'code-reviewer', 'researcher']
 const SHADE_TOWARD_TEXT_PERCENT = 55
@@ -7,6 +9,14 @@ function colourTypeOf(agentType: string): string {
 
   const charCodeSum = [...agentType].reduce((sum, character) => sum + (character.codePointAt(0) ?? 0), 0)
   return AGENT_TYPES_WITH_OWN_COLOUR[charCodeSum % AGENT_TYPES_WITH_OWN_COLOUR.length] // Reordering the table changes every other type's colour.
+}
+
+/** Start order keeps an agent's colour when it moves from running to finished. */
+export function agentColoursById(agents: RunningAgent[]): Map<string, string> {
+  const agentsByStart = agents.toSorted((a, b) => a.startedAtMs - b.startedAtMs)
+  const colours = agentColours(agentsByStart.map(({ agentType }) => agentType))
+
+  return new Map(agentsByStart.map(({ id }, index) => [id, colours[index]]))
 }
 
 /** A CSS colour for each agent, in order. The second agent of a type in one session is shaded, the third is plain again, and so on. */

@@ -3,7 +3,7 @@
 
 import path from 'path';
 import { commentMarkerFor, docstringStyleFor, isTestFile } from '../checks/source-text.ts';
-import { checksWalls, checksNames, newContentOf, readExisting } from './hook-input.ts';
+import { checksWalls, checksNames, editedPathOf, newContentOf, readExisting, readSourceFile } from './hook-input.ts';
 import { findBadNames } from '../checks/names.ts';
 import { findWalls } from '../checks/walls.ts';
 import { findSwallowedErrors } from '../checks/errors.ts';
@@ -24,7 +24,7 @@ import type { CommentMarker } from '../checks/source-text.ts';
 import type { CodeHit } from '../checks/code-spans.ts';
 import type { HookPayload, TextEdit, ToolInput } from './hook-input.ts';
 
-type Snippet = { content: string, firstLine: number | null, lineAfter: string };
+type Snippet = { content: string, firstLine: number | null, lineAfter: string, editedFile: string };
 type SnippetContext = { filePath: string, marker: CommentMarker, existingLines: Set<string>, existingContent: string };
 
 const VIOLATION_CATEGORIES = ['comments', 'docstrings', 'names', 'walls', 'density', 'errors', 'comment length', 'doc links', 'docstring sections', 'effects', 'yes/no as text', 'tests', 'queries'] as const;
@@ -83,31 +83,39 @@ const INSTRUCTIONS: Record<ViolationCategory, string> = {
     'is needed for signals or a custom save(), keep it and say why in a one-line comment.',
 };
 
-function firstLineOf(existingContent: string, oldString?: string): number | null {
-  const offset = oldString ? existingContent.indexOf(oldString) : -1;
-  return offset < 0 ? null : existingContent.slice(0, offset).split('\n').length;
+function editedSnippetOf({ old_string: replaced = '', new_string: content = '', replace_all: replacesAll = false }: TextEdit, fileBeforeEdit: string): Snippet {
+  const offset = replaced ? fileBeforeEdit.indexOf(replaced) : -1;
+  if (offset < 0) return { content, firstLine: null, lineAfter: '', editedFile: content };
+
+  const textBefore = fileBeforeEdit.slice(0, offset);
+  const textAfter = fileBeforeEdit.slice(offset + replaced.length);
+
+  return {
+    content,
+    firstLine: textBefore.split('\n').length,
+    lineAfter: textAfter.split('\n')[replaced.endsWith('\n') ? 0 : 1] ?? '',
+    editedFile: textBefore + content + (replacesAll ? textAfter.replaceAll(replaced, () => content) : textAfter),
+  };
 }
 
-function lineAfterEditOf(existingContent: string, oldString?: string): string {
-  const offset = oldString ? existingContent.indexOf(oldString) : -1;
-  if (offset < 0 || !oldString) return '';
+function editedSnippetsOf(edits: TextEdit[], existingContent: string): Snippet[] {
+  const snippets: Snippet[] = [];
+  let fileBeforeEdit = existingContent;
 
-  const linesAfter = existingContent.slice(offset + oldString.length).split('\n');
-  return linesAfter[oldString.endsWith('\n') ? 0 : 1] ?? '';
+  for (const edit of edits) {
+    const snippet = editedSnippetOf(edit, fileBeforeEdit);
+    snippets.push(snippet);
+    if (snippet.firstLine !== null) fileBeforeEdit = snippet.editedFile;
+  }
+  return snippets;
 }
 
 function snippetsOf(toolName: string, toolInput: ToolInput, existingContent: string): Snippet[] {
-  if (toolName === 'Edit' || toolName === 'MultiEdit') {
-    const edits: TextEdit[] = toolName === 'Edit' ? [toolInput] : toolInput.edits || [];
-    return edits.map(edit => ({
-      content: edit.new_string || '',
-      firstLine: firstLineOf(existingContent, edit.old_string),
-      lineAfter: lineAfterEditOf(existingContent, edit.old_string),
-    }));
-  }
+  if (toolName === 'Edit') return editedSnippetsOf([toolInput], existingContent);
+  if (toolName === 'MultiEdit') return editedSnippetsOf(toolInput.edits || [], existingContent);
 
   const firstLine = toolName === 'Write' ? 1 : null;
-  return newContentOf(toolName, toolInput).map(content => ({ content, firstLine, lineAfter: '' }));
+  return newContentOf(toolName, toolInput).map(content => ({ content, firstLine, lineAfter: '', editedFile: content }));
 }
 
 function lineLabel(snippet: Snippet, line: number): string {
@@ -126,8 +134,8 @@ function existingContextOf(filePath: string, existingContent: string, marker: Co
   return { existingLines, existingNames: new Set(existingBadNames) };
 }
 
-function docstringContextOf(snippet: Snippet, existingContent: string, existingLines: Set<string>) {
-  const precedingLines = snippet.firstLine ? existingContent.split('\n').slice(0, snippet.firstLine - 1) : [];
+function docstringContextOf(snippet: Snippet, existingLines: Set<string>) {
+  const precedingLines = snippet.firstLine ? snippet.editedFile.split('\n').slice(0, snippet.firstLine - 1) : [];
   return { existingLines, isAtFileStart: snippet.firstLine === 1, precedingLines };
 }
 
@@ -153,9 +161,9 @@ function findViolations(filePath: string, snippets: Snippet[], existingContent: 
   const docstringStyle = docstringStyleFor(filePath);
 
   for (const snippet of snippets) {
-    const docstringContext = docstringContextOf(snippet, existingContent, existingLines);
+    const docstringContext = docstringContextOf(snippet, existingLines);
     const docstringOpenWork = docstringStyle === 'python' ? findDocstringOpenWork(snippet.content, docstringContext) : [];
-    for (const hit of [...findSlop(snippet.content, marker), ...docstringOpenWork]) {
+    for (const hit of [...findSlop(snippet.content, marker, snippet), ...docstringOpenWork]) {
       violations.comments.push(`${lineLabel(snippet, hit.line)} (${hit.rule}): ${hit.text}`);
     }
     if (isCommentsOnly) continue;
@@ -230,25 +238,35 @@ function skillDenialFor(payload: HookPayload): string | null {
   }
 }
 
+function denyWrite(reason: string): void {
+  process.stdout.write(JSON.stringify({
+    hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
+  }));
+}
+
 function guardToolCall(input: string): void {
   const guardMode = (process.env.CLEAN_CODE_GUARD || '').toLowerCase();
   if (guardMode === 'off') return;
 
   const payload: HookPayload = JSON.parse(input.replace(/^﻿/, ''));
   const toolInput = payload.tool_input || {};
-  const filePath = toolInput.file_path || toolInput.notebook_path || toolInput.path || '';
+  const filePath = editedPathOf(toolInput);
   if (!commentMarkerFor(filePath)) return;
 
   const isCommentsOnly = guardMode === 'comments';
-  const existingContent = readExisting(filePath);
+  const skillDenial = isCommentsOnly ? null : skillDenialFor(payload);
+  if (skillDenial) return denyWrite(skillDenial);
+
+  const { content: existingContent, skipReason } = readExisting(filePath);
+  if (skipReason !== null) {
+    process.stdout.write(JSON.stringify({ systemMessage: `clean-code-guard did not check this write to ${filePath}: ${skipReason}` }));
+    return;
+  }
+
   const snippets = snippetsOf(payload.tool_name || '', toolInput, existingContent);
   const violations = findViolations(filePath, snippets, existingContent, { isCommentsOnly });
-  const reason = (!isCommentsOnly && skillDenialFor(payload)) || denyReasonFor(filePath, violations);
-  if (!reason) return;
-
-  process.stdout.write(JSON.stringify({
-    hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
-  }));
+  const violationDenial = denyReasonFor(filePath, violations);
+  if (violationDenial) denyWrite(violationDenial);
 }
 
 function scanFiles(filePaths: string[]): number {
@@ -260,8 +278,13 @@ function scanFiles(filePaths: string[]): number {
   };
 
   for (const filePath of filePaths) {
-    const content = readExisting(filePath);
-    const violations = findViolations(path.resolve(filePath), [{ content, firstLine: 1, lineAfter: '' }], '');
+    const { content, skipReason } = readSourceFile(filePath);
+    if (skipReason !== null) {
+      report(filePath, 'not scanned', [skipReason]);
+      continue;
+    }
+
+    const violations = findViolations(path.resolve(filePath), [{ content, firstLine: 1, lineAfter: '', editedFile: content }], '');
     for (const category of VIOLATION_CATEGORIES) report(filePath, category, violations[category]);
 
     const sizeHits = findOversized(path.resolve(filePath), content)

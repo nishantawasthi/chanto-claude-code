@@ -1,13 +1,15 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig } from 'vite'
 
-const BOARD_SERVER = `http://127.0.0.1:${process.env.BOARD_PORT || 4790}`
+import { BOARD_HOST, boardPortFrom } from '../shared/board-port.ts'
+
+const BOARD_SERVER = `http://${BOARD_HOST}:${boardPortFrom(process.env)}`
 
 export default defineConfig({
   plugins: [svelte()],
   build: { outDir: '../dist', emptyOutDir: true },
   server: {
-    host: '127.0.0.1',
+    host: BOARD_HOST,
     port: 4791,
     strictPort: true,
     proxy: {

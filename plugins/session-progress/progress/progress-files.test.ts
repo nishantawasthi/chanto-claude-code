@@ -215,6 +215,23 @@ test('a gone file is deleted by its listed name, whatever session id it holds', 
   expect(files.size).toBe(0)
 })
 
+test('reading the entries before the first save finds none, and a file gone since the listing is skipped', async () => {
+  const host = hostWithFiles(new Map())
+  const missingFolder = async () => Promise.reject(new Error(`list ${FOLDER} failed: ENOENT`))
+  const listedThenGone = async () => [{ name: 'session-2.json', kind: 'file' as const, size: 0, mtimeMs: NOW_MS, isLink: false }]
+
+  expect(await readSessionEntries({ ...host, fs: { ...host.fs, list: missingFolder } })).toEqual([])
+  expect(await readSessionEntries({ ...host, fs: { ...host.fs, list: listedThenGone } })).toEqual([])
+})
+
+test('reading the entries throws when the folder or a file in it cannot be read', async () => {
+  const host = hostWithFiles(new Map([[`${FOLDER}/session-2.json`, JSON.stringify(sessionEntry())]]))
+  const refuse = async () => Promise.reject(new Error('failed: EACCES'))
+
+  await expect(readSessionEntries({ ...host, fs: { ...host.fs, list: refuse } })).rejects.toThrow(/EACCES/)
+  await expect(readSessionEntries({ ...host, fs: { ...host.fs, read: refuse } })).rejects.toThrow(/EACCES/)
+})
+
 test('reading the entries skips a file whose step or agent is not an object of the right shape', async () => {
   const badSteps = [null, { title: 'Plan' }, { title: 'Plan', state: 'later' }, { title: 5, state: 'done' }]
   const files = new Map([

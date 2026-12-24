@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { commentMarkerFor } from '../checks/source-text.ts';
-import { newContentOf } from './hook-input.ts';
+import { editedPathOf, newContentOf } from './hook-input.ts';
 import type { HookPayload } from './hook-input.ts';
 
 // A typed /clean-code never calls the Skill tool; it arrives as UserPromptExpansion with command_name.
@@ -85,7 +85,7 @@ function recordWrite(payload: HookPayload): void {
   if (!payload.session_id) return;
 
   const toolInput = payload.tool_input || {};
-  const filePath = toolInput.file_path || toolInput.notebook_path || '';
+  const filePath = editedPathOf(toolInput);
   const toolName = payload.tool_name || '';
   if (!commentMarkerFor(filePath)) return;
 

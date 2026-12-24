@@ -1,5 +1,5 @@
 import { LICENSE_NOTICE } from './comments.ts';
-import { commentRangesOf, lineNumberAt, stripNonCode, tripleQuotedRangesOf } from './source-text.ts';
+import { commentRangesOf, lineNumberAt, startsItsLine, stripNonCode, tripleQuotedRangesOf } from './source-text.ts';
 import type { DocstringStyle, TextSpan } from './source-text.ts';
 
 type DocstringBlock = { firstLine: number, lines: string[] };
@@ -9,7 +9,6 @@ type DocstringContext = { existingLines?: Set<string>, isAtFileStart?: boolean, 
 const MAX_DOCSTRING_PROSE_LINES = 2;
 
 const JSDOC_OPENER = /^\/\*\*(\s|$)/;
-const PYTHON_STRING_PREFIX = /^\s*[rRuU]?$/;
 const PYTHON_DEFINITION_HEADER = /^(async\s+)?(def|class)\s/;
 const PYTHON_HEADER_END = /:\s*(#.*)?$/;
 const PYTHON_COMMENT_LINE = /^\s*#/;
@@ -62,11 +61,6 @@ function isPythonDocstringPosition(lines: string[], bracketBalances: number[], l
   const previousIndex = previousStatementLineIndex(lines, lineIndex);
   if (previousIndex < 0) return isAtFileStart;
   return endsDefinitionHeader(lines, bracketBalances, previousIndex);
-}
-
-function startsItsLine(content: string, offset: number): boolean {
-  const lineStart = content.lastIndexOf('\n', offset - 1) + 1;
-  return PYTHON_STRING_PREFIX.test(content.slice(lineStart, offset));
 }
 
 function pythonBlocksOf(content: string, context: DocstringContext): DocstringBlock[] {
@@ -122,4 +116,4 @@ function findLongDocstrings(content: string, style: DocstringStyle, context: Doc
 
 export type { DocstringBlock, DocstringContext };
 
-export { docstringBlocksOf, findLongDocstrings, isPreexisting, MAX_DOCSTRING_PROSE_LINES, startsItsLine, textLinesOf };
+export { docstringBlocksOf, findLongDocstrings, isPreexisting, MAX_DOCSTRING_PROSE_LINES, textLinesOf };

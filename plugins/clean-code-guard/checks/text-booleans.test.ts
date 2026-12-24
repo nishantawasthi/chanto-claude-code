@@ -44,6 +44,7 @@ const allowedLiterals = [
   ['a choices argument with a third value', 'app/models.py', "answer = models.CharField(choices=['yes', 'no', 'unsure'])"],
   ['sql with a third value', 'db/schema.sql', "ALTER TABLE survey ADD CHECK (answer IN ('yes', 'no', 'unsure'));"],
   ['a choices class named in a string', 'app/models.py', 'EXAMPLE = "class Answer(models.TextChoices): YES = 1"'],
+  ['a sql list in a comment', 'db/schema.sql', "-- was CHECK (answer IN ('yes', 'no'))\nALTER TABLE survey ADD answer BOOLEAN;"],
   ['a choices argument in a comment', 'app/models.py', "# was choices=['yes', 'no']\nanswer = models.BooleanField()"],
 ];
 

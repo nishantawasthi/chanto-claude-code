@@ -2,11 +2,10 @@ import { spawn } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
-import { BOARD_HOST } from '../shared/board-port.ts'
-import { hasErrorCode } from '../shared/error-details.ts'
+import { BOARD_HOST, BOARD_IDENTITY_PATH } from '../shared/board-port.ts'
+import { errorMessageOf, hasErrorCode } from '../shared/error-details.ts'
 import { readPluginVersion } from '../shared/plugin-version.ts'
 
-const BOARD_IDENTITY_PATH = '/__board/info'
 const ASK_TIMEOUT_MS = 1_000
 const START_TIMEOUT_MS = 10_000
 const STOP_TIMEOUT_MS = 5_000
@@ -14,7 +13,7 @@ const POLL_EVERY_MS = 100
 const SERVER_PATH = fileURLToPath(new URL('../server/main.ts', import.meta.url))
 
 type BoardIdentity = { version: string, processId: number }
-type PortHolder = { kind: 'free' } | { kind: 'other-program' } | ({ kind: 'board' } & BoardIdentity)
+type PortHolder = { kind: 'free' } | { kind: 'other-program' } | { kind: 'no-answer', reason: string } | ({ kind: 'board' } & BoardIdentity)
 
 export const boardAddress = (port: number) => `http://${BOARD_HOST}:${port}`
 
@@ -37,9 +36,14 @@ export async function askPortHolder(port: number): Promise<PortHolder> {
 
     return isBoardIdentity(answer) ? { kind: 'board', version: answer.version, processId: answer.processId } : { kind: 'other-program' }
   } catch (error) {
-    return isConnectionRefused(error) ? { kind: 'free' } : { kind: 'other-program' }
+    if (isConnectionRefused(error)) return { kind: 'free' }
+
+    const cause = error instanceof Error ? (error.cause ?? error) : error
+    return { kind: 'no-answer', reason: errorMessageOf(cause) }
   }
 }
+
+const noAnswerError = (port: number, reason: string) => new Error(`Asking port ${port} for the board failed: ${reason}. Set BOARD_PORT to another port.`)
 
 async function waitUntil(isDone: () => Promise<boolean>, timeoutMs: number, timeoutMessage: string) {
   const deadlineMs = Date.now() + timeoutMs
@@ -62,6 +66,7 @@ async function stopBoard(processId: number, port: number) {
 
   const isGone = async () => {
     const holder = await askPortHolder(port)
+    if (holder.kind === 'no-answer') return false
     return holder.kind !== 'board' || holder.processId !== processId
   }
   await waitUntil(isGone, STOP_TIMEOUT_MS, `The old board, process ${processId}, still holds port ${port}`)
@@ -87,6 +92,7 @@ export async function ensureBoard({ port }: { port: number }): Promise<{ address
   const version = readPluginVersion()
   const holder = await askPortHolder(port)
   if (holder.kind === 'other-program') throw new Error(`Another program answers on port ${port}. Set BOARD_PORT to a free port.`)
+  if (holder.kind === 'no-answer') throw noAnswerError(port, holder.reason)
   if (holder.kind === 'board' && holder.version === version) return { address: boardAddress(port) }
 
   if (holder.kind === 'board') await stopBoard(holder.processId, port)
@@ -106,6 +112,7 @@ export async function ensureBoard({ port }: { port: number }): Promise<{ address
 export async function stopRunningBoard({ port }: { port: number }): Promise<{ wasRunning: boolean }> {
   const holder = await askPortHolder(port)
   if (holder.kind === 'other-program') throw new Error(`Another program answers on port ${port}, not the board. Set BOARD_PORT to the board's port.`)
+  if (holder.kind === 'no-answer') throw noAnswerError(port, holder.reason)
   if (holder.kind === 'free') return { wasRunning: false }
 
   await stopBoard(holder.processId, port)
