@@ -11,7 +11,7 @@
   "web/src/components/EmptyPage.svelte": "105c57968ad13e05ab399ed9a1c14b39238fb931a65b6eaa0f7c2f0fe23463ed",
   "web/src/components/Icon.svelte": "ec44b4991aa8891d81730c72c7c46928aee03cee68eb114308ed7c4db3806a95",
   "web/src/components/LowerSections.svelte": "0dc41d42d6839eb169768495cd8ac92155d48fe0b240b13241890170efd41640",
-  "web/src/components/Masthead.svelte": "aecbbe843e5f85bc3d674261666345e0dc3509e279ac3789d7f78e15bb50a94e",
+  "web/src/components/Masthead.svelte": "b440128fe3209fdd1d0da52afadc5d8a9668c7208ce532b1eca5c6ef5f0e5719",
   "web/src/components/NeedsYou.svelte": "458f139b13e77ce396bfdb7b8ee96df9ec8139723922adaf39f19f7090c1a409",
   "web/src/components/SectionHead.svelte": "2e4bc77a544f1aa0417647aa44e53fc4dd72f99c3484b6d53179d3c89a1c4d2d",
   "web/src/components/SessionEntry.svelte": "b22f1be191fbc102abf86572bb02e89659f833b18ddf99ad08b23e43de941396",
@@ -26,5 +26,5 @@
   "web/src/state/board.svelte.ts": "933be8a3dc3c074b4ffac8a50daa35dbbf88c222b7b3b4dd5ac20bd52c5c3ce3",
   "web/src/state/detail.svelte.ts": "84413b4f417a2151cbf52a1b4d4c4e7c651d5588fa77d6b358f2bfdedd811a42",
   "web/src/tokens.css": "18679fd171ac71c9c25feda57453df9c87b9c719f5a883c3b5b1703a4f43d78d",
-  "web/vite.config.ts": "5e1b3087bbb0883cfc21b82f957e5303484fbe9bb3bd95799d665a97416264c3"
+  "web/vite.config.ts": "d6190383e11e898b1b197f6dfb49000b4ea726782ebd7416c9cc66b50c31be1a"
 }
