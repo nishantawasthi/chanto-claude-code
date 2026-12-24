@@ -41,8 +41,9 @@ test('pruneCapsLog drops entries older than the report window and keeps the newe
   assert.equal(fs.readFileSync(path.join(dataFolder, 'caps.jsonl'), 'utf8'), `${JSON.stringify(goodEntry)}\n`);
 });
 
-test('pruneCapsLog leaves a log with nothing old as it is', () => {
-  const dataFolder = dataFolderWithLog([JSON.stringify(goodEntry)]);
+test('pruneCapsLog leaves the log as it is until an entry is a day past the report window', () => {
+  const justExpiredEntry = { ...goodEntry, time: '2026-12-04T09:00:00.000Z' };
+  const dataFolder = dataFolderWithLog([JSON.stringify(justExpiredEntry), JSON.stringify(goodEntry)]);
   const logBefore = fs.readFileSync(path.join(dataFolder, 'caps.jsonl'), 'utf8');
 
   pruneCapsLog(dataFolder, Date.parse('2026-12-18T12:00:00Z'));

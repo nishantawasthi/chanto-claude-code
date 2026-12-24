@@ -17,42 +17,27 @@ export type SessionTotals = {
   updatedAt: string,
 };
 
-function emptyTotalsOf(sessionId: string): SessionTotals {
-  return { sessionId, caps: 0, charactersKeptOut: 0, readBacks: 0, wholeUses: 0, updatedAt: '' };
-}
-
-function readTotals(totalsPath: string, sessionId: string): SessionTotals {
-  if (!fs.existsSync(totalsPath)) return emptyTotalsOf(sessionId);
-
-  try {
-    const storedTotals: Partial<SessionTotals> = JSON.parse(fs.readFileSync(totalsPath, 'utf8'));
-    return { ...emptyTotalsOf(sessionId), ...storedTotals };
-  } catch {
-    // A corrupt totals file would fail every later cap of the session, so the count starts again from empty.
-    return emptyTotalsOf(sessionId);
-  }
-}
-
-function totalsAfter(totals: SessionTotals, capEntry: CapEntry): SessionTotals {
-  const isCap = capEntry.kind === 'cap';
+function sessionTotalsOf(sessionId: string, capEntries: CapEntry[]): SessionTotals {
+  const sessionEntries = capEntries.filter(capEntry => capEntry.sessionId === sessionId);
+  const caps = sessionEntries.filter(({ kind }) => kind === 'cap');
 
   return {
-    ...totals,
-    caps: totals.caps + (isCap ? 1 : 0),
-    charactersKeptOut: totals.charactersKeptOut + (isCap ? capEntry.charactersBefore - capEntry.charactersAfter : 0),
-    readBacks: totals.readBacks + (capEntry.kind === 'read-back' ? 1 : 0),
-    wholeUses: totals.wholeUses + (capEntry.kind === 'whole' ? 1 : 0),
-    updatedAt: capEntry.time,
+    sessionId,
+    caps: caps.length,
+    charactersKeptOut: caps.reduce((sum, { charactersBefore, charactersAfter }) => sum + charactersBefore - charactersAfter, 0),
+    readBacks: sessionEntries.filter(({ kind }) => kind === 'read-back').length,
+    wholeUses: sessionEntries.filter(({ kind }) => kind === 'whole').length,
+    updatedAt: sessionEntries.at(-1)?.time ?? '',
   };
 }
 
-export function addToSessionTotals(totalsFolder: string, capEntry: CapEntry): void {
-  const totalsPath = path.join(totalsFolder, `${capEntry.sessionId}${TOTALS_FILE_SUFFIX}`);
-  const writingPath = path.join(totalsFolder, `${capEntry.sessionId}.${process.pid}${WRITING_FILE_SUFFIX}`);
-  const totals = totalsAfter(readTotals(totalsPath, capEntry.sessionId), capEntry);
+/** Counts the session again from the log each time, so a count that two hooks wrote at once is right again at the next cap. */
+export function writeSessionTotals(totalsFolder: string, sessionId: string, capEntries: CapEntry[]): void {
+  const totalsPath = path.join(totalsFolder, `${sessionId}${TOTALS_FILE_SUFFIX}`);
+  const writingPath = path.join(totalsFolder, `${sessionId}.${process.pid}${WRITING_FILE_SUFFIX}`);
 
   fs.mkdirSync(totalsFolder, { recursive: true });
-  fs.writeFileSync(writingPath, JSON.stringify(totals));
+  fs.writeFileSync(writingPath, JSON.stringify(sessionTotalsOf(sessionId, capEntries)));
   fs.renameSync(writingPath, totalsPath);
 }
 
