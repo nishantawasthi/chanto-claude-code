@@ -79,11 +79,13 @@ const JSX_EXPRESSIONS_MAX = 8;
 const JSX_SPAN_MAX_CHARACTERS = 200;
 const JSX_TEXT_THEN_EXPRESSIONS = String.raw`(?:[^<>{}\n]{0,${JSX_SPAN_MAX_CHARACTERS}}\{[^{}\n]{0,${JSX_SPAN_MAX_CHARACTERS}}\}){0,${JSX_EXPRESSIONS_MAX}}`;
 const JSX_EXPRESSIONS_THEN_TEXT = String.raw`(?:\{[^{}\n]{0,${JSX_SPAN_MAX_CHARACTERS}}\}[^<>{}\n]{0,${JSX_SPAN_MAX_CHARACTERS}}){0,${JSX_EXPRESSIONS_MAX}}`;
+
 const JSX_ATTRIBUTES_MAX_CHARACTERS = 400;
 const JSX_OPENING_TAG = String.raw`<(?<tag>[A-Za-z][\w.:-]*)(?:=>|[^<>\n]){0,${JSX_ATTRIBUTES_MAX_CHARACTERS}}>`;
 const JSX_TAG_END = String.raw`(?:(?<![\w$)\]]\s*)(?:<[A-Za-z][\w.:-]*(?:=>|[^<>\n]){0,${JSX_ATTRIBUTES_MAX_CHARACTERS}}|<)|<\/[A-Za-z][\w.:-]*\s*)>`;
 const JSX_TEXT_IN_TAG_PAIR = String.raw`(?<=${JSX_OPENING_TAG}${JSX_TEXT_THEN_EXPRESSIONS})${JSX_TEXT_RUN}(?=${JSX_EXPRESSIONS_THEN_TEXT}<\/\k<tag>\s*>)`;
 const JSX_TEXT_AFTER_TAG = String.raw`(?<=${JSX_TAG_END}${JSX_TEXT_THEN_EXPRESSIONS})${JSX_TEXT_RUN}(?=<\/?[A-Za-z>]|\{)`;
+
 const LITERAL_OR_COMMENT_BY_MARKER: Record<CommentMarker, RegExp> = {
   '//': new RegExp(`${JSX_TEXT_IN_TAG_PAIR}|${JSX_TEXT_AFTER_TAG}|${SLASH_NON_CODE.source}`, 'gm'),
   '#': HASH_NON_CODE,

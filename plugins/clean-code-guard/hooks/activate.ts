@@ -58,7 +58,6 @@ function hasRulesInContext(payload: HookPayload): boolean {
   return eventNames.includes('skillInvoked') || eventNames.includes('briefInjected');
 }
 
-/** Plain text at session start; every other event takes its context as JSON. */
 function contextOutputFor(payload: HookPayload, context: string): string {
   const event = payload.hook_event_name || 'SessionStart';
   if (event !== 'UserPromptSubmit' && event !== 'SubagentStart') return context;
