@@ -24,7 +24,7 @@ import type { CommentMarker } from '../checks/source-text.ts';
 import type { CodeHit } from '../checks/code-spans.ts';
 import type { HookPayload, TextEdit, ToolInput } from './hook-input.ts';
 
-type Snippet = { content: string, firstLine: number | null, lineAfter: string };
+type Snippet = { content: string, firstLine: number | null, lineAfter: string, editedFile: string };
 type SnippetContext = { filePath: string, marker: CommentMarker, existingLines: Set<string>, existingContent: string };
 
 const VIOLATION_CATEGORIES = ['comments', 'docstrings', 'names', 'walls', 'density', 'errors', 'comment length', 'doc links', 'docstring sections', 'effects', 'yes/no as text', 'tests', 'queries'] as const;
@@ -83,31 +83,29 @@ const INSTRUCTIONS: Record<ViolationCategory, string> = {
     'is needed for signals or a custom save(), keep it and say why in a one-line comment.',
 };
 
-function firstLineOf(existingContent: string, oldString?: string): number | null {
-  const offset = oldString ? existingContent.indexOf(oldString) : -1;
-  return offset < 0 ? null : existingContent.slice(0, offset).split('\n').length;
-}
+function editedSnippetOf({ old_string: replaced = '', new_string: content = '' }: TextEdit, existingContent: string): Snippet {
+  const offset = replaced ? existingContent.indexOf(replaced) : -1;
+  if (offset < 0) return { content, firstLine: null, lineAfter: '', editedFile: content };
 
-function lineAfterEditOf(existingContent: string, oldString?: string): string {
-  const offset = oldString ? existingContent.indexOf(oldString) : -1;
-  if (offset < 0 || !oldString) return '';
+  const textBefore = existingContent.slice(0, offset);
+  const textAfter = existingContent.slice(offset + replaced.length);
 
-  const linesAfter = existingContent.slice(offset + oldString.length).split('\n');
-  return linesAfter[oldString.endsWith('\n') ? 0 : 1] ?? '';
+  return {
+    content,
+    firstLine: textBefore.split('\n').length,
+    lineAfter: textAfter.split('\n')[replaced.endsWith('\n') ? 0 : 1] ?? '',
+    editedFile: textBefore + content + textAfter,
+  };
 }
 
 function snippetsOf(toolName: string, toolInput: ToolInput, existingContent: string): Snippet[] {
   if (toolName === 'Edit' || toolName === 'MultiEdit') {
     const edits: TextEdit[] = toolName === 'Edit' ? [toolInput] : toolInput.edits || [];
-    return edits.map(edit => ({
-      content: edit.new_string || '',
-      firstLine: firstLineOf(existingContent, edit.old_string),
-      lineAfter: lineAfterEditOf(existingContent, edit.old_string),
-    }));
+    return edits.map(edit => editedSnippetOf(edit, existingContent));
   }
 
   const firstLine = toolName === 'Write' ? 1 : null;
-  return newContentOf(toolName, toolInput).map(content => ({ content, firstLine, lineAfter: '' }));
+  return newContentOf(toolName, toolInput).map(content => ({ content, firstLine, lineAfter: '', editedFile: content }));
 }
 
 function lineLabel(snippet: Snippet, line: number): string {
@@ -155,7 +153,7 @@ function findViolations(filePath: string, snippets: Snippet[], existingContent: 
   for (const snippet of snippets) {
     const docstringContext = docstringContextOf(snippet, existingContent, existingLines);
     const docstringOpenWork = docstringStyle === 'python' ? findDocstringOpenWork(snippet.content, docstringContext) : [];
-    for (const hit of [...findSlop(snippet.content, marker), ...docstringOpenWork]) {
+    for (const hit of [...findSlop(snippet.content, marker, snippet), ...docstringOpenWork]) {
       violations.comments.push(`${lineLabel(snippet, hit.line)} (${hit.rule}): ${hit.text}`);
     }
     if (isCommentsOnly) continue;
@@ -261,7 +259,7 @@ function scanFiles(filePaths: string[]): number {
 
   for (const filePath of filePaths) {
     const content = readExisting(filePath);
-    const violations = findViolations(path.resolve(filePath), [{ content, firstLine: 1, lineAfter: '' }], '');
+    const violations = findViolations(path.resolve(filePath), [{ content, firstLine: 1, lineAfter: '', editedFile: content }], '');
     for (const category of VIOLATION_CATEGORIES) report(filePath, category, violations[category]);
 
     const sizeHits = findOversized(path.resolve(filePath), content)

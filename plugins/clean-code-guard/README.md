@@ -11,6 +11,16 @@ Coding rules in a skill, with hooks that hold Claude to them.
 - After a large change, Claude runs a scan that also names functions past 50 lines and files past 500.
 - Subagents that write code get a short brief of the rules when they start.
 
+The `CLEAN_CODE_GUARD` environment variable turns it down or off:
+
+| Value | What still runs |
+|---|---|
+| not set | Everything above |
+| `comments` | On a write, only the checks for comments that narrate the code, TODOs, notes that excuse a shortcut and commented-out code. The brief and the scan stay on |
+| `off` | Nothing |
+
+Set it for one session with `CLEAN_CODE_GUARD=off claude`, or for every session under `env` in `settings.json` in your Claude config folder.
+
 Needs Node 22.18 or newer.
 
 ## Install

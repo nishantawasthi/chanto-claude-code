@@ -581,6 +581,22 @@ fs.writeFileSync(scanTarget, 'const tmp = 1;\n');
 const scanRun = spawnSync('node', [guard, '--scan', scanTarget], { encoding: 'utf8' });
 assert.strictEqual(scanRun.status, 1, 'scan exits 1 on hits');
 assert.ok(scanRun.stdout.includes('[names] L1 tmp'), `scan output: ${scanRun.stdout}`);
+const openWorkScanTarget = path.join(scratchDirectory, 'open-work-scan-target.ts');
+fs.writeFileSync(openWorkScanTarget, 'retry(); //TODO x\n// Workaround for a Safari bug, remove once we upgrade:\n// https://bugs.webkit.org/show_bug.cgi?id=1234\nretry();\n');
+const openWorkScanRun = spawnSync('node', [guard, '--scan', openWorkScanTarget], { encoding: 'utf8' });
+assert.ok(openWorkScanRun.stdout.includes('[comments] L1 (todo in code)'), `scan output: ${openWorkScanRun.stdout}`);
+assert.ok(!openWorkScanRun.stdout.includes('(excuses a shortcut)'), `scan output: ${openWorkScanRun.stdout}`);
+
+const wrappedWorkaroundFile = path.join(scratchDirectory, 'wrapped-workaround.ts');
+fs.writeFileSync(wrappedWorkaroundFile, '// Workaround for a Safari bug:\n// https://bugs.webkit.org/show_bug.cgi?id=1234\nretry();\nretry();\n');
+const workaroundEdit = { old_string: '// Workaround for a Safari bug:', new_string: '// Workaround for a Safari bug, remove once we upgrade:' };
+const openWorkEdit = { old_string: 'retry();\nretry();', new_string: 'retry(); //TODO x\nretry();' };
+assert.strictEqual(run('Edit', { file_path: wrappedWorkaroundFile, ...workaroundEdit }), null, 'an edit reads the link on the line after it');
+assert.ok(run('Edit', { file_path: wrappedWorkaroundFile, ...openWorkEdit })?.includes('L3 (todo in code)'), 'an edit that adds a todo is denied');
+const openWorkMultiEditReason = run('MultiEdit', { file_path: wrappedWorkaroundFile, edits: [workaroundEdit, openWorkEdit] });
+assert.ok(openWorkMultiEditReason?.includes('L3 (todo in code)'), 'a multiedit that adds a todo is denied');
+assert.ok(!openWorkMultiEditReason?.includes('(excuses a shortcut)'), 'a multiedit reads the link on the line after an edit');
+
 const commentScanTarget = path.join(scratchDirectory, 'comment-scan-target.ts');
 fs.writeFileSync(commentScanTarget, '// Totals are in cents\n// and rounded down\nrun();\n');
 const commentScanRun = spawnSync('node', [guard, '--scan', commentScanTarget], { encoding: 'utf8' });

@@ -1,8 +1,8 @@
-import { startsItsLine } from './docstrings.ts';
-import { commentRangesOf, lineNumberAt, tripleQuotedRangesOf } from './source-text.ts';
+import { commentRangesOf, lineNumberAt, startsItsLine, tripleQuotedRangesOf } from './source-text.ts';
 import type { CommentMarker, TextSpan } from './source-text.ts';
 
 type CommentBlock = { firstLine: number, lines: string[], isAloneOnItsLine: boolean };
+type CommentNote = { firstLine: number, lines: string[] };
 
 const DASH_LITERAL_OR_COMMENT = /'(?:''|\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|--[^\n]*/g;
 const SHEBANG = /^#!/;
@@ -62,6 +62,31 @@ function standaloneStringBlocksOf(content: string): CommentBlock[] {
     .map(range => blockOf(content, range));
 }
 
-export type { CommentBlock };
+function continuesNote(note: CommentNote, previousBlock: CommentBlock, block: CommentBlock): boolean {
+  const touchesNote = block.firstLine === note.firstLine + note.lines.length;
+  return touchesNote && (block.isAloneOnItsLine || previousBlock.isAloneOnItsLine);
+}
 
-export { commentBlocksOf, standaloneStringBlocksOf };
+/** Comments and docstrings with touching ones read as one note, so a link may stand on another line than the words it belongs to. */
+function commentNotesOf(content: string, marker: CommentMarker): CommentNote[] {
+  const stringBlocks = marker === '#' ? standaloneStringBlocksOf(content) : [];
+  const blocks = [...commentBlocksOf(content, marker), ...stringBlocks].sort((first, second) => first.firstLine - second.firstLine);
+  const notes: CommentNote[] = [];
+
+  for (const [index, block] of blocks.entries()) {
+    const note = notes[notes.length - 1];
+    if (note && continuesNote(note, blocks[index - 1], block)) note.lines.push(...block.lines);
+    else notes.push({ firstLine: block.firstLine, lines: [...block.lines] });
+  }
+  return notes;
+}
+
+/** The whole note a comment line belongs to, or the comment alone when no note holds it. */
+function noteTextAt(notes: CommentNote[], lineNumber: number, commentText: string): string {
+  const note = notes.find(({ firstLine, lines }) => lines[lineNumber - firstLine]?.includes(commentText.trim()));
+  return note ? note.lines.join('\n') : commentText;
+}
+
+export type { CommentBlock, CommentNote };
+
+export { commentBlocksOf, commentNotesOf, noteTextAt };

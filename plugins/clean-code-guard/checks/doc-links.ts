@@ -1,7 +1,7 @@
 import { LICENSE_NOTICE } from './comments.ts';
 import { UPSTREAM_BUG_WORDS } from './upstream-workaround.ts';
-import { commentBlocksOf, standaloneStringBlocksOf } from './comment-blocks.ts';
-import type { CommentBlock } from './comment-blocks.ts';
+import { commentNotesOf } from './comment-blocks.ts';
+import type { CommentNote } from './comment-blocks.ts';
 import type { CommentMarker } from './source-text.ts';
 
 type DocLink = { line: number, text: string };
@@ -27,37 +27,27 @@ function isDocToolLink(link: string, originRepo: string | null, isUpstreamBugNot
   return originRepo !== null && issueRepo === originRepo;
 }
 
-function holdsDocLink(commentLine: string, blockText: string, originRepo: string | null): boolean {
+function holdsDocLink(commentLine: string, noteText: string, originRepo: string | null): boolean {
   const links = commentLine.match(LINK) ?? [];
-  const isUpstreamBugNote = UPSTREAM_BUG_WORDS.test(blockText);
+  const isUpstreamBugNote = UPSTREAM_BUG_WORDS.test(noteText);
   if (links.some(link => isDocToolLink(link, originRepo, isUpstreamBugNote))) return true;
   return DOCS_PATH.test(commentLine.replace(LINK, ' '));
 }
 
-function neighbouringText(block: CommentBlock, blocks: CommentBlock[]): string {
-  const endLine = block.firstLine + block.lines.length;
-  const touching = blocks.filter(other => other.firstLine + other.lines.length === block.firstLine || other.firstLine === endLine);
-  return [...touching, block].flatMap(({ lines }) => lines).join('\n');
-}
-
-function docLinksIn(block: CommentBlock, blocks: CommentBlock[], contentLines: string[], { existingLines = new Set<string>(), originRepo = null }: DocLinkContext): DocLink[] {
-  const blockText = neighbouringText(block, blocks);
-  return block.lines.flatMap((commentLine, index) => {
-    const lineNumber = block.firstLine + index;
+function docLinksIn(note: CommentNote, contentLines: string[], { existingLines = new Set<string>(), originRepo = null }: DocLinkContext): DocLink[] {
+  const noteText = note.lines.join('\n');
+  return note.lines.flatMap((commentLine, index) => {
+    const lineNumber = note.firstLine + index;
     const fullLine = contentLines[lineNumber - 1].trim();
     const isExempt = existingLines.has(fullLine) || LICENSE_NOTICE.test(commentLine);
-    return !isExempt && holdsDocLink(commentLine, blockText, originRepo) ? [{ line: lineNumber, text: fullLine }] : [];
+    return !isExempt && holdsDocLink(commentLine, noteText, originRepo) ? [{ line: lineNumber, text: fullLine }] : [];
   });
 }
 
 /** Comment and docstring lines written in this snippet that link to a spec, a ticket, a design doc or a docs file. */
 function findDocLinks(content: string, marker: CommentMarker, context: DocLinkContext = {}): DocLink[] {
   const contentLines = content.split('\n');
-  const stringBlocks = marker === '#' ? standaloneStringBlocksOf(content) : [];
-  const blocks = [...commentBlocksOf(content, marker), ...stringBlocks];
-  return blocks
-    .flatMap(block => docLinksIn(block, blocks, contentLines, context))
-    .sort((first, second) => first.line - second.line);
+  return commentNotesOf(content, marker).flatMap(note => docLinksIn(note, contentLines, context));
 }
 
 export { findDocLinks };

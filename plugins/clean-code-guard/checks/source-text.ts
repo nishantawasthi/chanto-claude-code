@@ -124,6 +124,13 @@ function tripleQuotedRangesOf(content: string): TextSpan[] {
     .map(match => ({ start: match.index, end: match.index + match[0].length }));
 }
 
+const PYTHON_STRING_PREFIX = /^\s*[rRuU]?$/;
+
+function startsItsLine(content: string, offset: number): boolean {
+  const lineStart = content.lastIndexOf('\n', offset - 1) + 1;
+  return PYTHON_STRING_PREFIX.test(content.slice(lineStart, offset));
+}
+
 function normalizeCommentText(text: string): string {
   return text.replace(/^[\s*\/!#\-=~>|:]+/, '').trim().toLowerCase();
 }
@@ -172,6 +179,7 @@ export {
   isTestFile,
   lineNumberAt,
   normalizeCommentText,
+  startsItsLine,
   tripleQuotedRangesOf,
   stringLiteralRangesOf,
   stripNonCode,

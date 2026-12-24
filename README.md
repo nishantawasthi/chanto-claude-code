@@ -154,7 +154,7 @@ Coding rules in a skill, and hooks that hold Claude to them.
 |---|---|
 | Walls of code | 12 or more statements in a row with no blank line |
 | Vague names | A declaration is named `data`, `result`, `item` or similar, or ends in `Data`, `Info` or `Helper` |
-| Narrating comments | A comment narrates the code, a TODO has no owner, or code is commented out |
+| Narrating comments | A comment narrates the code, holds a TODO or excuses a shortcut, or code is commented out |
 | Swallowed errors | An empty `catch` or `except` has no comment saying why |
 | Long docstrings | A docstring runs past two lines of prose, counted up to its first tag, example or section header such as `Raises:` |
 
@@ -166,6 +166,7 @@ After Claude writes 40 or more new lines, it runs a scan that also names these, 
 | Big files | A file passes 500 lines |
 
 - A subagent gets a short brief of the rules when it starts.
+- Set the environment variable `CLEAN_CODE_GUARD` to `off` to turn it off, or to `comments` to keep only the comment checks on a write.
 - Agents that write no code start without it: `Explore`, `Plan`, `claude-code-guide`, `statusline-setup`, `researcher`, `ui-reviewer` and `web-fetch`.
 
 <br>
