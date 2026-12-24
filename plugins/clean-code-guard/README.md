@@ -19,7 +19,14 @@ The `CLEAN_CODE_GUARD` environment variable turns it down or off:
 | `comments` | On a write, only the checks for comments that narrate the code, TODOs, notes that excuse a shortcut and commented-out code. The brief and the scan stay on |
 | `off` | Nothing |
 
-Set it for one session with `CLEAN_CODE_GUARD=off claude`, or for every session under `env` in `settings.json` in your Claude config folder.
+Two more variables change one part each:
+
+| Variable | What it does |
+|---|---|
+| `CLEAN_CODE_REVIEW_LINES` | How many new lines ask for the scan: a whole number above 0, and 40 when not set |
+| `CLEAN_CODE_DENSITY` | `off` stops the check for too many comments in a long write |
+
+Set any of them for one session with `CLEAN_CODE_GUARD=off claude`, or for every session under `env` in `settings.json` in your Claude config folder. A file over 1 MB is not checked, and the guard says so.
 
 Needs Node 22.18 or newer.
 

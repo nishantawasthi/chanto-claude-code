@@ -167,6 +167,7 @@ After Claude writes 40 or more new lines, it runs a scan that also names these, 
 
 - A subagent gets a short brief of the rules when it starts.
 - Set the environment variable `CLEAN_CODE_GUARD` to `off` to turn it off, or to `comments` to keep only the comment checks on a write.
+- `CLEAN_CODE_REVIEW_LINES` changes how many new lines ask for the scan, and `CLEAN_CODE_DENSITY=off` stops the check for too many comments in a long write.
 - Agents that write no code start without it: `Explore`, `Plan`, `claude-code-guide`, `statusline-setup`, `researcher`, `ui-reviewer` and `web-fetch`.
 
 <br>

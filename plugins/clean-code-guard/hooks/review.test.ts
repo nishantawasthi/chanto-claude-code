@@ -28,6 +28,20 @@ const trackWrite = (filePath: string, lineCount: number, agentId?: string) => ru
 const stop = (extraPayload: Record<string, unknown> = {}, env: Record<string, string> = {}) => runHook('review.ts', { hook_event_name: 'Stop', cwd: '/repo', ...extraPayload }, env);
 const subagentStop = (agentId: string) => runHook('review.ts', { hook_event_name: 'SubagentStop', agent_id: agentId });
 
+function stopAfter45Lines(reviewLines: string) {
+  const session = { session_id: `review-lines-${reviewLines}` };
+  runHook('track.ts', { ...session, hook_event_name: 'PostToolUse', tool_name: 'Write', tool_input: { file_path: '/repo/src/billing.ts', content: codeLines(45) } });
+  return stop(session, { CLEAN_CODE_REVIEW_LINES: reviewLines });
+}
+
+assert.strictEqual(stopAfter45Lines('60'), null, 'a stop below the line count in the environment passes');
+assert.strictEqual(stopAfter45Lines('45').systemMessage, undefined, 'a usable line count needs no message');
+for (const badLineCount of ['0', 'many', '2.5']) {
+  const { decision, systemMessage } = stopAfter45Lines(badLineCount);
+  assert.strictEqual(decision, 'block', 'a line count that is no whole number above 0 falls back to the default');
+  assert.ok(systemMessage.includes(badLineCount), 'the stop names the line count it did not use');
+}
+
 trackWrite('/repo/src/billing.ts', 30);
 trackWrite('/repo/src/summary.tsx', 20);
 trackWrite('/repo/README.md', 200);
