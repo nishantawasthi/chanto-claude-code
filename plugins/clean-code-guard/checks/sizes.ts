@@ -1,4 +1,4 @@
-import { commentMarkerFor, commentRangesOf, indentedBlockEndIndex, isTestFile, stripNonCode } from './source-text.ts';
+import { commentMarkerFor, commentRangesOf, indentedBlockEndIndex, isTestFile, startsItsLine, stripNonCode, tripleQuotedRangesOf } from './source-text.ts';
 import type { CommentMarker } from './source-text.ts';
 
 type FunctionHeader = { name: string, start: number, bodyOpen: number };
@@ -18,8 +18,9 @@ const CONTROL_KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'with
 const ASSIGNED_NAME = /([\w$]+)\s*(?::[^=]*)?[=:]\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)?\s*$/;
 const ASSIGNED_NAME_SEARCH_LENGTH = 500;
 
-const PYTHON_TRIPLE_QUOTE = /[rRuUbB]?("""|''')/g;
+const NOTHING_LEFT_ON_LINE = /^[^\S\n]*(?:\n|$)/;
 const TYPE_LITERAL_BRACE_CONTEXT = /(?:[:|&<,(\[=?]|=>|\b(?:is|asserts|extends|keyof|readonly))$/;
+const TYPE_CONTEXT_MAX_CHARACTERS = ' readonly'.length;
 const PYTHON_DEF = /^(\s*)(?:async\s+)?def\s+(\w+)\s*\(/;
 const ANONYMOUS = '(anonymous)';
 
@@ -33,28 +34,11 @@ function blankRanges(content: string, ranges: TextRange[]): string {
   return blanked;
 }
 
-function isAloneOnItsLines(content: string, { start, end }: TextRange): boolean {
-  const lineStart = content.lastIndexOf('\n', start - 1) + 1;
-  const lineEnd = content.indexOf('\n', end);
-  const textAfter = content.slice(end, lineEnd < 0 ? content.length : lineEnd);
-
-  return content.slice(lineStart, start).trim() === '' && textAfter.trim() === '';
-}
-
-// Strings are paired in order from the top, so the closing quotes of an assigned string are never read as the opening of a bare one.
+/** Each range starts at its line start, so a string prefix such as `r` is no code either. */
 function pythonBareStringRangesOf(content: string): TextRange[] {
-  const tripleQuote = new RegExp(PYTHON_TRIPLE_QUOTE);
-  const bareStrings: TextRange[] = [];
-
-  for (let opener = tripleQuote.exec(content); opener; opener = tripleQuote.exec(content)) {
-    const closeIndex = content.indexOf(opener[1], tripleQuote.lastIndex);
-    if (closeIndex < 0) break;
-
-    const quotedString = { start: opener.index, end: closeIndex + opener[1].length };
-    if (isAloneOnItsLines(content, quotedString)) bareStrings.push(quotedString);
-    tripleQuote.lastIndex = quotedString.end;
-  }
-  return bareStrings;
+  return tripleQuotedRangesOf(content)
+    .filter(({ start, end }) => startsItsLine(content, start) && NOTHING_LEFT_ON_LINE.test(content.slice(end)))
+    .map(({ start, end }) => ({ start: content.lastIndexOf('\n', start - 1) + 1, end }));
 }
 
 function blankBareStrings(content: string, marker: CommentMarker): string {
@@ -95,8 +79,10 @@ function assignedNameBefore(code: string, offset: number): string {
 }
 
 function isTypeLiteralBrace(code: string, braceIndex: number): boolean {
-  const before = code.slice(Math.max(0, braceIndex - 20), braceIndex).trimEnd();
-  return TYPE_LITERAL_BRACE_CONTEXT.test(before);
+  let contextEnd = braceIndex;
+  while (/\s/.test(code.charAt(contextEnd - 1))) contextEnd--;
+
+  return TYPE_LITERAL_BRACE_CONTEXT.test(code.slice(Math.max(0, contextEnd - TYPE_CONTEXT_MAX_CHARACTERS), contextEnd));
 }
 
 function bodyOpenAfterReturnType(code: string, colonIndex: number): number {
