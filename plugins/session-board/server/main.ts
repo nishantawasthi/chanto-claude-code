@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { BOARD_HOST, boardPortFrom } from '../shared/board-port.ts'
+import { BOARD_HOST, BOARD_IDENTITY_PATH, boardPortFrom } from '../shared/board-port.ts'
 import { hasErrorCode } from '../shared/error-details.ts'
 import { readPluginVersion } from '../shared/plugin-version.ts'
 import { isAllowedHost } from './allowed-host.ts'
@@ -14,7 +14,6 @@ import { withContextSavings } from './context-savings.ts'
 import { contextSavingsFolderFrom, progressFolderFrom } from './progress-folder.ts'
 import { createProgressWatch } from './progress-watch.ts'
 
-const BOARD_IDENTITY_PATH = '/__board/info'
 // Stale and hidden marks change with time alone, so the folder is read again even when nothing in it changed.
 const REREAD_EVERY_MS = 5_000
 const WATCH_SETTLE_MS = 100

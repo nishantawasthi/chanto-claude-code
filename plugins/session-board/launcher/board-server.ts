@@ -2,11 +2,10 @@ import { spawn } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
-import { BOARD_HOST } from '../shared/board-port.ts'
+import { BOARD_HOST, BOARD_IDENTITY_PATH } from '../shared/board-port.ts'
 import { errorMessageOf, hasErrorCode } from '../shared/error-details.ts'
 import { readPluginVersion } from '../shared/plugin-version.ts'
 
-const BOARD_IDENTITY_PATH = '/__board/info'
 const ASK_TIMEOUT_MS = 1_000
 const START_TIMEOUT_MS = 10_000
 const STOP_TIMEOUT_MS = 5_000
