@@ -22,6 +22,8 @@ function sessionEntry(overrides: Partial<SessionEntry> = {}): SessionEntry {
   }
 }
 
+const permissionWait = { kind: 'permission', sinceMs: NOW_MS } as const
+
 const runningCoder = { id: 'agent-1', agentType: 'coder', description: 'Build it', startedAtMs: NOW_MS }
 
 describe('groupOf', () => {
@@ -66,8 +68,8 @@ describe('readBoardSessions', () => {
 
   before(async () => {
     folder = await mkdtemp(join(tmpdir(), 'session-board-'))
-    await writeFile(join(folder, 'fresh.json'), JSON.stringify(sessionEntry({ sessionId: 'fresh', isBusy: true })))
-    await writeFile(join(folder, 'quiet.json'), JSON.stringify(sessionEntry({ sessionId: 'quiet', heartbeatAtMs: NOW_MS - STALE_AFTER_MS - 1 })))
+    await writeFile(join(folder, 'fresh.json'), JSON.stringify(sessionEntry({ sessionId: 'fresh', isBusy: true, waitingOn: permissionWait })))
+    await writeFile(join(folder, 'quiet.json'), JSON.stringify(sessionEntry({ sessionId: 'quiet', heartbeatAtMs: NOW_MS - STALE_AFTER_MS - 1, waitingOn: permissionWait })))
     await writeFile(join(folder, 'gone.json'), JSON.stringify(sessionEntry({ sessionId: 'gone', heartbeatAtMs: NOW_MS - HIDDEN_AFTER_MS - 1 })))
     await writeFile(join(folder, 'half-written.json'), JSON.stringify(sessionEntry({ sessionId: 'half-written' })).slice(0, 40))
     await writeFile(join(folder, 'not-an-entry.json'), JSON.stringify({ sessionId: 'not-an-entry' }))
@@ -75,6 +77,7 @@ describe('readBoardSessions', () => {
     await writeFile(join(folder, 'unknown-state.json'), JSON.stringify({ ...sessionEntry({ sessionId: 'unknown-state' }), steps: [{ title: 'Scaffold', state: 'paused' }] }))
     await writeFile(join(folder, 'untitled-step.json'), JSON.stringify({ ...sessionEntry({ sessionId: 'untitled-step' }), steps: [{ state: 'done' }] }))
     await writeFile(join(folder, 'null-agent.json'), JSON.stringify({ ...sessionEntry({ sessionId: 'null-agent' }), agents: [null] }))
+    await writeFile(join(folder, 'unknown-wait.json'), JSON.stringify({ ...sessionEntry({ sessionId: 'unknown-wait' }), waitingOn: { kind: 'coffee', sinceMs: NOW_MS } }))
     await writeFile(join(folder, 'notes.txt'), JSON.stringify(sessionEntry({ sessionId: 'notes' })))
   })
 
@@ -86,6 +89,11 @@ describe('readBoardSessions', () => {
       { sessionId: 'fresh', group: 'working' },
       { sessionId: 'quiet', group: 'stale' },
     ])
+  })
+
+  test('a session gone quiet loses its open prompt, a fresh one keeps it', async () => {
+    const sessions = await readBoardSessions(folder, NOW_MS)
+    assert.deepEqual(sessions.map(({ waitingOn }) => waitingOn), [permissionWait, undefined])
   })
 
   test('a file with no heartbeat for 10 minutes is hidden', async () => {
@@ -100,9 +108,9 @@ describe('readBoardSessions', () => {
     assert.ok(!sessionIds.includes('notes'))
   })
 
-  test('a step or an agent that is not shaped like one skips the whole file', async () => {
+  test('a step, an agent or a wait that is not shaped like one skips the whole file', async () => {
     const sessionIds = (await readBoardSessions(folder, NOW_MS)).map(session => session.sessionId)
-    for (const skippedId of ['null-step', 'unknown-state', 'untitled-step', 'null-agent']) assert.ok(!sessionIds.includes(skippedId), skippedId)
+    for (const skippedId of ['null-step', 'unknown-state', 'untitled-step', 'null-agent', 'unknown-wait']) assert.ok(!sessionIds.includes(skippedId), skippedId)
   })
 
   test('a missing folder reads as no sessions', async () => {

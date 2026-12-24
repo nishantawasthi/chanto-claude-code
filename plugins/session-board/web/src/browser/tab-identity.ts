@@ -15,10 +15,10 @@ function faviconUrl(alertCount: number, badgeToken: string): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
 
-/** The tab title and icon carry how many sessions need you, red when one is blocked, amber when they only went quiet. */
+/** The tab title and icon carry how many sessions need you, red when one waits on your answer, amber when they only went quiet. */
 export function showAlertsOnTab(alertKinds: AlertKind[]) {
   const favicon = document.getElementById('favicon')
-  const badgeToken = alertKinds.includes('blocked') ? '--red' : '--amber'
+  const badgeToken = alertKinds.some(kind => kind !== 'quiet') ? '--red' : '--amber'
 
   document.title = alertKinds.length > 0 ? `(${alertKinds.length}) Sessions` : 'Sessions'
   if (favicon instanceof HTMLLinkElement) favicon.href = faviconUrl(alertKinds.length, badgeToken)

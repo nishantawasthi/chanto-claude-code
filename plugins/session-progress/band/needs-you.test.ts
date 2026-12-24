@@ -38,9 +38,37 @@ test('groups follow the shared rules, done before stale before working', () => {
 })
 
 test('a session with a blocked step needs him', () => {
-  const entries = [sessionEntry('blocked', { steps: BLOCKED_STEPS }), sessionEntry('fine')]
+  const entries = [sessionEntry('blocked', { steps: BLOCKED_STEPS, blockedSinceMs: NOW_MS - MINUTE_MS }), sessionEntry('fine')]
 
-  expect(sessionsNeedingYou(entries, OWN_SESSION_ID, NOW_MS)).toEqual([{ sessionName: 'blocked', kind: 'blocked' }])
+  expect(sessionsNeedingYou(entries, OWN_SESSION_ID, NOW_MS)).toEqual([
+    { sessionName: 'blocked', kind: 'blocked', stepTitle: 'Your call on rounding', sinceMs: NOW_MS - MINUTE_MS },
+  ])
+})
+
+test('a prompt that waits on him wins over a blocked step and a done task, until the session goes quiet', () => {
+  const waitingOn = { kind: 'permission', sinceMs: NOW_MS - 4 * MINUTE_MS } as const
+  const entries = [
+    sessionEntry('blocked-too', { steps: BLOCKED_STEPS, waitingOn }),
+    sessionEntry('done-too', { steps: DONE_STEPS, waitingOn }),
+    sessionEntry('quiet', { waitingOn, heartbeatAtMs: NOW_MS - 3 * MINUTE_MS }),
+  ]
+
+  expect(sessionsNeedingYou(entries, OWN_SESSION_ID, NOW_MS)).toEqual([
+    { sessionName: 'blocked-too', ...waitingOn },
+    { sessionName: 'done-too', ...waitingOn },
+    { sessionName: 'quiet', kind: 'quiet', sinceMs: NOW_MS - 3 * MINUTE_MS },
+  ])
+})
+
+test('the longest wait comes first and quiet sessions come last', () => {
+  const waitingSince = (sinceMs: number) => ({ waitingOn: { kind: 'question', sinceMs } as const })
+  const entries = [
+    sessionEntry('quiet', { heartbeatAtMs: NOW_MS - 9 * MINUTE_MS }),
+    sessionEntry('short-wait', waitingSince(NOW_MS - MINUTE_MS)),
+    sessionEntry('long-wait', waitingSince(NOW_MS - 5 * MINUTE_MS)),
+  ]
+
+  expect(sessionsNeedingYou(entries, OWN_SESSION_ID, NOW_MS).map(session => session.sessionName)).toEqual(['long-wait', 'short-wait', 'quiet'])
 })
 
 test('a session quiet for over 2 minutes needs him, and quiet wins over blocked', () => {
@@ -51,8 +79,8 @@ test('a session quiet for over 2 minutes needs him, and quiet wins over blocked'
   ]
 
   expect(sessionsNeedingYou(entries, OWN_SESSION_ID, NOW_MS)).toEqual([
-    { sessionName: 'quiet', kind: 'quiet' },
-    { sessionName: 'quiet-and-blocked', kind: 'quiet' },
+    { sessionName: 'quiet-and-blocked', kind: 'quiet', sinceMs: NOW_MS - 3 * MINUTE_MS },
+    { sessionName: 'quiet', kind: 'quiet', sinceMs: NOW_MS - 2 * MINUTE_MS - 1 },
   ])
 })
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import type { BoardSession, ProgressStep } from '../../../shared/board-session.ts'
-import { blockedFirst, contextSavingsLine, needsYou } from './session-facts.ts'
+import { alertKindOf, contextSavingsLine, needsYou, waitsOnAnswerFirst } from './session-facts.ts'
 
 const blockedStep: ProgressStep = { title: 'Wait for review', state: 'blocked' }
 const activeStep: ProgressStep = { title: 'Build it', state: 'active' }
@@ -30,11 +30,20 @@ describe('needsYou', () => {
   })
 })
 
-describe('blockedFirst', () => {
+describe('alertKindOf', () => {
+  test('an open prompt wins over a blocked step and counts even when every step is done', () => {
+    const waitingOn = { kind: 'permission', sinceMs: 0 } as const
+
+    assert.equal(alertKindOf({ ...session('a', 'working', [blockedStep]), waitingOn }), 'permission')
+    assert.equal(needsYou({ ...session('a', 'done', []), waitingOn }), true)
+  })
+})
+
+describe('waitsOnAnswerFirst', () => {
   test('blocked sessions come first and the others keep their order', () => {
     const sessions = [session('quiet', 'stale', [activeStep]), session('calm', 'idle', []), session('stuck', 'idle', [blockedStep]), session('also-calm', 'idle', [])]
 
-    assert.deepEqual(blockedFirst(sessions).map(({ sessionId }) => sessionId), ['stuck', 'quiet', 'calm', 'also-calm'])
+    assert.deepEqual(waitsOnAnswerFirst(sessions).map(({ sessionId }) => sessionId), ['stuck', 'quiet', 'calm', 'also-calm'])
   })
 })
 

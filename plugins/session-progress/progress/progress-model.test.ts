@@ -4,11 +4,11 @@ import {
   addRunningAgent,
   applyProgressUpdate,
   displayColumns,
-  dropAbandonedAgents,
+  dropOldAgents,
+  finishRunningAgent,
   formatElapsed,
   formatStepLines,
   parseProgressUpdate,
-  removeRunningAgent,
   type ProgressStep,
   type SessionEntry,
 } from './progress-model'
@@ -58,13 +58,38 @@ test('a step reopened after all were done clears the finished time', () => {
   expect(reopened.finishedAtMs).toBeUndefined()
 })
 
-test('running agents are added, removed and dropped when abandoned', () => {
-  const recentAgent = { ...reviewerAgent(NOW_MS - 1 * HOUR_MS), id: 'recent' }
-  const abandonedAgent = { ...reviewerAgent(NOW_MS - 7 * HOUR_MS), id: 'abandoned' }
-  const withBoth = addRunningAgent(addRunningAgent(sessionEntry(), recentAgent), abandonedAgent)
+test('a blocked step keeps its start until another step blocks or none does', () => {
+  const stepsBlockedOn = (title: string): ProgressStep[] => [{ title, state: 'blocked' }]
+  const blocked = applyProgressUpdate(sessionEntry(), { task: 'Task', steps: stepsBlockedOn('Pick a name') }, NOW_MS)
+  const sentAgain = applyProgressUpdate(blocked, { task: 'Task', steps: stepsBlockedOn('Pick a name') }, NOW_MS + MINUTE_MS)
+  const blockedElsewhere = applyProgressUpdate(sentAgain, { task: 'Task', steps: stepsBlockedOn('Pick a colour') }, NOW_MS + MINUTE_MS)
+  const unblocked = applyProgressUpdate(sentAgain, { task: 'Task', steps: REVIEW_STEPS }, NOW_MS + MINUTE_MS)
 
-  expect(dropAbandonedAgents(withBoth, NOW_MS).agents.map(agent => agent.id)).toEqual(['recent'])
-  expect(removeRunningAgent(withBoth, 'recent').agents.map(agent => agent.id)).toEqual(['abandoned'])
+  expect(sentAgain.blockedSinceMs).toBe(NOW_MS)
+  expect(blockedElsewhere.blockedSinceMs).toBe(NOW_MS + MINUTE_MS)
+  expect(unblocked.blockedSinceMs).toBeUndefined()
+})
+
+test('a finished agent moves to the finished ones, and an unknown one changes nothing', () => {
+  const running = addRunningAgent(sessionEntry(), reviewerAgent(NOW_MS - MINUTE_MS))
+  const ending = { finishedAtMs: NOW_MS, outcome: 'failed' } as const
+  const finished = finishRunningAgent(running, 'agent-1', ending)
+
+  expect(finished.agents).toEqual([])
+  expect(finished.finishedAgents).toEqual([{ ...reviewerAgent(NOW_MS - MINUTE_MS), ...ending }])
+  expect(finishRunningAgent(running, 'agent-unknown', ending)).toBe(running)
+})
+
+test('running agents drop after 6 hours and finished ones after 15 minutes', () => {
+  const finishedAt = (id: string, finishedAtMs: number) => ({ ...reviewerAgent(NOW_MS - HOUR_MS), id, finishedAtMs, outcome: 'completed' }) as const
+  const entry = sessionEntry({
+    agents: [{ ...reviewerAgent(NOW_MS - 1 * HOUR_MS), id: 'recent' }, { ...reviewerAgent(NOW_MS - 7 * HOUR_MS), id: 'abandoned' }],
+    finishedAgents: [finishedAt('just-finished', NOW_MS - 15 * MINUTE_MS), finishedAt('long-finished', NOW_MS - 16 * MINUTE_MS)],
+  })
+  const kept = dropOldAgents(entry, NOW_MS)
+
+  expect(kept.agents.map(agent => agent.id)).toEqual(['recent'])
+  expect(kept.finishedAgents?.map(agent => agent.id)).toEqual(['just-finished'])
 })
 
 test('East Asian wide characters count as two columns, half-width kana as one', () => {
@@ -74,7 +99,7 @@ test('East Asian wide characters count as two columns, half-width kana as one', 
   expect(displayColumns('ｱ')).toBe(1)
 })
 
-test('the steps pane lists the task, each step with its emoji, then each running agent', () => {
+test('the steps pane lists the task, each step with its mark, then each running agent', () => {
   const entry = sessionEntry({
     task: 'Keyboard-first Mac',
     steps: REVIEW_STEPS.slice(1, 3),
@@ -83,8 +108,8 @@ test('the steps pane lists the task, each step with its emoji, then each running
 
   expect(formatStepLines(entry, NOW_MS, 80)).toEqual([
     'Keyboard-first Mac',
-    '  ✅ Plan approved',
-    '  🔍 Code review',
+    '  ● Plan approved',
+    '  ◇ in review: Code review',
     '  · code-reviewer: Review the diff (4m)',
   ])
   expect(formatStepLines(sessionEntry(), NOW_MS, 80)).toEqual(['No task reported yet.'])

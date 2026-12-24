@@ -174,7 +174,7 @@ test('a progress call shows the task in the band', async ($, on) => {
   const answer = await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
 
   expect(answer.result).toBe('Shown: Ship the invoice export, 2 steps.')
-  expect(await bandText($)).toMatch(/Ship the invoice export {2}●─◎ 1\/2 {2}🔍 Review the query/)
+  expect(await bandText($)).toMatch(/Ship the invoice export {2}●─◇ 1\/2 {2}in review: Review the query/)
 })
 
 test('a subagent progress call is refused and leaves the band as it was', async ($, on) => {
@@ -210,7 +210,7 @@ test('a spawned agent is listed until it reports back', async ($, on) => {
   ])
 
   await $.agent.report({ agentId: 'agent-7', subagentType: 'code-reviewer', provider: ENGINE, status: 'completed', text: 'ok' })
-  expect(JSON.parse(files.get(PROGRESS_FILE) ?? '{}').agents).toEqual([])
+  expect(JSON.parse(files.get(PROGRESS_FILE) ?? '{}')).toMatchObject({ agents: [], finishedAgents: [{ id: 'agent-7', outcome: 'completed' }] })
 })
 
 test('the heartbeat restarts 30 s after a second session.start', async ($, on) => {
@@ -263,13 +263,35 @@ test('a subagent is not offered the progress tool', async ($, on) => {
   expect((await offerTo({})).isOffered).toBe(true)
 })
 
-test('the band marks the step idle once no turn runs', async ($, on) => {
-  answerEngine(on)
+test('the band hands the turn to the user once no turn runs, and says stopped after an interrupted one', async ($, on) => {
+  const { clock } = answerEngine(on)
+  on('turn.complete', (_, e) => ({ text: e.answer }))
   await startSession($)
   await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
+  expect(await bandText($, { isWorking: true })).toMatch(/working$/)
 
-  expect(await bandText($)).toMatch(/Review the query idle$/)
-  expect(await bandText($, { isWorking: true })).toMatch(/Review the query$/)
+  await $.turn.complete({ reason: 'answer', answer: 'Done.', durationMs: 1, isAborted: false, turnId: 'turn-1' })
+  await clock.advance(2 * 60_000)
+  expect(await bandText($)).toMatch(/Your turn 2m$/)
+
+  await $.turn.complete({ reason: 'aborted', answer: '', durationMs: 1, isAborted: true, turnId: 'turn-2' })
+  expect(await bandText($)).toMatch(/stopped$/)
+})
+
+test('a prompt that waits on the user is saved with its start, and an open dialog is not', async ($, on) => {
+  const { files, clock } = answerEngine(on)
+  on('session.state', (_, e) => ({ status: e.status }))
+  await startSession($)
+
+  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' })
+  await clock.advance(HEARTBEAT_MS)
+  expect(storedEntry(files)?.waitingOn).toEqual({ kind: 'permission', sinceMs: START_MS })
+
+  await $.session.state({ status: 'busy' })
+  expect(storedEntry(files)?.waitingOn).toBeUndefined()
+
+  await $.session.state({ status: 'waiting', waitingFor: 'dialog open' })
+  expect(storedEntry(files)?.waitingOn).toBeUndefined()
 })
 
 test('a later save never lands before an earlier one', async ($, on) => {
@@ -553,7 +575,7 @@ test('another session with a blocked step shows in the Needs you line, read ever
   expect(await bandRows($)).toHaveLength(1)
 
   await clock.advance(1_000)
-  expect((await bandRows($)).at(-1)).toBe('▲ Needs you  ■ stores-open-work blocked')
+  expect((await bandRows($)).at(-1)).toBe('▲ Needs you  ■ stores-open-work: Your call on rounding')
 })
 
 test('its own blocked step never puts its session in the Needs you line', async ($, on) => {

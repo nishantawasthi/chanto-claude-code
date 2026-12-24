@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Hook, On, Register, Timer } from 'claude-code'
+import type { EngineInterface, Hook, On, Register, SessionState, Timer } from 'claude-code'
 
 import { formatBand } from '../band/band-layout'
 import { sessionsNeedingYou, type NeedsYouSession } from '../band/needs-you'
@@ -8,13 +8,25 @@ import { PROGRESS_SECTION_ID, PROGRESS_TOOL_NAME, progressPromptSection } from '
 import {
   addRunningAgent,
   applyProgressUpdate,
-  dropAbandonedAgents,
+  dropOldAgents,
+  finishRunningAgent,
   formatStepLines,
   parseProgressUpdate,
-  removeRunningAgent,
   STEP_STATES,
   type SessionEntry,
 } from '../progress/progress-model'
+import type { WaitKind } from '../types'
+
+type SessionWaitReason = NonNullable<SessionState['waitingFor']>
+
+// An open dialog is missing here, because a menu the user opened waits on nobody else.
+const WAIT_KINDS: Partial<Record<SessionWaitReason, WaitKind>> = {
+  'permission prompt': 'permission',
+  'sandbox request': 'permission',
+  'worker request': 'permission',
+  'input needed': 'question',
+  'goal proposal': 'question',
+}
 
 const HEARTBEAT_MS = 30_000
 const NEEDS_YOU_REFRESH_MS = 10_000
@@ -52,7 +64,7 @@ const PROGRESS_TOOL = {
 // Values in $.state outlive a hot reload; the shape tags let a later version decline an older entry.
 const sessionEntry = atom({ plugin: 'session-progress', key: 'entry' } as const, null, { shape: 'entry-1' })
 const needsYouSessions = atom({ plugin: 'session-progress', key: 'needsYou' } as const, [] as NeedsYouSession[], {
-  shape: 'needs-you-1',
+  shape: 'needs-you-2',
 })
 
 async function describeTerminal($: EngineInterface): Promise<Pick<SessionEntry, 'sessionName' | 'tmuxTarget' | 'rexBlock'>> {
@@ -109,7 +121,7 @@ async function saveEntry($: EngineInterface, change: (entry: SessionEntry) => Se
   await update($, sessionEntry, storedEntry => {
     if (endedSessionIds.has(sessionId)) return storedEntry
 
-    return { ...dropAbandonedAgents(change(storedEntry ?? startingEntry), nowMs), sessionId, heartbeatAtMs: nowMs }
+    return { ...dropOldAgents(change(storedEntry ?? startingEntry), nowMs), sessionId, heartbeatAtMs: nowMs }
   })
   await writeLatestEntry($)
 }
@@ -201,6 +213,7 @@ const endSession: Hook<'session.end'> = async ($, e, next) => {
 function registerSessionHooks(on: On): void {
   on('session.start', startSession)
   on('session.end', endSession)
+  on('session.state', trackWaitOnUser)
 }
 
 function registerProgressTool(on: On): void {
@@ -232,8 +245,9 @@ const trackSpawnedAgent: Hook<'agent.spawn'> = async ($, e, next) => {
   return spawned
 }
 
-const dropReportedAgent: Hook<'agent.report'> = async ($, e, next) => {
-  await saveEntry($, entry => removeRunningAgent(entry, e.agentId))
+const finishReportedAgent: Hook<'agent.report'> = async ($, e, next) => {
+  const finishedAtMs = await $.clock.now()
+  await saveEntry($, entry => finishRunningAgent(entry, e.agentId, { finishedAtMs, outcome: e.status }))
 
   return next(e)
 }
@@ -252,21 +266,36 @@ function registerPromptSection(on: On): void {
 
 function registerAgentHooks(on: On): void {
   on('agent.spawn', trackSpawnedAgent)
-  on('agent.report', dropReportedAgent)
+  on('agent.report', finishReportedAgent)
 }
 
 function registerTurnHooks(on: On): void {
   on('turn.start', async ($, e, next) => {
-    if (e.agentId === undefined) await saveEntry($, entry => ({ ...entry, isBusy: true }))
+    if (e.agentId === undefined) await saveEntry($, ({ lastTurn, ...entry }) => ({ ...entry, isBusy: true }))
 
     return next(e)
   })
 
   on('turn.complete', async ($, e, next) => {
-    if (e.agentId === undefined) await saveEntry($, entry => ({ ...entry, isBusy: false }))
+    if (e.agentId === undefined) {
+      const lastTurn = { endedAtMs: await $.clock.now(), isAnswered: e.reason === 'answer' }
+      await saveEntry($, entry => ({ ...entry, isBusy: false, lastTurn }))
+    }
 
     return next(e)
   })
+}
+
+const trackWaitOnUser: Hook<'session.state'> = async ($, e, next) => {
+  const kind = e.waitingFor && WAIT_KINDS[e.waitingFor]
+  const savedKind = (await read($, sessionEntry))?.waitingOn?.kind
+
+  if (kind !== savedKind) {
+    const sinceMs = await $.clock.now()
+    await saveEntry($, ({ waitingOn, ...entry }) => (kind === undefined ? entry : { ...entry, waitingOn: { kind, sinceMs } }))
+  }
+
+  return next(e)
 }
 
 function registerBand(on: On): void {
@@ -275,15 +304,8 @@ function registerBand(on: On): void {
     const { bodyColumns, isWorking, maxRows } = e.props
     const needsYou = await read($, needsYouSessions)
     const gapRows = maxRows > BAND_GAP_ROWS_ABOVE ? BAND_GAP_ROWS_ABOVE : 0
-    const band =
-      entry === null
-        ? undefined
-        : formatBand(
-            entry,
-            await $.clock.now(),
-            { widthColumns: bodyColumns, maxRows: maxRows - gapRows },
-            { isWorking, needsYou },
-          )
+    const bandSize = { widthColumns: bodyColumns, maxRows: maxRows - gapRows }
+    const band = formatBand(entry, await $.clock.now(), bandSize, { isWorking, needsYou })
     if (e.props.hasSurvey || band === undefined) return next(e)
 
     const { Box, Text } = $.ui.resolve(e)
