@@ -6,7 +6,8 @@
   import { board } from '../state/board.svelte.ts'
   import { detail } from '../state/detail.svelte.ts'
   import { fadeMs, moveMs } from '../browser/motion.ts'
-  import { ALERT_ICONS, alertKindOf, blockedStepOf, currentStepOf, formatElapsed, formatElapsedShort, GROUP_TITLES, nameOf, waitSinceMsOf } from '../facts/session-facts.ts'
+  import { ALERT_ICONS, alertKindOf, formatElapsedShort, GROUP_TITLES, nameOf, waitSinceMsOf } from '../facts/session-facts.ts'
+  import AlertReason from './AlertReason.svelte'
   import Icon from './Icon.svelte'
 
   let { sessions, onopen }: { sessions: BoardSession[]; onopen: (sessionId: string) => void } = $props()
@@ -24,7 +25,6 @@
     <ul class="attention-list" role="list">
       {#each sessions as session (session.sessionId)}
         {@const kind = alertKindOf(session)}
-        {@const lastStep = currentStepOf(session)}
         {@const waitSinceMs = waitSinceMsOf(session)}
         <li animate:flip={{ duration: moveMs() }} transition:fade={{ duration: fadeMs() }}>
           <button
@@ -42,20 +42,7 @@
                 {GROUP_TITLES[session.group]}
               {/if}
             </span>
-            <span class="alert-text">
-              {#if kind === 'quiet'}
-                <strong>No word for {formatElapsed(board.nowMs - session.heartbeatAtMs)}.</strong>
-                {#if lastStep}Last step: {lastStep.title}{/if}
-              {:else if kind === 'permission'}
-                <strong>Asks for permission.</strong>
-                {#if lastStep}Step: {lastStep.title}{/if}
-              {:else if kind === 'question'}
-                <strong>Asks a question.</strong>
-                {#if lastStep}Step: {lastStep.title}{/if}
-              {:else}
-                <strong>Blocked:</strong> {blockedStepOf(session)?.title}
-              {/if}
-            </span>
+            <span class="alert-text"><AlertReason {session} /></span>
           </button>
         </li>
       {/each}

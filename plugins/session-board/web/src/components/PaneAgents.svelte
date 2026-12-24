@@ -4,7 +4,7 @@
   import { OUTCOME_ICONS, OUTCOME_WORDS, recentlyFinishedAgents } from '../facts/finished-agents.ts'
   import { agentIconOf, formatClock, formatElapsed } from '../facts/session-facts.ts'
   import { board } from '../state/board.svelte.ts'
-  import AgentBar from './AgentBar.svelte'
+  import AgentLane from './AgentLane.svelte'
   import ClockAxis from './ClockAxis.svelte'
   import Icon from './Icon.svelte'
 
@@ -40,9 +40,7 @@
         <span class="started">
           started at {formatClock(agent.startedAtMs)}{'outcome' in agent ? `, ended at ${formatClock(agent.finishedAtMs)}` : ''}
         </span>
-        <span class="lane">
-          <AgentBar {agent} colour={colourById.get(agent.id)} />
-        </span>
+        <AgentLane agents={[agent]} {colourById} />
       </li>
     {/each}
   </ul>

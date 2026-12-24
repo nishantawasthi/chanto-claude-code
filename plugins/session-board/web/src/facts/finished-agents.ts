@@ -9,10 +9,9 @@ export const OUTCOME_WORDS: Record<AgentOutcome, string> = { completed: 'done', 
 
 const OUTCOMES_WORST_FIRST: AgentOutcome[] = ['failed', 'stopped', 'completed']
 
-function compareFinishedAgents(a: FinishedAgent, b: FinishedAgent): number {
-  const outcomeOrder = OUTCOMES_WORST_FIRST.indexOf(a.outcome) - OUTCOMES_WORST_FIRST.indexOf(b.outcome)
-  return outcomeOrder || b.finishedAtMs - a.finishedAtMs
-}
+const compareOutcomes = (a: AgentOutcome, b: AgentOutcome) => OUTCOMES_WORST_FIRST.indexOf(a) - OUTCOMES_WORST_FIRST.indexOf(b)
+
+const compareFinishedAgents = (a: FinishedAgent, b: FinishedAgent) => compareOutcomes(a.outcome, b.outcome) || b.finishedAtMs - a.finishedAtMs
 
 /** The worst outcome comes first, and within one outcome the agent that finished last. */
 export function recentlyFinishedAgents(session: BoardSession, nowMs: number): FinishedAgent[] {
@@ -28,6 +27,18 @@ export function finishedLanesOf(finishedAgents: FinishedAgent[], freeLaneCount: 
   const ownLaneCount = finishedAgents.length > laneCount ? laneCount - 1 : finishedAgents.length
 
   return { ownLaneAgents: finishedAgents.slice(0, ownLaneCount), sharedLaneAgents: finishedAgents.slice(ownLaneCount) }
+}
+
+/** Of the marks closer than the smallest distance, only the one with the worst outcome is kept. */
+export function endMarksApart<Mark extends { outcome: AgentOutcome; positionPx: number }>(marks: Mark[], smallestDistancePx: number): Mark[] {
+  const keptMarks: Mark[] = []
+
+  for (const mark of marks.toSorted((a, b) => compareOutcomes(a.outcome, b.outcome))) {
+    const isClear = keptMarks.every(({ positionPx }) => Math.abs(positionPx - mark.positionPx) >= smallestDistancePx)
+    if (isClear) keptMarks.push(mark)
+  }
+
+  return keptMarks
 }
 
 export function countOutcomes(finishedAgents: FinishedAgent[]): { outcome: AgentOutcome; count: number }[] {
