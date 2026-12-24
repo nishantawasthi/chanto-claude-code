@@ -42,11 +42,15 @@ function commentMarkerFor(filePath: string): CommentMarker | null {
   return null;
 }
 
+function isPythonFile(filePath: string): boolean {
+  return PYTHON_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+}
+
 /** Only Python and the `//` languages have docstrings; other `#` languages use a comment for the same job. */
 function docstringStyleFor(filePath: string): DocstringStyle | null {
   const marker = commentMarkerFor(filePath);
   if (!marker) return null;
-  if (PYTHON_EXTENSIONS.has(path.extname(filePath).toLowerCase())) return 'python';
+  if (isPythonFile(filePath)) return 'python';
   return marker === '//' ? 'jsdoc' : null;
 }
 
@@ -185,6 +189,7 @@ export type { CommentMarker, DocstringStyle, ParsedMarker, TextSpan };
 export {
   commentMarkerFor,
   docstringStyleFor,
+  isPythonFile,
   isTestFile,
   lineNumberAt,
   multilineStringRangesOf,

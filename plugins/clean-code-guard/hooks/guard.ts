@@ -4,7 +4,7 @@
 import fs from 'fs';
 import path from 'path';
 import { commentMarkerFor, docstringStyleFor, isTestFile } from '../checks/source-text.ts';
-import { checksWalls, checksNames, newContentOf, readExisting, MAX_EXISTING_BYTES } from './hook-input.ts';
+import { checksWalls, checksNames, editedPathOf, newContentOf, readExisting, MAX_EXISTING_BYTES } from './hook-input.ts';
 import { findBadNames } from '../checks/names.ts';
 import { findWalls } from '../checks/walls.ts';
 import { findSwallowedErrors } from '../checks/errors.ts';
@@ -236,7 +236,7 @@ function guardToolCall(input: string): void {
 
   const payload: HookPayload = JSON.parse(input.replace(/^﻿/, ''));
   const toolInput = payload.tool_input || {};
-  const filePath = toolInput.file_path || toolInput.notebook_path || toolInput.path || '';
+  const filePath = editedPathOf(toolInput);
   if (!commentMarkerFor(filePath)) return;
 
   const isCommentsOnly = guardMode === 'comments';

@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { commentMarkerFor } from '../checks/source-text.ts';
+import { commentMarkerFor, isPythonFile } from '../checks/source-text.ts';
 import type { CommentMarker, ParsedMarker } from '../checks/source-text.ts';
 
 type HookPayload = {
@@ -31,7 +31,6 @@ type ToolInput = TextEdit & {
   source?: string,
 };
 
-const PYTHON_EXTENSIONS = new Set(['.py', '.pyi']);
 const NAME_CHECKED_EXTENSIONS = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts',
   '.vue', '.svelte', '.astro', '.py', '.pyi']);
 
@@ -39,11 +38,15 @@ const MAX_EXISTING_BYTES = 1024 * 1024;
 
 function checksWalls(filePath: string, marker: CommentMarker): marker is ParsedMarker {
   if (marker === '//') return true;
-  return marker === '#' && PYTHON_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+  return marker === '#' && isPythonFile(filePath);
 }
 
 function checksNames(filePath: string): boolean {
   return commentMarkerFor(filePath) !== null && NAME_CHECKED_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+}
+
+function editedPathOf(toolInput: ToolInput): string {
+  return toolInput.file_path || toolInput.notebook_path || toolInput.path || '';
 }
 
 function newContentOf(toolName: string, toolInput: ToolInput): string[] {
@@ -65,4 +68,4 @@ function readExisting(filePath: string): string {
 
 export type { TextEdit, ToolInput, HookPayload };
 
-export { checksWalls, checksNames, newContentOf, readExisting, MAX_EXISTING_BYTES };
+export { checksWalls, checksNames, editedPathOf, newContentOf, readExisting, MAX_EXISTING_BYTES };

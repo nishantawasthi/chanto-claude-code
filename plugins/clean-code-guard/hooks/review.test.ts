@@ -48,6 +48,10 @@ trackWrite('/repo/src/small.ts', 10);
 assert.strictEqual(stop(), null, 'under the threshold no review is requested');
 assert.ok(!fs.existsSync(stateFile));
 
+runHook('track.ts', { hook_event_name: 'PostToolUse', tool_name: 'Write', tool_input: { path: '/repo/src/ledger.ts', content: codeLines(45) } });
+assert.strictEqual(stop()?.decision, 'block', 'a write whose file is named by path counts, as it does for the guard');
+assert.strictEqual(stop(), null);
+
 const agentStateFile = (agentId: string) => path.join(stateDirectory, `${sessionId}.${agentId}.jsonl`);
 const eventsIn = (filePath: string) => fs.readFileSync(filePath, 'utf8').trim().split('\n').map(line => JSON.parse(line).event);
 
