@@ -597,6 +597,25 @@ const openWorkMultiEditReason = run('MultiEdit', { file_path: wrappedWorkaroundF
 assert.ok(openWorkMultiEditReason?.includes('L3 (todo in code)'), 'a multiedit that adds a todo is denied');
 assert.ok(!openWorkMultiEditReason?.includes('(excuses a shortcut)'), 'a multiedit reads the link on the line after an edit');
 
+const laterEditReason = run('MultiEdit', { file_path: wrappedWorkaroundFile, edits: [{ old_string: 'retry();\nretry();', new_string: 'retry();\nsend();' }, { old_string: 'send();', new_string: 'send(); //TODO x' }] });
+assert.ok(laterEditReason?.includes('L4 (todo in code)'), `an edit is located in the text the edit before it left: ${laterEditReason}`);
+const repeatedCallFile = path.join(scratchDirectory, 'repeated-call.ts');
+fs.writeFileSync(repeatedCallFile, 'start();\nretry();\nretry();\n');
+const replaceAllReason = run('MultiEdit', { file_path: repeatedCallFile, edits: [{ old_string: 'retry();', new_string: 'send();', replace_all: true }, { old_string: 'send();\nsend();', new_string: 'send();\nsend(); //TODO x' }] });
+assert.ok(replaceAllReason?.includes('L3 (todo in code)'), `replace_all changes every match before the next edit is located: ${replaceAllReason}`);
+
+const oversizedFile = path.join(scratchDirectory, 'oversized.ts');
+fs.writeFileSync(oversizedFile, 'run();\n'.repeat(200_000));
+const oversizedRun = spawnSync('node', [guard], {
+  input: JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: oversizedFile, old_string: 'run();', new_string: 'run(); //TODO x' } }),
+  encoding: 'utf8',
+  env: { ...process.env, CLEAN_CODE_GUARD: '' },
+});
+assert.ok(JSON.parse(oversizedRun.stdout).systemMessage.includes('did not check this write'), 'a write to a file too large to check says so');
+
+const specLinkReason = write('a.ts', '// fetch the user, see https://example.com/spec\nconst user = await fetchUser(id)');
+assert.ok(specLinkReason?.includes('L1 (narration)'), `a link does not excuse a comment that narrates the code: ${specLinkReason}`);
+
 const commentScanTarget = path.join(scratchDirectory, 'comment-scan-target.ts');
 fs.writeFileSync(commentScanTarget, '// Totals are in cents\n// and rounded down\nrun();\n');
 const commentScanRun = spawnSync('node', [guard, '--scan', commentScanTarget], { encoding: 'utf8' });
