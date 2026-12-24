@@ -10,7 +10,6 @@
   let { groups, sessions, onopen }: { groups: SessionGroup[]; sessions: BoardSession[]; onopen: (sessionId: string) => void } = $props()
 
   const EMPTY_SECTION_TEXT: Partial<Record<SessionGroup, string>> = {
-    idle: 'No session is waiting on you.',
     done: 'No finished tasks yet.',
     stale: 'Every session is in touch.',
   }

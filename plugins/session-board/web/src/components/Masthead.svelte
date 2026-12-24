@@ -2,7 +2,7 @@
   import { untrack } from 'svelte'
 
   import { board } from '../state/board.svelte.ts'
-  import { type Filter, formatClock, GROUP_TITLES } from '../facts/session-facts.ts'
+  import { type Filter, formatClock, GROUP_TITLES, isListedUnder } from '../facts/session-facts.ts'
   import Icon from './Icon.svelte'
 
   let { activeFilter, onfilter }: { activeFilter: Filter; onfilter: (filter: Filter) => void } = $props()
@@ -10,7 +10,7 @@
   const FILTER_TITLES: Record<Filter, string> = { all: 'All', ...GROUP_TITLES }
   const FILTERS = Object.keys(FILTER_TITLES) as Filter[]
 
-  const countOf = (filter: Filter) => (filter === 'all' ? board.sessions.length : board.sessions.filter(({ group }) => group === filter).length)
+  const countOf = (filter: Filter) => board.sessions.filter(session => isListedUnder(filter, session)).length
 
   const statusText = $derived.by(() => {
     if (board.connection === 'live') return 'Live'

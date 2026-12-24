@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { agentColours } from './agent-colours.ts'
+import { agentColours, agentColoursById } from './agent-colours.ts'
 
 test('a type in the table keeps its own colour', () => {
   assert.deepEqual(agentColours(['ui-designer', 'researcher']), ['var(--agent-ui-designer)', 'var(--agent-researcher)'])
@@ -18,4 +18,12 @@ test('the second agent of a type is shaded toward the text colour and the third 
   const shaded = 'color-mix(in srgb, var(--agent-coder), var(--text) 55%)'
 
   assert.deepEqual(agentColours(['coder', 'ui-designer', 'coder', 'coder']), ['var(--agent-coder)', 'var(--agent-ui-designer)', shaded, 'var(--agent-coder)'])
+})
+
+test('an agent keeps its colour when it moves from running to finished', () => {
+  const agentStartedAt = (id: string, startedAtMs: number) => ({ id, agentType: 'coder', description: '', startedAtMs })
+  const first = agentStartedAt('first', 1_000)
+  const second = agentStartedAt('second', 2_000)
+
+  assert.deepEqual(agentColoursById([first, second]).get('first'), agentColoursById([second, first]).get('first'))
 })

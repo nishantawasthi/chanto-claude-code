@@ -10,6 +10,12 @@ export type ProgressStep = { title: string; state: StepState }
 
 export type RunningAgent = { id: string; agentType: string; description: string; startedAtMs: number }
 
+export const AGENT_OUTCOMES = ['completed', 'failed', 'stopped'] as const
+
+export type AgentOutcome = (typeof AGENT_OUTCOMES)[number]
+
+export type FinishedAgent = RunningAgent & { finishedAtMs: number; outcome: AgentOutcome }
+
 export type WaitKind = 'permission' | 'question'
 
 export type SessionEntry = {
@@ -21,9 +27,11 @@ export type SessionEntry = {
   task?: string
   steps: ProgressStep[]
   agents: RunningAgent[]
+  finishedAgents?: FinishedAgent[]
   finishedAtMs?: number
   blockedSinceMs?: number
   waitingOn?: { kind: WaitKind; sinceMs: number }
+  lastTurn?: { endedAtMs: number; isAnswered: boolean }
   heartbeatAtMs: number
 }
 
