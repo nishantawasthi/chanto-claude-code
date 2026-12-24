@@ -6,9 +6,7 @@ import { stateFileFor, skillStateFileFor, appendSkillEvent, skillEventsOf } from
 import type { HookPayload } from './hook-input.ts';
 
 const pluginRoot = path.join(import.meta.dirname, '..');
-const skillDirectory = path.join(pluginRoot, 'skills', 'clean-code');
-const briefPath = path.join(skillDirectory, 'SESSION-BRIEF.md');
-const skillPath = path.join(skillDirectory, 'SKILL.md');
+const briefPath = path.join(pluginRoot, 'skills', 'clean-code', 'SESSION-BRIEF.md');
 // Claude Code fills in ${CLAUDE_PLUGIN_ROOT} only in a skill it loads itself, so this hook fills it in the brief.
 const PLUGIN_ROOT_WITH_TAIL = /\$\{CLAUDE_PLUGIN_ROOT\}([^\s`"']*)/g;
 const BANNER = 'CLEAN-CODE ACTIVE: rules below apply to every line of code written or edited in this session.\n\n';
@@ -29,15 +27,8 @@ function pathUnderPluginRoot(_placeholder: string, tail: string): string {
   return path.join(pluginRoot, tail);
 }
 
-function briefText() {
-  for (const file of [briefPath, skillPath]) {
-    try {
-      return fs.readFileSync(file, 'utf8').replace(/^---[\s\S]*?---\s*/, '').replaceAll(PLUGIN_ROOT_WITH_TAIL, pathUnderPluginRoot);
-    } catch (error) {
-      continue;
-    }
-  }
-  return REMINDER;
+function briefText(): string {
+  return fs.readFileSync(briefPath, 'utf8').replace(/^---[\s\S]*?---\s*/, '').replaceAll(PLUGIN_ROOT_WITH_TAIL, pathUnderPluginRoot);
 }
 
 function clearReviewState(payload: HookPayload): void {
@@ -67,26 +58,27 @@ function hasRulesInContext(payload: HookPayload): boolean {
   return eventNames.includes('skillInvoked') || eventNames.includes('briefInjected');
 }
 
-function activationOutputFor(payload: HookPayload): string {
+/** Plain text at session start; every other event takes its context as JSON. */
+function contextOutputFor(payload: HookPayload, context: string): string {
   const event = payload.hook_event_name || 'SessionStart';
+  if (event !== 'UserPromptSubmit' && event !== 'SubagentStart') return context;
 
-  if (event === 'UserPromptSubmit') {
-    if (hasRulesInContext(payload)) return '';
-    return JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: REMINDER } });
-  }
+  return JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: context } });
+}
 
-  if (event === 'SubagentStart') {
+function activationOutputFor(payload: HookPayload): string {
+  if (payload.hook_event_name === 'UserPromptSubmit') return hasRulesInContext(payload) ? '' : contextOutputFor(payload, REMINDER);
+
+  if (payload.hook_event_name === 'SubagentStart') {
     if (AGENT_TYPES_WITHOUT_CODE.has(payload.agent_type || '')) return '';
-
-    recordBriefInjected(payload);
-    return JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: BANNER + briefText() } });
+  } else {
+    clearReviewState(payload);
+    clearSkillState(payload);
   }
 
-  clearReviewState(payload);
-  clearSkillState(payload);
+  const activationOutput = contextOutputFor(payload, BANNER + briefText());
   recordBriefInjected(payload);
-
-  return BANNER + briefText();
+  return activationOutput;
 }
 
 let input = '';
@@ -100,7 +92,8 @@ process.stdin.on('end', () => {
   try {
     process.stdout.write(activationOutputFor(payload));
   } catch (error) {
-    process.stdout.write(BANNER + REMINDER);
+    process.stderr.write(`clean-code-guard: the brief was not given, only a reminder: ${error}\n`);
+    process.stdout.write(contextOutputFor(payload, REMINDER));
   }
   process.exit(0);
 });
