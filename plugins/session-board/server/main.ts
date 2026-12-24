@@ -114,7 +114,7 @@ function startBoard() {
 
 server.on('error', error => {
   // Two sessions can start a board at once; the one that finds the port taken leaves it to the other.
-  if (hasErrorCode(error, 'EADDRINUSE')) process.exit(0)
-  throw error
+  if (!hasErrorCode(error, 'EADDRINUSE')) throw error
+  console.error(`Port ${requestedPort} is already taken, so this board did not start.`)
 })
 server.listen(requestedPort, BOARD_HOST, startBoard)

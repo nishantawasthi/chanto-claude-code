@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
 import { after, before, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
 import { ensureBoard } from '../launcher/board-server.ts'
 import { findFreePort, stopProcess, useEmptyConfigFolder } from '../test-support/board-processes.ts'
+
+const runFile = promisify(execFile)
+const SERVER_PATH = fileURLToPath(new URL('./main.ts', import.meta.url))
 
 let port: number
 let address: string
@@ -33,4 +39,10 @@ test('a file the build does not have is not found, never the page in its place',
 
     assert.equal(response.status, 404, pathname)
   }
+})
+
+test('a server that finds its port taken says so and ends without an error code', async () => {
+  const { stderr } = await runFile(process.execPath, [SERVER_PATH], { env: { ...process.env, BOARD_PORT: String(port) } })
+
+  assert.match(stderr, new RegExp(`Port ${port} is already taken`))
 })
