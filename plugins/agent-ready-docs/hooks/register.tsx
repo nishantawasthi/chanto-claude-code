@@ -7,6 +7,7 @@ import { isWaitingShell, restartCommand } from '../handoff/restart-command'
 import type { Handoff, OfferedHandoff } from '../types'
 
 type RestartTarget = { claudeProcessId: string; rexBlock: string }
+type PreparedRestart = { waiterProcessId: string; handoffKey: string }
 
 const PROGRAM_TIMEOUT_MS = 10_000
 
@@ -66,25 +67,44 @@ async function findRestartTarget($: EngineInterface): Promise<RestartTarget | un
   }
 }
 
-async function typeStartCommandAfterExit($: EngineInterface, { claudeProcessId, rexBlock }: RestartTarget, startCommand: string): Promise<void> {
-  const { CLAUDE_PLUGIN_ROOT: pluginRoot } = await $.process.hookEnv()
-  await runProgram($, ['node', `${pluginRoot}/restart/launch.ts`, claudeProcessId, rexBlock, startCommand])
+async function typeStartCommandAfterExit($: EngineInterface, { claudeProcessId, rexBlock }: RestartTarget, startCommand: string): Promise<string> {
+  const { CLAUDE_PLUGIN_ROOT: pluginRoot, CLAUDE_PLUGIN_DATA: logFolder } = await $.process.hookEnv()
+  if (pluginRoot === undefined || logFolder === undefined) throw new Error('The folders of this plugin are unknown.')
+
+  return runProgram($, ['node', `${pluginRoot}/restart/launch.ts`, logFolder, claudeProcessId, rexBlock, startCommand])
 }
 
-async function prepareRestart($: EngineInterface, { prompt, folder }: Handoff): Promise<void> {
+async function checkStartFolder($: EngineInterface, folder: string): Promise<void> {
+  if (!folder.startsWith('/')) throw new Error(`The folder ${folder} is not a full path.`)
+  if (!(await isFolder($, folder))) throw new Error(`There is no folder ${folder}.`)
+}
+
+async function prepareRestart($: EngineInterface, { prompt, folder }: Handoff): Promise<PreparedRestart> {
   const target = await findRestartTarget($)
   if (target === undefined) throw new Error('No shell is waiting under Claude.')
 
   const startFolder = folder ?? (await $.session.cwd())
-  if (!(await isFolder($, startFolder))) throw new Error(`There is no folder ${startFolder}.`)
+  await checkStartFolder($, startFolder)
+  await runProgram($, ['rex', 'block', 'inspect', target.rexBlock])
 
   const handoffKey = crypto.randomUUID()
   await $.store.set(handoffKey, prompt)
 
   try {
-    await typeStartCommandAfterExit($, target, restartCommand({ folder: startFolder, handoffKey }))
+    const waiterProcessId = await typeStartCommandAfterExit($, target, restartCommand({ folder: startFolder, handoffKey }))
+    return { waiterProcessId, handoffKey }
   } catch (error) {
     await $.store.delete(handoffKey)
+    throw error
+  }
+}
+
+async function exitIntoRestart($: EngineInterface, { waiterProcessId, handoffKey }: PreparedRestart): Promise<void> {
+  try {
+    await $.command.run({ command: 'exit' })
+  } catch (error) {
+    await $.store.delete(handoffKey)
+    await runProgram($, ['kill', waiterProcessId])
     throw error
   }
 }
@@ -93,17 +113,10 @@ async function restartInSamePane($: EngineInterface, handoff: OfferedHandoff): P
   await dropHandoff($)
 
   try {
-    await prepareRestart($, handoff)
+    await exitIntoRestart($, await prepareRestart($, handoff))
   } catch (error) {
     await update($, pendingHandoff, () => handoff)
-    $.ui.toast(`Could not prepare the restart, so this chat stays open. ${error}`)
-    return
-  }
-
-  try {
-    await $.command.run({ command: 'exit' })
-  } catch (error) {
-    $.ui.toast(`Claude did not exit. Exit it yourself within a minute and the new session still starts. ${error}`)
+    $.ui.toast(`Could not restart here, so this chat stays open. ${error}`)
   }
 }
 

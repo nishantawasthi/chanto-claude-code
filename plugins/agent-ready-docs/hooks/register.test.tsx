@@ -22,12 +22,12 @@ const HANDOFF_ANSWER = `Docs updated.\n\n\`\`\`handoff /work/orders\n${PROMPT}\n
 const IN_REX = { REX_BLOCK: 'block:old' }
 const CLAUDE_PROCESS_ID = '200'
 const SHELL_PROCESS_ID = '100'
+const WAITER_PROCESS_ID = '300'
 
 type EngineSetup = {
   environment?: Record<string, string>
   parentCommandLine?: string
-  hasPs?: boolean
-  canLaunchRestart?: boolean
+  failingProgram?: 'ps' | 'rex' | 'node'
   canExit?: boolean
   canFill?: boolean
   storedPrompts?: Record<string, string>
@@ -40,8 +40,7 @@ function answerEngine(
   {
     environment = {},
     parentCommandLine = '-zsh',
-    hasPs = true,
-    canLaunchRestart = true,
+    failingProgram,
     canExit = true,
     canFill = true,
     storedPrompts = {},
@@ -50,7 +49,7 @@ function answerEngine(
   const promptsByKey = new Map<string, unknown>(Object.entries(storedPrompts))
   const steps: string[] = []
   const toasts: string[] = []
-  const launchCalls: (readonly string[])[] = []
+  const commandLines: string[] = []
 
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.cwd', () => ({ value: '/work/current' }))
@@ -83,18 +82,19 @@ function answerEngine(
     toasts.push(e.text)
     return { value: undefined }
   })
-  on('process.hookEnv', () => ({ value: { CLAUDE_PID: CLAUDE_PROCESS_ID, CLAUDE_PLUGIN_ROOT: '/plugin' } }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PID: CLAUDE_PROCESS_ID, CLAUDE_PLUGIN_ROOT: '/plugin', CLAUDE_PLUGIN_DATA: '/plugin-data' } }))
   on('process.run', (_, { argv }) => {
-    const isPs = argv[0] === 'ps'
-    if (isPs && !hasPs) return { deny: 'spawn ps ENOENT' }
-    if (!isPs && !canLaunchRestart) return { deny: 'cannot launch' }
-    if (!isPs) launchCalls.push(argv)
+    const [program] = argv
+    if (program === failingProgram) return { deny: `${program} failed` }
 
-    const stdout = argv.includes('ppid=') ? SHELL_PROCESS_ID : parentCommandLine
-    return { value: { exitCode: 0, stdout: isPs ? stdout : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    const psAnswer = argv.includes('ppid=') ? SHELL_PROCESS_ID : parentCommandLine
+    const stdout = { ps: psAnswer, node: WAITER_PROCESS_ID }[program ?? ''] ?? ''
+    commandLines.push(argv.join(' '))
+
+    return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
 
-  return { promptsByKey, steps, toasts, launchCalls }
+  return { promptsByKey, steps, toasts, commandLines }
 }
 
 async function finishTurn($: Engine, answer: string, agentId?: string): Promise<void> {
@@ -174,7 +174,7 @@ test('a handoff written by a subagent shows no buttons', async ($, on) => {
 const NO_RESTART: { place: string; setup: EngineSetup }[] = [
   { place: 'outside Rex', setup: {} },
   { place: 'where no shell waits under Claude', setup: { environment: IN_REX, parentCommandLine: 'zsh -ic claude' } },
-  { place: 'where programs cannot be listed', setup: { environment: IN_REX, hasPs: false } },
+  { place: 'where programs cannot be listed', setup: { environment: IN_REX, failingProgram: 'ps' } },
 ]
 
 for (const { place, setup } of NO_RESTART) {
@@ -208,7 +208,7 @@ test('a prompt that could not be pasted is reported and its buttons come back', 
 })
 
 test('Restart here launches the restart with its start command, then exits Claude', async ($, on) => {
-  const { promptsByKey, steps, launchCalls } = answerEngine(on, { environment: IN_REX })
+  const { promptsByKey, steps, commandLines } = answerEngine(on, { environment: IN_REX })
   await finishTurn($, HANDOFF_ANSWER)
 
   await press($, 'restart-here')
@@ -216,12 +216,15 @@ test('Restart here launches the restart with its start command, then exits Claud
   const [handoffKey] = promptsByKey.keys()
   const startCommand = `cd '/work/orders' && AGENT_READY_DOCS_HANDOFF_KEY=${handoffKey} claude`
   expect([...promptsByKey.values()]).toEqual([PROMPT])
-  expect(launchCalls).toEqual([['node', '/plugin/restart/launch.ts', CLAUDE_PROCESS_ID, 'block:old', startCommand]])
+  expect(commandLines.at(-1)).toBe(`node /plugin/restart/launch.ts /plugin-data ${CLAUDE_PROCESS_ID} block:old ${startCommand}`)
   expect(steps).toEqual(['/exit'])
 })
 
 const FAILED_RESTARTS: { cause: string; setup: EngineSetup; folder: string; reason: RegExp }[] = [
-  { cause: 'the restart cannot launch', setup: { canLaunchRestart: false }, folder: '/work/orders', reason: /this chat stays open.*cannot launch/ },
+  { cause: 'the restart cannot launch', setup: { failingProgram: 'node' }, folder: '/work/orders', reason: /this chat stays open.*node failed/ },
+  { cause: 'Rex cannot reach the pane', setup: { failingProgram: 'rex' }, folder: '/work/orders', reason: /rex failed/ },
+  { cause: 'Claude does not exit', setup: { canExit: false }, folder: '/work/orders', reason: /this chat stays open/ },
+  { cause: 'the folder is not a full path', setup: {}, folder: '~/orders', reason: /~\/orders is not a full path/ },
   { cause: 'the folder is gone', setup: {}, folder: `/work/${REMOVED_FOLDER_NAME}`, reason: /There is no folder \/work\/removed/ },
 ]
 
@@ -239,13 +242,13 @@ for (const { cause, setup, folder, reason } of FAILED_RESTARTS) {
   })
 }
 
-test('a Claude that does not exit is reported', async ($, on) => {
-  const { toasts } = answerEngine(on, { environment: IN_REX, canExit: false })
+test('a restart that Claude refuses to exit for types nothing later', async ($, on) => {
+  const { commandLines } = answerEngine(on, { environment: IN_REX, canExit: false })
   await finishTurn($, HANDOFF_ANSWER)
 
   await press($, 'restart-here')
 
-  expect(toasts).toEqual([expect.stringMatching(/Exit it yourself within a minute/)])
+  expect(commandLines.at(-1)).toBe(`kill ${WAITER_PROCESS_ID}`)
 })
 
 test('Not now hides the buttons and pastes nothing', async ($, on) => {
@@ -258,13 +261,13 @@ test('Not now hides the buttons and pastes nothing', async ($, on) => {
   expect(await buttonLabels($)).toEqual([])
 })
 
-const NEW_TAB: EngineSetup = {
+const RESTARTED: EngineSetup = {
   environment: { AGENT_READY_DOCS_HANDOFF_KEY: 'key-1' },
   storedPrompts: { 'key-1': PROMPT },
 }
 
 test('a new session pastes the prompt it was given, once', async ($, on) => {
-  const { steps } = answerEngine(on, NEW_TAB)
+  const { steps } = answerEngine(on, RESTARTED)
 
   await $.session.start({ cwd: '/work/orders', surface: 'terminal', isInteractive: true })
   await $.session.start({ cwd: '/work/orders', surface: 'terminal', isInteractive: true })
@@ -273,7 +276,7 @@ test('a new session pastes the prompt it was given, once', async ($, on) => {
 })
 
 test('a new session that cannot take the prompt yet offers it with the buttons', async ($, on) => {
-  answerEngine(on, { ...NEW_TAB, canFill: false })
+  answerEngine(on, { ...RESTARTED, canFill: false })
 
   await $.session.start({ cwd: '/work/orders', surface: 'terminal', isInteractive: true })
 
