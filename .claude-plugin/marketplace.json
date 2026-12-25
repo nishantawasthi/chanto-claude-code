@@ -15,7 +15,7 @@
     {
       "name": "clear-replies",
       "source": "./plugins/clear-replies",
-      "description": "An output style for short replies in plain words that lead with the answer and end with next actions."
+      "description": "An output style for short replies that say how the work stands and what you do next, with buttons that ask for a simpler or a longer version."
     },
     {
       "name": "agent-ready-docs",

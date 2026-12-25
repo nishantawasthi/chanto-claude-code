@@ -210,6 +210,18 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  plugins/clear-replies:
+    devDependencies:
+      '@anthropic-ai/claude-code':
+        specifier: 2.1.346
+        version: 2.1.346
+      '@types/node':
+        specifier: ^22.18.0
+        version: 22.20.8
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   plugins/context-guard:
     devDependencies:
       '@types/node':

@@ -64,6 +64,11 @@ jobs:
         working-directory: plugins/clean-code-guard
         run: pnpm run typecheck && pnpm test
 
+      - name: clear-replies
+        if: ${{ !cancelled() }}
+        working-directory: plugins/clear-replies
+        run: pnpm run typecheck && pnpm test
+
       - name: agent-ready-docs
         if: ${{ !cancelled() }}
         working-directory: plugins/agent-ready-docs
