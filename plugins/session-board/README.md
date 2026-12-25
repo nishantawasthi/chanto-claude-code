@@ -2,7 +2,8 @@
 
 A local web page at http://127.0.0.1:4790 with the progress of every running Claude Code session.
 
-- Sessions blocked on you come first, then the ones waiting for your next message.
+- Sessions that need you come first, with what they ask, then the idle ones.
+- The current step shows how long it has run, and a session's details show how long it has been open.
 - An agent that finished, failed or was stopped stays on its session's timeline for 15 minutes, with a mark for how it ended.
 - It reads the files that the `session-progress` plugin writes, so install that plugin too.
 - `/session-board:board` starts the board and prints its address. `/session-board:stop` stops it.

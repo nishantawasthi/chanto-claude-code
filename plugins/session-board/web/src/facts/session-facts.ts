@@ -2,7 +2,7 @@ import type { BoardSession, ContextSavings, ProgressStep, SessionGroup, StepStat
 
 const SECOND_MS = 1000
 
-export type AlertKind = WaitKind | 'blocked' | 'quiet'
+export type AlertKind = WaitKind | 'request' | 'quiet'
 
 export type Filter = 'all' | SessionGroup
 
@@ -15,7 +15,7 @@ export const STATE_WORDS: Record<StepState, string> = {
   blocked: 'Blocked',
 }
 
-export const GROUP_TITLES: Record<SessionGroup, string> = { idle: 'Your turn', working: 'Working', done: 'Done', stale: 'Gone quiet' }
+export const GROUP_TITLES: Record<SessionGroup, string> = { idle: 'Idle', working: 'Working', done: 'Done', stale: 'Gone quiet' }
 
 const AGENT_ICONS: Record<string, string> = {
   'ui-designer': 'a-ui-designer',
@@ -28,7 +28,7 @@ const AGENT_ICONS: Record<string, string> = {
 
 export const agentIconOf = (agentType: string) => AGENT_ICONS[agentType] ?? 'a-general'
 
-export const ALERT_ICONS: Record<AlertKind, string> = { permission: 's-blocked', question: 's-blocked', blocked: 's-blocked', quiet: 'i-stale' }
+export const ALERT_ICONS: Record<AlertKind, string> = { permission: 's-blocked', question: 's-blocked', request: 's-blocked', quiet: 'i-stale' }
 
 export const nameOf = (session: BoardSession) => session.sessionName || session.sessionId.slice(0, 8)
 
@@ -36,13 +36,18 @@ export const countDone = (session: BoardSession) => session.steps.filter(({ stat
 
 export const blockedStepOf = (session: BoardSession) => session.steps.find(({ state }) => state === 'blocked')
 
-export function needsYou(session: BoardSession): boolean {
-  if (session.waitingOn || session.group === 'stale') return true
+/** What the session reported it needs from you, or else its blocked step. */
+export function openRequestOf(session: BoardSession): { ask: string; sinceMs?: number } | undefined {
+  const blockedStep = blockedStepOf(session)
 
-  return session.group !== 'done' && blockedStepOf(session) !== undefined
+  return session.needsYou ?? (blockedStep && { ask: blockedStep.title, sinceMs: session.blockedSinceMs })
 }
 
-/** A session that rests until your next message. A blocked one waits on more than that, so it is not resting. */
+export function needsYou(session: BoardSession): boolean {
+  return session.waitingOn !== undefined || session.group === 'stale' || openRequestOf(session) !== undefined
+}
+
+/** An idle session that asks nothing of you. */
 export const isResting = (session: BoardSession) => session.group === 'idle' && !needsYou(session)
 
 export function isListedUnder(filter: Filter, session: BoardSession): boolean {
@@ -54,10 +59,10 @@ export function isListedUnder(filter: Filter, session: BoardSession): boolean {
 export function alertKindOf(session: BoardSession): AlertKind {
   if (session.waitingOn) return session.waitingOn.kind
 
-  return session.group === 'stale' ? 'quiet' : 'blocked'
+  return session.group === 'stale' ? 'quiet' : 'request'
 }
 
-export const waitSinceMsOf = (session: BoardSession) => (alertKindOf(session) === 'blocked' ? session.blockedSinceMs : session.waitingOn?.sinceMs)
+export const waitSinceMsOf = (session: BoardSession) => (alertKindOf(session) === 'request' ? openRequestOf(session)?.sinceMs : session.waitingOn?.sinceMs)
 
 const waitsOnAnswer = (session: BoardSession) => needsYou(session) && alertKindOf(session) !== 'quiet'
 

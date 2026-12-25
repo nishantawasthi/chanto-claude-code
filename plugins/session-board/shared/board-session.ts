@@ -29,8 +29,11 @@ export type SessionEntry = {
   agents: RunningAgent[]
   finishedAgents?: FinishedAgent[]
   finishedAtMs?: number
+  startedAtMs?: number
+  currentStepSinceMs?: number
   blockedSinceMs?: number
   waitingOn?: { kind: WaitKind; sinceMs: number }
+  needsYou?: { ask: string; sinceMs: number }
   lastTurn?: { endedAtMs: number; isAnswered: boolean }
   heartbeatAtMs: number
 }

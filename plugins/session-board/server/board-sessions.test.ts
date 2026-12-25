@@ -24,6 +24,8 @@ function sessionEntry(overrides: Partial<SessionEntry> = {}): SessionEntry {
 
 const permissionWait = { kind: 'permission', sinceMs: NOW_MS } as const
 
+const mockupRequest = { ask: 'pick a mockup', sinceMs: NOW_MS }
+
 const runningCoder = { id: 'agent-1', agentType: 'coder', description: 'Build it', startedAtMs: NOW_MS }
 const finishedCoder = { ...runningCoder, finishedAtMs: NOW_MS, outcome: 'failed' } as const
 
@@ -73,8 +75,8 @@ describe('readBoardSessions', () => {
 
   before(async () => {
     folder = await mkdtemp(join(tmpdir(), 'session-board-'))
-    await writeFile(join(folder, 'fresh.json'), JSON.stringify(sessionEntry({ sessionId: 'fresh', isBusy: true, waitingOn: permissionWait })))
-    await writeFile(join(folder, 'quiet.json'), JSON.stringify(sessionEntry({ sessionId: 'quiet', heartbeatAtMs: NOW_MS - STALE_AFTER_MS - 1, waitingOn: permissionWait })))
+    await writeFile(join(folder, 'fresh.json'), JSON.stringify(sessionEntry({ sessionId: 'fresh', isBusy: true, waitingOn: permissionWait, needsYou: mockupRequest })))
+    await writeFile(join(folder, 'quiet.json'), JSON.stringify(sessionEntry({ sessionId: 'quiet', heartbeatAtMs: NOW_MS - STALE_AFTER_MS - 1, waitingOn: permissionWait, needsYou: mockupRequest })))
     await writeFile(join(folder, 'gone.json'), JSON.stringify(sessionEntry({ sessionId: 'gone', heartbeatAtMs: NOW_MS - HIDDEN_AFTER_MS - 1 })))
     await writeFile(join(folder, 'half-written.json'), JSON.stringify(sessionEntry({ sessionId: 'half-written' })).slice(0, 40))
     await writeFile(join(folder, 'not-an-entry.json'), JSON.stringify({ sessionId: 'not-an-entry' }))
@@ -96,9 +98,10 @@ describe('readBoardSessions', () => {
     ])
   })
 
-  test('a session gone quiet loses its open prompt, a fresh one keeps it', async () => {
+  test('a session gone quiet loses its open prompt and its request, a fresh one keeps both', async () => {
     const sessions = await readBoardSessions(folder, NOW_MS)
     assert.deepEqual(sessions.map(({ waitingOn }) => waitingOn), [permissionWait, undefined])
+    assert.deepEqual(sessions.map(({ needsYou }) => needsYou), [mockupRequest, undefined])
   })
 
   test('a file with no heartbeat for 10 minutes is hidden', async () => {
@@ -119,7 +122,7 @@ describe('readBoardSessions', () => {
   })
 
   test('an entry with no session name or busy flag, or with a task or finish time of another type, is skipped', async () => {
-    const wrongFields = { 'no-name': { sessionName: undefined }, 'no-busy-flag': { isBusy: undefined }, 'number-task': { task: 7 }, 'text-finish': { finishedAtMs: 'noon' }, 'unknown-outcome': { finishedAgents: [{ ...finishedCoder, outcome: 'paused' }] }, 'no-finish-time': { finishedAgents: [runningCoder] }, 'agents-not-listed': { finishedAgents: {} }, 'text-turn-end': { lastTurn: { endedAtMs: 'noon', isAnswered: true } }, 'no-answer-flag': { lastTurn: { endedAtMs: NOW_MS } } }
+    const wrongFields = { 'no-name': { sessionName: undefined }, 'no-busy-flag': { isBusy: undefined }, 'number-task': { task: 7 }, 'text-finish': { finishedAtMs: 'noon' }, 'unknown-outcome': { finishedAgents: [{ ...finishedCoder, outcome: 'paused' }] }, 'no-finish-time': { finishedAgents: [runningCoder] }, 'agents-not-listed': { finishedAgents: {} }, 'text-turn-end': { lastTurn: { endedAtMs: 'noon', isAnswered: true } }, 'no-answer-flag': { lastTurn: { endedAtMs: NOW_MS } }, 'request-with-no-time': { needsYou: { ask: 'pick a mockup' } }, 'text-start': { startedAtMs: 'noon' }, 'text-step-start': { currentStepSinceMs: 'noon' } }
     const wrongFolder = await mkdtemp(join(tmpdir(), 'session-board-wrong-'))
     for (const [sessionId, fields] of Object.entries(wrongFields)) {
       await writeFile(join(wrongFolder, `${sessionId}.json`), JSON.stringify({ ...sessionEntry({ sessionId }), ...fields }))

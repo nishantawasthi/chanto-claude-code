@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { BoardSession } from '../../../shared/board-session.ts'
-  import { alertKindOf, blockedStepOf, currentStepOf, formatElapsed } from '../facts/session-facts.ts'
+  import { alertKindOf, currentStepOf, formatElapsed, openRequestOf } from '../facts/session-facts.ts'
   import { board } from '../state/board.svelte.ts'
 
   let { session }: { session: BoardSession } = $props()
@@ -19,5 +19,5 @@
   <strong>Asks a question.</strong>
   {#if lastStep}Step: {lastStep.title}{/if}
 {:else}
-  <strong>Blocked:</strong> {blockedStepOf(session)?.title}
+  <strong>Waits for you:</strong> {openRequestOf(session)?.ask}
 {/if}

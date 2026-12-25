@@ -8,7 +8,7 @@
   import Masthead from './components/Masthead.svelte'
   import NeedsYou from './components/NeedsYou.svelte'
   import WorkingTable from './components/WorkingTable.svelte'
-  import YourTurn from './components/YourTurn.svelte'
+  import IdleSessions from './components/IdleSessions.svelte'
   import { closeDetail, closeGoneDetail, detail, openDetail } from './state/detail.svelte.ts'
   import { alertKindOf, type Filter, isResting, longestRestFirst, needsYou, waitsOnAnswerFirst } from './facts/session-facts.ts'
   import { showAlertsOnTab } from './browser/tab-identity.ts'
@@ -21,7 +21,7 @@
   const shownLowerGroups = $derived(LOWER_GROUPS.filter(isShown))
   const alertSessions = $derived(waitsOnAnswerFirst(board.sessions.filter(needsYou)))
   const restingSessions = $derived(longestRestFirst(board.sessions.filter(isResting)))
-  const isAllClear = $derived(alertSessions.length === 0 && restingSessions.length === 0)
+  const isAllClear = $derived(alertSessions.length === 0)
   const isServerMissing = $derived(board.connection === 'lost' && !board.hasSessionList)
 
   const liveDetailSession = $derived(board.sessions.find(({ sessionId }) => sessionId === detail.sessionId))
@@ -74,7 +74,7 @@
         <p class="all-clear"><Icon symbol="i-done" />Nothing needs you right now.</p>
       {/if}
       {#if activeFilter === 'idle' || (activeFilter === 'all' && restingSessions.length > 0)}
-        <YourTurn sessions={restingSessions} onopen={openDetail} />
+        <IdleSessions sessions={restingSessions} onopen={openDetail} />
       {/if}
       {#if isShown('working')}
         <WorkingTable sessions={board.sessions.filter(({ group }) => group === 'working')} onopen={openDetail} />
