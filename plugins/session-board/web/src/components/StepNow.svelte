@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { BoardSession } from '../../../shared/board-session.ts'
-  import { blockedStepOf, currentStepOf, STATE_WORDS } from '../facts/session-facts.ts'
+  import { blockedStepOf, currentStepOf, formatElapsedShort, STATE_WORDS } from '../facts/session-facts.ts'
+  import { board } from '../state/board.svelte.ts'
   import Icon from './Icon.svelte'
 
   let { session }: { session: BoardSession } = $props()
@@ -19,5 +20,8 @@
     {/if}
     <span class="state state--{step.state}">{STATE_WORDS[step.state]}</span>
     <span class="now-title">{step.title}</span>
+    {#if session.currentStepSinceMs !== undefined && step.state !== 'blocked'}
+      <span class="now-time dim">{formatElapsedShort(board.nowMs - session.currentStepSinceMs)}</span>
+    {/if}
   </span>
 {/if}

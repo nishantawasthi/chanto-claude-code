@@ -38,6 +38,10 @@ function isSessionWait(wait: unknown): boolean {
   return isRecord(wait) && (wait.kind === 'permission' || wait.kind === 'question') && typeof wait.sinceMs === 'number'
 }
 
+function isUserRequest(request: unknown): boolean {
+  return isRecord(request) && typeof request.ask === 'string' && typeof request.sinceMs === 'number'
+}
+
 function isEndedTurn(turn: unknown): boolean {
   return isRecord(turn) && typeof turn.endedAtMs === 'number' && typeof turn.isAnswered === 'boolean'
 }
@@ -47,18 +51,19 @@ const isAbsentOr = (type: 'string' | 'number', field: unknown) => field === unde
 function isSessionEntry(parsed: unknown): parsed is SessionEntry {
   if (!isRecord(parsed)) return false
 
-  const { sessionId, sessionName, isBusy, heartbeatAtMs, steps, agents, finishedAgents, waitingOn, lastTurn } = parsed
+  const { sessionId, sessionName, isBusy, heartbeatAtMs, steps, agents, finishedAgents, waitingOn, needsYou, lastTurn } = parsed
   const hasIdentity = typeof sessionId === 'string' && typeof sessionName === 'string'
   const hasLiveness = typeof isBusy === 'boolean' && typeof heartbeatAtMs === 'number'
   const hasSteps = Array.isArray(steps) && steps.every(isProgressStep)
   const hasAgents = Array.isArray(agents) && agents.every(isRunningAgent)
   const hasFinishedAgents = finishedAgents === undefined || (Array.isArray(finishedAgents) && finishedAgents.every(isFinishedAgent))
   const hasKnownWait = waitingOn === undefined || isSessionWait(waitingOn)
+  const hasKnownRequest = needsYou === undefined || isUserRequest(needsYou)
   const hasLastTurn = lastTurn === undefined || isEndedTurn(lastTurn)
   const hasOptionalTexts = [parsed.task, parsed.tmuxTarget, parsed.rexBlock].every(field => isAbsentOr('string', field))
-  const hasOptionalTimes = [parsed.finishedAtMs, parsed.blockedSinceMs].every(field => isAbsentOr('number', field))
+  const hasOptionalTimes = [parsed.finishedAtMs, parsed.blockedSinceMs, parsed.startedAtMs, parsed.currentStepSinceMs].every(field => isAbsentOr('number', field))
 
-  return hasIdentity && hasLiveness && hasSteps && hasAgents && hasFinishedAgents && hasKnownWait && hasLastTurn && hasOptionalTexts && hasOptionalTimes
+  return hasIdentity && hasLiveness && hasSteps && hasAgents && hasFinishedAgents && hasKnownWait && hasKnownRequest && hasLastTurn && hasOptionalTexts && hasOptionalTimes
 }
 
 const loggedSkipPaths = new Set<string>()
@@ -102,9 +107,10 @@ async function listProgressFileNames(folder: string): Promise<string[]> {
 }
 
 function boardSessionOf(entry: SessionEntry, nowMs: number): BoardSession {
-  const waitingOn = hasGoneQuiet(entry, nowMs) ? undefined : entry.waitingOn
+  const { waitingOn, needsYou, ...heardEntry } = entry
+  const openNeeds = hasGoneQuiet(entry, nowMs) ? {} : { waitingOn, needsYou }
 
-  return { ...entry, waitingOn, group: groupOf(entry, nowMs) }
+  return { ...heardEntry, ...openNeeds, group: groupOf(entry, nowMs) }
 }
 
 export async function readBoardSessions(folder: string, nowMs: number): Promise<BoardSession[]> {

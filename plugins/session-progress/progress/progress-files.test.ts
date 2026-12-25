@@ -232,11 +232,13 @@ test('reading the entries throws when the folder or a file in it cannot be read'
   await expect(readSessionEntries({ ...host, fs: { ...host.fs, read: refuse } })).rejects.toThrow(/EACCES/)
 })
 
-test('reading the entries skips a file whose step or agent is not an object of the right shape', async () => {
+test('reading the entries skips a file whose step, agent, request or start time does not have the right shape', async () => {
   const badSteps = [null, { title: 'Plan' }, { title: 'Plan', state: 'later' }, { title: 5, state: 'done' }]
   const files = new Map([
     ...badSteps.map((step, index) => [`${FOLDER}/step-${index}.json`, JSON.stringify({ ...sessionEntry(), steps: [step] })] as const),
     [`${FOLDER}/agent.json`, JSON.stringify({ ...sessionEntry(), agents: [null] })],
+    [`${FOLDER}/request.json`, JSON.stringify({ ...sessionEntry(), needsYou: { ask: 'pick a mockup' } })],
+    [`${FOLDER}/start.json`, JSON.stringify({ ...sessionEntry(), startedAtMs: 'today' })],
     [`${FOLDER}/agent-partial.json`, JSON.stringify({ ...sessionEntry(), agents: [{ id: 'a1' }] })],
   ])
 

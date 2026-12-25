@@ -1,8 +1,9 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
-import type { On, PromptComposeInput } from 'claude-code'
+import type { On, PromptComposeInput, PromptOrigin } from 'claude-code'
 
 const START_MS = 1_800_000_000_000
+const SESSION_STARTED_AT_MS = START_MS - 174 * 60_000
 const HEARTBEAT_MS = 30_000
 const SESSION_ID = 'session-1'
 const NEXT_SESSION_ID = 'session-2'
@@ -103,6 +104,7 @@ function answerEngine(on: On, environment: Record<string, string> = {}): Answere
   })
   on('session.cwd', () => ({ value: terminal.cwd }))
   on('session.info', () => ({ value: { transcriptPath: '' } }))
+  on('session.usage', () => ({ value: { startedAt: SESSION_STARTED_AT_MS, context: { window: 200_000 }, rateLimits: [] } }))
 
   on('tool.register', (_, e) => {
     toolDescriptions.push(e.description)
@@ -275,26 +277,56 @@ test('a subagent is not offered the progress tool', async ($, on) => {
   expect((await offerTo({})).isOffered).toBe(true)
 })
 
-test('the band hands the turn to the user once no turn runs, and says stopped after an interrupted one', async ($, on) => {
+test('the band says idle once no turn runs, and stopped after an interrupted one', async ($, on) => {
   const { files, clock } = answerEngine(on)
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   await startSession($)
   await $.tool.call({ tool: PROGRESS_TOOL, ...SHIP_UPDATE })
-  expect(await bandText($, { isWorking: true })).toMatch(/working$/)
+  expect(await bandText($, { isWorking: true })).toMatch(/working {2}open 2h54m$/)
 
   await $.turn.complete({ reason: 'answer', answer: 'Done.', durationMs: 1, isAborted: false, turnId: 'turn-1' })
   await clock.advance(2 * 60_000)
-  expect(await bandText($)).toMatch(/Your turn 2m$/)
+  expect(await bandText($)).toMatch(/idle 2m {2}open 2h56m$/)
 
   await $.turn.complete({ reason: 'aborted', answer: '', durationMs: 1, isAborted: true, turnId: 'turn-2' })
-  expect(await bandText($)).toMatch(/stopped$/)
+  expect(await bandText($)).toMatch(/stopped {2}open 2h56m$/)
   await clock.advance(HEARTBEAT_MS)
   expect(storedEntry(files)?.lastTurn).toEqual(expect.objectContaining({ isAnswered: false }))
 
   await $.turn.start({ text: 'go on', turnId: 'turn-3' })
   await clock.advance(HEARTBEAT_MS)
   expect(storedEntry(files)?.lastTurn).toBeUndefined()
+})
+
+async function submitPrompt($: Engine, origin: PromptOrigin): Promise<void> {
+  await $.prompt.submit({ text: 'the second one', origin, wait: false })
+}
+
+test('a session without steps can say what it needs, and the band shows it until the user answers', async ($, on) => {
+  const { files } = answerEngine(on)
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  await startSession($)
+
+  const answer = await $.tool.call({ tool: PROGRESS_TOOL, needsYou: 'pick a mockup' })
+  expect(answer.result).toBe('Needs you: pick a mockup.')
+  expect(storedEntry(files)?.needsYou).toEqual({ ask: 'pick a mockup', sinceMs: START_MS })
+  expect(await bandText($)).toMatch(/^✻ No task yet .*needs you {2}open/)
+
+  await submitPrompt($, { kind: 'composer' })
+  expect(storedEntry(files)?.needsYou).toBeUndefined()
+  expect(await bandText($)).toMatch(/idle {2}open/)
+})
+
+test('a prompt that is not from the user leaves the request open', async ($, on) => {
+  const { files } = answerEngine(on)
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  await startSession($)
+  await $.tool.call({ tool: PROGRESS_TOOL, needsYou: 'pick a mockup' })
+
+  await submitPrompt($, { kind: 'task-notification' })
+
+  expect(storedEntry(files)?.needsYou).toBeDefined()
 })
 
 test('a prompt that waits on the user is saved with its start, and an open dialog is not', async ($, on) => {
@@ -368,7 +400,7 @@ test('the progress tool tells the model when to call it and what to send', async
   await startSession($)
 
   expect(toolDescriptions).toEqual([
-    "Shows this session's task and its steps to the user. Call it once the plan of a task with steps forms, then each time a step changes state, and send the task and the whole list of steps each time.",
+    "Shows this session's task and its steps to the user. Call it once the plan of a task with steps forms, then each time a step changes state, and send the task and the whole list of steps each time. Before a turn ends on a question or an action that only the user can take, send needsYou as well, with what you need from them in a few words, such as \"pick a mockup\"; a session without steps sends it alone.",
   ])
 })
 
@@ -450,7 +482,7 @@ test('the progress prompt keeps blocked for a step that waits on the user', asyn
 
   const sectionText = await progressSectionText($, ['Bash', PROGRESS_TOOL])
 
-  expect(sectionText).toContain("Mark a step blocked only while it waits on the user's answer or action")
+  expect(sectionText).toContain("Mark a step blocked only while it waits on the user's answer or action;")
   expect(sectionText).toContain('a step that waits on other work, such as a merge, an agent or a test run, stays waiting')
 })
 
@@ -537,7 +569,7 @@ for (const reason of ['clear', 'resume'] as const) {
     expect(files.has(PROGRESS_FILE)).toBe(false)
     expect(storedEntry(files, NEXT_PROGRESS_FILE)).toMatchObject({ sessionId: NEXT_SESSION_ID, steps: [] })
     expect(storedEntry(files, NEXT_PROGRESS_FILE)?.task).toBeUndefined()
-    expect(await bandText($)).toBeUndefined()
+    expect(await bandText($)).toMatch(/^✻ No task yet/)
 
     await clock.advance(HEARTBEAT_MS)
     expect(files.has(PROGRESS_FILE)).toBe(false)

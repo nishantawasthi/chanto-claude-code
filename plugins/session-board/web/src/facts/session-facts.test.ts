@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import type { BoardSession, ProgressStep } from '../../../shared/board-session.ts'
-import { alertKindOf, contextSavingsLine, isListedUnder, isResting, longestRestFirst, needsYou, waitsOnAnswerFirst } from './session-facts.ts'
+import { alertKindOf, contextSavingsLine, isListedUnder, isResting, longestRestFirst, needsYou, openRequestOf, waitsOnAnswerFirst } from './session-facts.ts'
 
 const blockedStep: ProgressStep = { title: 'Wait for review', state: 'blocked' }
 const activeStep: ProgressStep = { title: 'Build it', state: 'active' }
@@ -12,8 +12,9 @@ function session(sessionId: string, group: BoardSession['group'], steps: Progres
 }
 
 describe('needsYou', () => {
-  test('a done session with a blocked step never counts', () => {
-    assert.equal(needsYou(session('a', 'done', [blockedStep])), false)
+  test('a done session counts only while it asks for something', () => {
+    assert.equal(needsYou(session('a', 'done', [])), false)
+    assert.equal(needsYou({ ...session('a', 'done', []), needsYou: { ask: 'merge it', sinceMs: 0 } }), true)
   })
 
   test('a stale session counts', () => {
@@ -41,7 +42,7 @@ describe('isResting', () => {
   })
 })
 
-test('the your turn filter leaves out a blocked session, and the all filter keeps it', () => {
+test('the idle filter leaves out a blocked session, and the all filter keeps it', () => {
   const blockedSession = session('a', 'idle', [blockedStep])
 
   assert.equal(isListedUnder('idle', blockedSession), false)
@@ -63,6 +64,14 @@ describe('alertKindOf', () => {
     assert.equal(alertKindOf({ ...session('a', 'working', [blockedStep]), waitingOn }), 'permission')
     assert.equal(needsYou({ ...session('a', 'done', []), waitingOn }), true)
   })
+})
+
+test('openRequestOf names the reported request before the blocked step', () => {
+  const blockedSession = { ...session('a', 'idle', [blockedStep]), blockedSinceMs: 5 }
+  const reported = { ask: 'pick a mockup', sinceMs: 9 }
+
+  assert.deepEqual(openRequestOf(blockedSession), { ask: 'Wait for review', sinceMs: 5 })
+  assert.deepEqual(openRequestOf({ ...blockedSession, needsYou: reported }), reported)
 })
 
 describe('waitsOnAnswerFirst', () => {

@@ -1,18 +1,20 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Hook, On, Register, SessionState, Timer } from 'claude-code'
+import type { EngineInterface, Hook, On, PromptOrigin, Register, SessionState, Timer } from 'claude-code'
 
 import { formatBand } from '../band/band-layout'
 import { sessionsNeedingYou, type NeedsYouSession } from '../band/needs-you'
 import { deleteGoneEntries, deleteSessionEntry, readSessionEntries, writeSessionEntry } from '../progress/progress-files'
-import { PROGRESS_SECTION_ID, PROGRESS_TOOL_NAME, progressPromptSection, WHEN_TO_CALL_PROGRESS } from '../progress/progress-prompt'
+import { PROGRESS_SECTION_ID, PROGRESS_TOOL_NAME, progressPromptSection, WHEN_TO_CALL_PROGRESS, WHEN_TO_SEND_NEEDS_YOU } from '../progress/progress-prompt'
 import {
   addRunningAgent,
   applyProgressUpdate,
+  closeRequest,
   dropOldAgents,
   finishRunningAgent,
   formatStepLines,
   parseProgressUpdate,
   STEP_STATES,
+  type ProgressUpdate,
   type SessionEntry,
 } from '../progress/progress-model'
 import type { WaitKind } from '../types'
@@ -28,6 +30,9 @@ const WAIT_KINDS: Partial<Record<SessionWaitReason, WaitKind>> = {
   'goal proposal': 'question',
 }
 
+// An agent's report and another session's message arrive as prompts too, and they answer nothing.
+const USER_PROMPT_ORIGINS: ReadonlySet<PromptOrigin['kind']> = new Set(['composer', 'bridge'])
+
 const HEARTBEAT_MS = 30_000
 const NEEDS_YOU_REFRESH_MS = 10_000
 // The tint from the approved mockup, so the band reads as a panel apart from the chat.
@@ -41,7 +46,7 @@ const CONVERSATION_REPLACED_REASONS: ReadonlySet<string> = new Set(['clear', 're
 
 const PROGRESS_TOOL = {
   name: 'progress',
-  description: `Shows this session's task and its steps to the user. Call it ${WHEN_TO_CALL_PROGRESS}.`,
+  description: `Shows this session's task and its steps to the user. Call it ${WHEN_TO_CALL_PROGRESS}. ${WHEN_TO_SEND_NEEDS_YOU}`,
   isDeferred: false,
   inputSchema: {
     type: 'object',
@@ -55,15 +60,15 @@ const PROGRESS_TOOL = {
           required: ['title', 'state'],
         },
       },
+      needsYou: { type: 'string' },
     },
-    required: ['task', 'steps'],
   },
 } as const
 
 // Values in $.state outlive a hot reload; the shape tags let a later version decline an older entry.
 const sessionEntry = atom({ plugin: 'session-progress', key: 'entry' } as const, null, { shape: 'entry-1' })
 const needsYouSessions = atom({ plugin: 'session-progress', key: 'needsYou' } as const, [] as NeedsYouSession[], {
-  shape: 'needs-you-2',
+  shape: 'needs-you-3',
 })
 
 async function describeTerminal($: EngineInterface): Promise<Pick<SessionEntry, 'sessionName' | 'tmuxTarget' | 'rexBlock'>> {
@@ -81,10 +86,16 @@ async function describeTerminal($: EngineInterface): Promise<Pick<SessionEntry, 
   return { sessionName: windowName, tmuxTarget, ...rexFields }
 }
 
+async function describeSession($: EngineInterface): Promise<Pick<SessionEntry, 'sessionName' | 'tmuxTarget' | 'rexBlock' | 'startedAtMs'>> {
+  const { startedAt } = await $.session.usage()
+
+  return { ...(await describeTerminal($)), startedAtMs: startedAt }
+}
+
 async function newEntry($: EngineInterface): Promise<SessionEntry> {
   return {
     sessionId: await $.session.id(),
-    ...(await describeTerminal($)),
+    ...(await describeSession($)),
     isBusy: false,
     steps: [],
     agents: [],
@@ -126,8 +137,8 @@ async function saveEntry($: EngineInterface, change: (entry: SessionEntry) => Se
 }
 
 async function saveHeartbeat($: EngineInterface): Promise<void> {
-  const terminal = await describeTerminal($)
-  await saveEntry($, entry => ({ ...entry, ...terminal }))
+  const sessionDescription = await describeSession($)
+  await saveEntry($, entry => ({ ...entry, ...sessionDescription }))
 }
 
 // The new conversation's id may only be in place once the chain below has ended the old one.
@@ -228,14 +239,21 @@ function registerProgressTool(on: On): void {
 
     const progressUpdate = parseProgressUpdate(e)
     if (progressUpdate === undefined) {
-      return { deny: `progress needs a task and steps, each with a title and a state of ${STEP_STATES.join(', ')}.` }
+      return { deny: `progress needs a task and steps, each with a title and a state of ${STEP_STATES.join(', ')}, or needsYou alone.` }
     }
 
     const nowMs = await $.clock.now()
     await saveEntry($, entry => applyProgressUpdate(entry, progressUpdate, nowMs))
 
-    return { result: `Shown: ${progressUpdate.task}, ${progressUpdate.steps.length} steps.` }
+    return { result: describeShown(progressUpdate) }
   })
+}
+
+function describeShown({ plan, ask }: ProgressUpdate): string {
+  const shownPlan = plan === undefined ? [] : [`Shown: ${plan.task}, ${plan.steps.length} steps.`]
+  const shownRequest = ask === undefined ? [] : [`Needs you: ${ask}.`]
+
+  return [...shownPlan, ...shownRequest].join(' ')
 }
 
 const trackSpawnedAgent: Hook<'agent.spawn'> = async ($, e, next) => {
@@ -275,6 +293,12 @@ function registerAgentHooks(on: On): void {
 }
 
 function registerTurnHooks(on: On): void {
+  on('prompt.submit', async ($, e, next) => {
+    if (USER_PROMPT_ORIGINS.has(e.origin.kind) && e.isMeta === undefined) await saveEntry($, closeRequest)
+
+    return next(e)
+  })
+
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) await saveEntry($, ({ lastTurn, ...entry }) => ({ ...entry, isBusy: true }))
 

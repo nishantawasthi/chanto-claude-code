@@ -11,8 +11,8 @@ import {
   type StepState,
 } from '../progress/progress-model'
 import { agentRows } from './agent-rows'
-import { ATTENTION_COLOR, BLOCKED_COLOR, DONE_COLOR, GAP, rowColumns, truncateRow, type BandRow } from './band-row'
-import type { NeedsYouSession } from './needs-you'
+import { ATTENTION_COLOR, BLOCKED_COLOR, DONE_COLOR, GAP, rowColumns, truncateRow, type BandRow, type BandSegment } from './band-row'
+import { openNeedOf, type NeedsYouSession } from './needs-you'
 
 export type Band = { rows: BandRow[] }
 
@@ -30,13 +30,14 @@ const STATE_COLORS: Record<StepState, string | undefined> = {
 const QUIET_MARK = '◌'
 const QUIET_LABEL = 'gone quiet'
 
-const FINISHED_BAND_VISIBLE_MS = 60_000
 const MIN_TASK_COLUMNS = 12
 const MIN_STEP_COLUMNS = 12
 const MIN_COLUMNS_FOR_STATUS = 50
+const MIN_COLUMNS_FOR_OPEN_TIME = 80
 const MAX_STATUS_END_COLUMN = 120
-const MAX_BLOCKED_STEP_COLUMNS = 40
+const MAX_REQUEST_COLUMNS = 40
 const TASK_MARK = '✻ '
+const NO_TASK_LABEL = 'No task yet'
 const DONE_LABEL = '✓ Done'
 
 export function formatBand(
@@ -47,51 +48,54 @@ export function formatBand(
 ): Band | undefined {
   if (maxRows < 1) return undefined
 
-  const task = entry === null || isLongFinished(entry, nowMs) ? undefined : entry.task
-  const isTaskShown = entry !== null && task !== undefined
-  const taskRows = isTaskShown ? [taskRow(entry, task, nowMs, { widthColumns, isWorking })] : []
+  const taskRows = entry === null ? [] : [taskRow(entry, nowMs, { widthColumns, isWorking })]
   const needsYouRows = needsYou.length > 0 && maxRows > taskRows.length ? [needsYouRow(needsYou, nowMs)] : []
   const agentRowsLeft = maxRows - taskRows.length - needsYouRows.length
-  const rows = [...taskRows, ...(isTaskShown ? agentRows(entry, nowMs, widthColumns, agentRowsLeft) : []), ...needsYouRows]
+  const rows = [...taskRows, ...(entry === null ? [] : agentRows(entry, nowMs, widthColumns, agentRowsLeft)), ...needsYouRows]
   if (rows.length === 0) return undefined
 
   return { rows: rows.map(row => truncateRow(row, widthColumns)) }
 }
 
-function isLongFinished(entry: SessionEntry, nowMs: number): boolean {
-  return entry.finishedAtMs !== undefined && nowMs - entry.finishedAtMs > FINISHED_BAND_VISIBLE_MS
-}
-
 function taskRow(
   entry: SessionEntry,
-  task: string,
   nowMs: number,
   { widthColumns, isWorking }: { widthColumns: number; isWorking: boolean },
 ): BandRow {
-  const status = widthColumns >= MIN_COLUMNS_FOR_STATUS ? sessionStatus(entry, nowMs, isWorking) : []
-  const statusEndColumn = Math.min(widthColumns, MAX_STATUS_END_COLUMN)
-  if (status.length === 0) return taskAndStep(entry, task, widthColumns)
+  if (widthColumns < MIN_COLUMNS_FOR_STATUS) return taskAndStep(entry, nowMs, widthColumns)
 
-  const taskColumns = statusEndColumn - rowColumns(status) - GAP.length
-  const taskSegments = truncateRow(taskAndStep(entry, task, taskColumns), taskColumns)
+  const openTime = widthColumns >= MIN_COLUMNS_FOR_OPEN_TIME ? sessionOpenTime(entry, nowMs) : []
+  const status = [sessionStatus(entry, nowMs, isWorking), ...openTime]
+  const taskColumns = Math.min(widthColumns, MAX_STATUS_END_COLUMN) - rowColumns(status) - GAP.length
+  const taskSegments = truncateRow(taskAndStep(entry, nowMs, taskColumns), taskColumns)
   const padding = ' '.repeat(taskColumns - rowColumns(taskSegments))
 
   return [...taskSegments, { text: `${padding}${GAP}` }, ...status]
 }
 
-function sessionStatus(entry: SessionEntry, nowMs: number, isWorking: boolean): BandRow {
-  if (isWorking || entry.agents.length > 0) return [{ text: 'working', isDim: true }]
-  if (entry.finishedAtMs !== undefined) return []
+function sessionStatus(entry: SessionEntry, nowMs: number, isWorking: boolean): BandSegment {
+  const need = openNeedOf(entry)
+  if (need !== undefined) return { text: `needs you${formatWait(need.sinceMs, nowMs)}`, color: BLOCKED_COLOR, isBold: true }
+  if (isWorking || entry.agents.length > 0) return { text: 'working', isDim: true }
 
-  const label = entry.lastTurn?.isAnswered === false ? 'stopped' : 'Your turn'
+  const restTime = formatWait(entry.lastTurn?.endedAtMs, nowMs)
+  if (entry.lastTurn?.isAnswered === false) return { text: `stopped${restTime}`, color: ATTENTION_COLOR, isBold: true }
 
-  return [{ text: `${label}${formatWait(entry.lastTurn?.endedAtMs, nowMs)}`, color: ATTENTION_COLOR, isBold: true }]
+  return { text: `idle${restTime}`, isDim: true }
 }
 
-function taskAndStep(entry: SessionEntry, task: string, widthColumns: number): BandRow {
+function sessionOpenTime({ startedAtMs }: SessionEntry, nowMs: number): BandRow {
+  const openTime = formatWait(startedAtMs, nowMs)
+
+  return openTime === '' ? [] : [{ text: `${GAP}open${openTime}`, isDim: true }]
+}
+
+function taskAndStep(entry: SessionEntry, nowMs: number, widthColumns: number): BandRow {
+  if (entry.task === undefined) return [{ text: `${TASK_MARK}${NO_TASK_LABEL}`, isDim: true }]
+
   const progressWithLine = [{ text: GAP }, ...metroLine(entry.steps), ...stepCount(entry.steps, ' ')]
   const progressWithCount = [{ text: GAP }, ...stepCount(entry.steps, '')]
-  const step = currentStep(entry.steps)
+  const step = currentStep(entry, nowMs)
   const markColumns = displayColumns(TASK_MARK)
 
   const minStepColumns = Math.min(MIN_STEP_COLUMNS, rowColumns(step))
@@ -101,7 +105,7 @@ function taskAndStep(entry: SessionEntry, task: string, widthColumns: number): B
 
   return [
     { text: TASK_MARK, color: DONE_COLOR },
-    { text: truncateToColumns(task, taskColumns), isBold: true },
+    { text: truncateToColumns(entry.task, taskColumns), isBold: true },
     ...progress,
     ...step,
   ]
@@ -127,13 +131,16 @@ function stepCount(steps: ProgressStep[], separator: string): BandRow {
   return [{ text: `${separator}${doneCount}/${steps.length}`, isDim: true }]
 }
 
-function currentStep(steps: ProgressStep[]): BandRow {
+function currentStep({ steps, currentStepSinceMs }: SessionEntry, nowMs: number): BandRow {
   if (isEveryStepDone(steps)) return [{ text: `${GAP}${DONE_LABEL}`, color: DONE_COLOR }]
 
   const step = findCurrentStep(steps)
   if (step === undefined) return []
 
-  return [{ text: GAP }, { text: stepLabel(step), color: STATE_COLORS[step.state] }]
+  const isWaitShownAtTheEnd = step.state === 'blocked'
+  const stepTime = isWaitShownAtTheEnd ? '' : formatWait(currentStepSinceMs, nowMs)
+
+  return [{ text: GAP }, { text: stepLabel(step), color: STATE_COLORS[step.state] }, { text: stepTime, isDim: true }]
 }
 
 function needsYouRow(sessions: NeedsYouSession[], nowMs: number): BandRow {
@@ -154,7 +161,7 @@ function needsYouRow(sessions: NeedsYouSession[], nowMs: number): BandRow {
 }
 
 function needReason(session: NeedsYouSession): string {
-  if (session.kind === 'blocked') return truncateToColumns(session.stepTitle, MAX_BLOCKED_STEP_COLUMNS)
+  if (session.kind === 'request') return truncateToColumns(session.ask, MAX_REQUEST_COLUMNS)
 
   return session.kind === 'quiet' ? QUIET_LABEL : session.kind
 }

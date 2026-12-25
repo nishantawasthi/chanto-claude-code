@@ -12,7 +12,7 @@
 <section class="section tone--idle" aria-labelledby="section-idle">
   <SectionHead group="idle" count={sessions.length} />
   {#if sessions.length === 0}
-    <p class="section-empty">No session is waiting on you.</p>
+    <p class="section-empty">No session is idle.</p>
   {:else}
     <ul class="resting-list" role="list">
       {#each sessions as session (session.sessionId)}

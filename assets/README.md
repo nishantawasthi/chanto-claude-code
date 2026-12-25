@@ -9,7 +9,6 @@ The images in this folder show each plugin at work in a demo project. The tapes 
 | `clean-code-guard.gif` | `tapes/clean-code-guard.tape`, then cropped |
 | `clear-replies-comparison.png` | `tapes/reply-default.tape` and `tapes/reply-clear.tape`, cropped and joined |
 | `docs-layout.png` | `tapes/docs-layout.tape` |
-| `session-progress-band.png` | `tapes/session-progress-band.tape`, cropped |
 | `session-board.png` | A browser screenshot of the board with five made-up sessions |
 | `header-light.svg`, `header-dark.svg` | Hand-written SVG with CSS animation. The ちゃんと stroke paths come from KanjiVG, CC BY-SA 3.0, credited in the file and in the README |
 | `terminal-light.svg`, `terminal-dark.svg` | Hand-written SVG with CSS animation of a staged session, looping every 18 seconds |
@@ -39,9 +38,18 @@ Before you commit an image, check that it shows no plan name, no time zone other
 The commands use ImageMagick. `#1e1f29` is the Dracula background.
 
 - `clean-code-guard.gif`: `magick guard.gif -coalesce -crop 1300x730+0+135 +repage \( +clone -set delay 400 \) +swap +delete -layers Optimize clean-code-guard.gif`. The last frame holds for 4 seconds.
-- `session-progress-band.png`: crop the transcript, `-crop 1300x212+0+135`, and the band row, `-crop 1300x19+0+598`, from `band.png`. Stack them with a 40 pixel gap and a 16 pixel border, `magick transcript.png gap.png band-row.png -append -bordercolor '#1e1f29' -border 0x16 -strip`.
 - `clear-replies-comparison.png`: crop each answer below the header, label it "Default style" or "Clear replies" in Menlo 28 in `#bd93f9`, and join the two with a 4 pixel `#44475a` line between them, `magick default.png line.png clear.png +append -strip`.
 
 ## The board
 
-Write five session files into `session-progress/` inside a scratch config folder, with `heartbeatAtMs` set to the current time. The sessions are invoice-export (working, a coder agent for 7 minutes and a researcher agent that completed 9 minutes ago after 12 minutes), refund-rules (blocked on a question for 4 minutes), signup-form (its last turn answered 12 minutes ago, with a step still open), search-page (in review, a code-reviewer agent for 3 minutes) and docs-cleanup (done). Start the board with `CLAUDE_CONFIG_DIR=<scratch config> BOARD_PORT=4795 node plugins/session-board/launcher/ensure-board.ts` and screenshot it in a 1512 pixel wide window with the browser's time zone set to UTC. Crop to the sessions and save with `-strip`. Stop the board afterwards.
+Write five session files into `session-progress/` inside a scratch config folder, with `heartbeatAtMs` set to the current time:
+
+- invoice-export: working, a coder agent for 7 minutes and a researcher agent that completed 9 minutes ago after 12 minutes
+- refund-rules: `needsYou` set 4 minutes ago
+- signup-form: its last turn answered 12 minutes ago, with a step still open
+- search-page: in review, a code-reviewer agent for 3 minutes
+- docs-cleanup: done
+
+Start the board with `CLAUDE_CONFIG_DIR=<scratch config> BOARD_PORT=4795 node plugins/session-board/launcher/ensure-board.ts` and screenshot it in a 1512 pixel wide window with the browser's time zone set to UTC.
+
+Crop to the sessions and save with `-strip`. Stop the board afterwards.

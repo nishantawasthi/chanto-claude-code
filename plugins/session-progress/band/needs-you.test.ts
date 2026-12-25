@@ -37,11 +37,18 @@ test('groups follow the shared rules, done before stale before working', () => {
   expect(groupOf(sessionEntry('a', { task: undefined, steps: [] }), NOW_MS)).toBe('idle')
 })
 
-test('a session with a blocked step needs him', () => {
-  const entries = [sessionEntry('blocked', { steps: BLOCKED_STEPS, blockedSinceMs: NOW_MS - MINUTE_MS }), sessionEntry('fine')]
+test('a reported request needs him, and so does a blocked step', () => {
+  const entries = [
+    sessionEntry('asking', { needsYou: { ask: 'pick a mockup', sinceMs: NOW_MS - 2 * MINUTE_MS } }),
+    sessionEntry('done-and-asking', { steps: DONE_STEPS, needsYou: { ask: 'merge it', sinceMs: NOW_MS - 90_000 } }),
+    sessionEntry('blocked', { steps: BLOCKED_STEPS, blockedSinceMs: NOW_MS - MINUTE_MS }),
+    sessionEntry('fine'),
+  ]
 
   expect(sessionsNeedingYou(entries, OWN_SESSION_ID, NOW_MS)).toEqual([
-    { sessionName: 'blocked', kind: 'blocked', stepTitle: 'Your call on rounding', sinceMs: NOW_MS - MINUTE_MS },
+    { sessionName: 'asking', kind: 'request', ask: 'pick a mockup', sinceMs: NOW_MS - 2 * MINUTE_MS },
+    { sessionName: 'done-and-asking', kind: 'request', ask: 'merge it', sinceMs: NOW_MS - 90_000 },
+    { sessionName: 'blocked', kind: 'request', ask: 'Your call on rounding', sinceMs: NOW_MS - MINUTE_MS },
   ])
 })
 
@@ -84,8 +91,9 @@ test('a session quiet for over 2 minutes needs him, and quiet wins over blocked'
   ])
 })
 
-test('a done session never needs him, even gone quiet', () => {
-  const entries = [sessionEntry('done', { steps: DONE_STEPS, heartbeatAtMs: NOW_MS - 5 * MINUTE_MS })]
+test('a done session gone quiet needs nothing, whatever it asked for', () => {
+  const goneQuiet = { steps: DONE_STEPS, heartbeatAtMs: NOW_MS - 5 * MINUTE_MS }
+  const entries = [sessionEntry('done', goneQuiet), sessionEntry('done-and-asking', { ...goneQuiet, needsYou: { ask: 'merge it', sinceMs: NOW_MS - 6 * MINUTE_MS } })]
 
   expect(sessionsNeedingYou(entries, OWN_SESSION_ID, NOW_MS)).toEqual([])
 })

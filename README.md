@@ -246,6 +246,10 @@ One docs layout for every repo, set up by Claude.
 
 Claude reports its task and steps with the `progress` tool, and they show above the prompt.
 
+- The current step shows how long it has run, and the right end shows how long the session has been open.
+- When Claude needs an answer from you, the band says "needs you" until your next message. A question or a permission prompt shows the same way. A session that asks for nothing says "idle".
+- Each agent has a bar that starts at the left. A longer bar is a longer run, and `▶` at its end means the agent still runs.
+
 | Command | What it does |
 |---|---|
 | `/progress` | Lists every live session |
@@ -260,15 +264,6 @@ Claude reports its task and steps with the `progress` tool, and they show above 
   <img alt="Claude reports a task called CSV export for invoices with five steps. As it reads, writes, edits and runs the tests, the band above the prompt fills in from 0 of 5 to 5 of 5, shows a code-reviewer agent during the review step, and ends on Done." src="assets/progress-light.svg" width="880">
 </picture>
 
-<details>
-<summary>A real screenshot</summary>
-
-<br>
-
-![Claude reports a task with five steps. The band above the prompt shows the task name, two of five steps done and the step in progress.](assets/session-progress-band.png)
-
-</details>
-
 - Each session writes its steps to one file in the `session-progress` folder inside your Claude config folder.
 - That folder is `CLAUDE_CONFIG_DIR` when it is set, and `.claude` in your home folder otherwise.
 
@@ -278,7 +273,9 @@ Claude reports its task and steps with the `progress` tool, and they show above 
 
 ## session-board
 
-A page at http://127.0.0.1:4790 with every running session. Sessions blocked on you come first, then the ones waiting for your next message. An agent that finished, failed or was stopped stays on its session's timeline for 15 minutes. The page reads the files that `session-progress` writes, so it shows nothing without that plugin.
+A page at http://127.0.0.1:4790 with every running session. Sessions that need you come first, with what they ask, then the idle ones. An agent that finished, failed or was stopped stays on its session's timeline for 15 minutes.
+
+The page reads the files that `session-progress` writes, so it shows nothing without that plugin.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-session-board-dark.svg">
@@ -295,7 +292,7 @@ A page at http://127.0.0.1:4790 with every running session. Sessions blocked on 
 
 <br>
 
-![The board with five sessions: one blocked on a question for 4 minutes, one under Your turn, one working with a coder agent and a researcher agent that is done, one in review and one done.](assets/session-board.png)
+![The board with five sessions: one that has waited 4 minutes for an answer, one idle, one working with a coder agent and a researcher agent that is done, one in review and one done.](assets/session-board.png)
 
 </details>
 
