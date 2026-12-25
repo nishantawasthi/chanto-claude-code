@@ -10,6 +10,7 @@
   import AgentLane from './AgentLane.svelte'
   import FinishedAgentLines from './FinishedAgentLines.svelte'
   import Icon from './Icon.svelte'
+  import OpenTime from './OpenTime.svelte'
   import StepLine from './StepLine.svelte'
   import StepNow from './StepNow.svelte'
 
@@ -37,6 +38,7 @@
   onclick={() => onopen(session.sessionId)}>
   <span class="cell cell-session">
     <span class="session-name"><span class="spinner" aria-hidden="true">{spinner}</span><span class="session-label" title={nameOf(session)}>{nameOf(session)}</span></span>
+    <OpenTime {session} />
   </span>
   <span class="cell cell-task">
     <span class="task" class:task--none={!session.task}>{session.task || 'No task'}</span>

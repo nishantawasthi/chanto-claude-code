@@ -1,4 +1,4 @@
-import type { BoardSession, ContextSavings, ProgressStep, SessionGroup, StepState, WaitKind } from '../../../shared/board-session.ts'
+import { type BoardSession, type ContextSavings, type ProgressStep, type SessionGroup, STALE_AFTER_MS, type StepState, type WaitKind } from '../../../shared/board-session.ts'
 
 const SECOND_MS = 1000
 
@@ -84,6 +84,15 @@ export const longestRestFirst = (sessions: BoardSession[]) => sessions.toSorted(
 export function currentStepOf(session: BoardSession): ProgressStep | undefined {
   const startedStep = session.steps.find(({ state }) => state !== 'done' && state !== 'waiting')
   return startedStep ?? session.steps.find(({ state }) => state === 'waiting')
+}
+
+/** Counts to the last heartbeat once a session goes quiet, and is undefined when the session never reported its start. */
+export function openMsOf(session: BoardSession, nowMs: number): number | undefined {
+  if (session.startedAtMs === undefined) return undefined
+
+  const isQuiet = nowMs - session.heartbeatAtMs > STALE_AFTER_MS
+
+  return (isQuiet ? session.heartbeatAtMs : nowMs) - session.startedAtMs
 }
 
 export function formatElapsed(elapsedMs: number): string {

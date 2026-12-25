@@ -9,6 +9,7 @@
   import { ALERT_ICONS, alertKindOf, formatElapsedShort, GROUP_TITLES, nameOf, waitSinceMsOf } from '../facts/session-facts.ts'
   import AlertReason from './AlertReason.svelte'
   import Icon from './Icon.svelte'
+  import OpenTime from './OpenTime.svelte'
 
   let { sessions, onopen }: { sessions: BoardSession[]; onopen: (sessionId: string) => void } = $props()
 
@@ -34,7 +35,7 @@
             data-session={session.sessionId}
             onclick={() => onopen(session.sessionId)}>
             <Icon symbol={ALERT_ICONS[kind]} />
-            <span class="alert-name">{nameOf(session)}</span>
+            <span class="alert-name">{nameOf(session)} <OpenTime {session} /></span>
             <span class="alert-when">
               {#if waitSinceMs !== undefined}
                 {formatElapsedShort(board.nowMs - waitSinceMs)}
