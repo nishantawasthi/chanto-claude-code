@@ -9,6 +9,8 @@ type WriteEntry = StateEntry & { file: string, lines: number };
 type ReviewThreshold = { lineCount: number, rejectedSetting?: string };
 
 const DEFAULT_REVIEW_LINE_THRESHOLD = 40;
+const SUBAGENT_CLOSING = 'Then end with your complete report to the caller, because only your last message reaches it.';
+const MAIN_SESSION_CLOSING = 'The user already has your reply above, so do not repeat it. End with one or two lines: what the scan made you change, or that it changed nothing.';
 const ENTRY_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 const STATE_FILE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_FILES_LISTED = 6;
@@ -66,7 +68,7 @@ function displayPathOf(file: string, workingDirectory?: string): string {
   return isInsideWorkingDirectory ? relativePath : file;
 }
 
-function checklistFor(writes: WriteEntry[], workingDirectory?: string): string {
+function checklistFor(writes: WriteEntry[], { cwd: workingDirectory, agent_id: agentId }: HookPayload): string {
   const fileLineCounts = linesByFile(writes);
   const totalLines = fileLineCounts.reduce((sum, [, lines]) => sum + lines, 0);
   const listedFiles = fileLineCounts.slice(0, MAX_FILES_LISTED).map(([file, lines]) => `  ${displayPathOf(file, workingDirectory)} (${lines})`);
@@ -78,7 +80,8 @@ function checklistFor(writes: WriteEntry[], workingDirectory?: string): string {
     ...listedFiles,
     `Run: node "${guardScriptPath}" --scan ${fileLineCounts.map(([file]) => `"${file}"`).join(' ')}`,
     'Fix the lines the scan names. A size hit on a file or function you did not make grow goes to the project\'s open-work doc instead of being split now.',
-    'Then end with your complete report to the caller, because only your last message reaches it. This scan is requested once per turn.',
+    agentId ? SUBAGENT_CLOSING : MAIN_SESSION_CLOSING,
+    'This scan is requested once per turn.',
   ].join('\n');
 }
 
@@ -111,7 +114,7 @@ function reviewBeforeStop(input: string): void {
   if (isAskingTheUser) return;
 
   fs.appendFileSync(stateFile, JSON.stringify({ t: Date.now(), agent: scope, event: 'reviewRequested' }) + '\n');
-  process.stdout.write(JSON.stringify({ decision: 'block', reason: checklistFor(pendingWrites, payload.cwd), systemMessage: rejectedSetting }));
+  process.stdout.write(JSON.stringify({ decision: 'block', reason: checklistFor(pendingWrites, payload), systemMessage: rejectedSetting }));
 }
 
 if (import.meta.main) {

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="124" viewBox="0 0 880 124" role="img" aria-labelledby="t">
-<title id="t">clear-replies in numbers: the 1st line holds the answer, before any explanation. 1 list at the end says what you do next.</title>
+<title id="t">clear-replies in numbers: the 1st line names the work and says how it stands. 1 line at the end says what you do next.</title>
 <style>
 .box{fill:#f6f8fa;stroke:#d1d9e0;stroke-width:1}
 .guide{fill:none;stroke:#d1d9e0;stroke-width:1;stroke-dasharray:3 4}
@@ -19,7 +19,7 @@
 <rect x=".5" y=".5" width="879" height="123" rx="10" class="box"/>
 <path d="M440,14V110" class="guide"/>
 <text id="n0" class="n hero" x="24" y="84"><tspan>1st</tspan><tspan class="u" dx="6">line</tspan></text>
-<text id="l0" class="l"><tspan x="154" y="65">holds the answer,</tspan><tspan x="154" y="84">before any explanation</tspan></text>
-<text id="n1" class="n hero" x="464" y="84"><tspan>1</tspan><tspan class="u" dx="6">list</tspan></text>
+<text id="l0" class="l"><tspan x="154" y="65">names the work and</tspan><tspan x="154" y="84">says how it stands</tspan></text>
+<text id="n1" class="n hero" x="464" y="84"><tspan>1</tspan><tspan class="u" dx="6">line</tspan></text>
 <text id="l1" class="l"><tspan x="538" y="65">at the end says</tspan><tspan x="538" y="84">what you do next</tspan></text>
 </svg>

@@ -11,7 +11,7 @@
 |---|---|:---:|
 | [`context-guard`](#context-guard) | Cuts long script results before Claude reads them, so the context fills more slowly, and saves each one whole | yes |
 | [`clean-code-guard`](#clean-code-guard) | Stops vague names, comments that narrate the code, walls of code and swallowed errors before Claude writes them | yes |
-| [`clear-replies`](#clear-replies) | Short replies in plain words that lead with the answer and end with next actions | no |
+| [`clear-replies`](#clear-replies) | Short replies that say how the work stands and what you do next, with buttons for a simpler or longer version | no |
 | [`agent-ready-docs`](#agent-ready-docs) | One docs layout for every repo, so people and agents find each fact in one read, and commands that show where work stands and hand it to a fresh session | yes |
 | [`session-progress`](#session-progress) | Shows the current task and its steps above the prompt | yes |
 | [`session-board`](#session-board) | A local web page with the progress of every running session | yes |
@@ -176,7 +176,7 @@ After Claude writes 40 or more new lines, it runs a scan that also names these, 
 
 ## clear-replies
 
-An output style for short replies that lead with the answer.
+An output style for short replies: the work and its state first, then the answer, then what you do next. Two buttons above the prompt, **Simpler** and **More detail**, ask Claude for another version of its last reply. Claude writes it only when you press one.
 
 - Turn it on with `/output-style clear-replies:Clear replies`, or under Output style in `/config`.
 - Both save it for the current project only, in `.claude/settings.local.json`.
@@ -184,12 +184,12 @@ An output style for short replies that lead with the answer.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-clear-replies-dark.svg">
-  <img alt="clear-replies in numbers: the 1st line holds the answer, before any explanation. 1 list at the end says what you do next." src="assets/stats-clear-replies-light.svg" width="880">
+  <img alt="clear-replies in numbers: the 1st line names the work and says how it stands. 1 line at the end says what you do next." src="assets/stats-clear-replies-light.svg" width="880">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/replies-dark.svg">
-  <img alt="The same question, keep invoice amounts in cents or use decimals, answered twice side by side. The default style explains first and gives the answer in its last lines. Clear replies gives the answer on its first line, then a small table, when to switch, and next actions." src="assets/replies-light.svg" width="880">
+  <img alt="The same question, keep invoice amounts in cents or use decimals, answered twice side by side. The default style explains first and gives the answer in its last lines. Clear replies names the work and its state, gives the answer, then shows a small table, when to switch, what you do next, and the Simpler and More detail buttons." src="assets/replies-light.svg" width="880">
 </picture>
 
 <details>
@@ -197,7 +197,7 @@ An output style for short replies that lead with the answer.
 
 <br>
 
-![The same question answered in the default style on the left and in Clear replies on the right. Clear replies opens with the answer, compares the two options in a table and ends with next actions.](assets/clear-replies-comparison.png)
+![The same question answered in the default style on the left and in Clear replies on the right. Clear replies opens with the work and its state, gives the answer with three short points and ends with what you do next. Below it are the Simpler and More detail buttons.](assets/clear-replies-comparison.png)
 
 </details>
 

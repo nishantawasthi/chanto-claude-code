@@ -1,0 +1,4 @@
+# Laid by Claude Code on load and by pnpm run typecheck; written fresh for each Claude Code version.
+.claude-plugin/types/
+# Written by pnpm run eval.
+evals/results/
