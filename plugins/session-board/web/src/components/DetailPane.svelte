@@ -2,7 +2,7 @@
   import type { BoardSession } from '../../../shared/board-session.ts'
   import { board, currentTimelineEndMs } from '../state/board.svelte.ts'
   import { paneEnters, paneLeaves } from '../browser/motion.ts'
-  import { currentStepOf, formatClock, formatElapsed, formatElapsedShort, contextSavingsLine, nameOf, needsYou, STATE_WORDS } from '../facts/session-facts.ts'
+  import { currentStepOf, formatClock, formatElapsed, formatElapsedShort, contextSavingsLine, nameOf, needsYou, openMsOf, STATE_WORDS } from '../facts/session-facts.ts'
   import { statusOf } from '../facts/session-status.ts'
   import { lastGridlineOffset, timelineShare } from '../facts/timeline.ts'
   import AlertReason from './AlertReason.svelte'
@@ -18,6 +18,7 @@
   const lastTurn = $derived(session.group === 'working' ? undefined : session.lastTurn)
   const endMs = $derived(currentTimelineEndMs())
   const isStale = $derived(session.group === 'stale')
+  const openMs = $derived(openMsOf(session, board.nowMs))
 
   const focusOnOpen = (closeButton: HTMLButtonElement) => closeButton.focus()
 </script>
@@ -71,9 +72,9 @@
 
   <h3 class="pane-title">Session</h3>
   <dl class="pane-facts">
-    {#if session.startedAtMs !== undefined}
+    {#if openMs !== undefined}
       <dt>Open for</dt>
-      <dd>{formatElapsedShort(board.nowMs - session.startedAtMs)}</dd>
+      <dd>{formatElapsedShort(openMs)}</dd>
     {/if}
     <dt>Last heard</dt>
     <dd class:heard--stale={isStale}>{formatElapsed(board.nowMs - session.heartbeatAtMs)} ago</dd>

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { BoardSession, ProgressStep } from '../../../shared/board-session.ts'
-import { alertKindOf, contextSavingsLine, isListedUnder, isResting, longestRestFirst, needsYou, openRequestOf, waitsOnAnswerFirst } from './session-facts.ts'
+import { type BoardSession, type ProgressStep, STALE_AFTER_MS } from '../../../shared/board-session.ts'
+import { alertKindOf, contextSavingsLine, isListedUnder, isResting, longestRestFirst, needsYou, openMsOf, openRequestOf, waitsOnAnswerFirst } from './session-facts.ts'
 
 const blockedStep: ProgressStep = { title: 'Wait for review', state: 'blocked' }
 const activeStep: ProgressStep = { title: 'Build it', state: 'active' }
@@ -72,6 +72,22 @@ test('openRequestOf names the reported request before the blocked step', () => {
 
   assert.deepEqual(openRequestOf(blockedSession), { ask: 'Wait for review', sinceMs: 5 })
   assert.deepEqual(openRequestOf({ ...blockedSession, needsYou: reported }), reported)
+})
+
+describe('openMsOf', () => {
+  const startedSession = { ...session('a', 'working', []), startedAtMs: 1_000, heartbeatAtMs: 50_000 }
+
+  test('a session in touch counts up to now', () => {
+    assert.equal(openMsOf(startedSession, 51_000), 50_000)
+  })
+
+  test('a quiet session stops counting at its last heartbeat', () => {
+    assert.equal(openMsOf(startedSession, 50_001 + STALE_AFTER_MS), 49_000)
+  })
+
+  test('a session that never reported its start has no open time', () => {
+    assert.equal(openMsOf(session('a', 'working', []), 51_000), undefined)
+  })
 })
 
 describe('waitsOnAnswerFirst', () => {

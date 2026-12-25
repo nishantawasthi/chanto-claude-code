@@ -8,6 +8,7 @@
   import { detail } from '../state/detail.svelte.ts'
   import FinishedAgentLines from './FinishedAgentLines.svelte'
   import Icon from './Icon.svelte'
+  import OpenTime from './OpenTime.svelte'
   import StepLine from './StepLine.svelte'
 
   let { session, onopen }: { session: BoardSession; onopen: (sessionId: string) => void } = $props()
@@ -22,7 +23,10 @@
   class:is-selected={detail.sessionId === session.sessionId}
   data-session={session.sessionId}
   onclick={() => onopen(session.sessionId)}>
-  <span class="cell session-name"><span class="session-label" title={nameOf(session)}>{nameOf(session)}</span></span>
+  <span class="cell">
+    <span class="session-name"><span class="session-label" title={nameOf(session)}>{nameOf(session)}</span></span>
+    <OpenTime {session} />
+  </span>
   <span class="cell"><span class="task" class:task--none={!session.task}>{session.task || 'No task'}</span></span>
   <span class="cell">{#if session.steps.length > 0}<StepLine {session} />{/if}</span>
   <span class="cell rest tone--{status.tone}">
