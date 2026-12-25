@@ -6,7 +6,7 @@ type HandoffBand = {
   promptFirstLine: string
   hasRoomForPanel: boolean
   continueHere: () => Promise<void>
-  continueInNewTab?: () => Promise<void>
+  restartHere?: () => Promise<void>
   hideBand: () => Promise<void>
 }
 
@@ -56,7 +56,7 @@ function drawPanelButton({ Box, Button, Text }: SurfaceElements, { key, name, ef
   )
 }
 
-function drawPanel(elements: SurfaceElements, { promptFirstLine, continueHere, continueInNewTab, hideBand }: HandoffBand) {
+function drawPanel(elements: SurfaceElements, { promptFirstLine, continueHere, restartHere, hideBand }: HandoffBand) {
   const { Box, Button, Text } = elements
 
   return (
@@ -78,13 +78,13 @@ function drawPanel(elements: SurfaceElements, { promptFirstLine, continueHere, c
             colors: PLUM.mainButton,
             onPress: continueHere,
           })}
-          {continueInNewTab !== undefined &&
+          {restartHere !== undefined &&
             drawPanelButton(elements, {
-              key: 'continue-in-new-tab',
-              name: 'Continue in new tab',
-              effect: 'closes this one',
+              key: 'restart-here',
+              name: 'Restart here',
+              effect: 'exits and starts fresh',
               colors: PLUM.otherButton,
-              onPress: continueInNewTab,
+              onPress: restartHere,
             })}
           <Button key="not-now" label="Not now" role="dismiss" onPress={hideBand}>
             <Box paddingX={1} paddingTop={1}>
@@ -98,13 +98,13 @@ function drawPanel(elements: SurfaceElements, { promptFirstLine, continueHere, c
   )
 }
 
-function drawOneRow({ Box, Button, Text }: SurfaceElements, { continueHere, continueInNewTab, hideBand }: HandoffBand) {
+function drawOneRow({ Box, Button, Text }: SurfaceElements, { continueHere, restartHere, hideBand }: HandoffBand) {
   return (
     <Box gap="sm">
       <Text bold>↪ Handoff ready</Text>
       <Button key="continue-here" variant="primary" label="Continue here" onPress={continueHere} />
-      {continueInNewTab !== undefined && (
-        <Button key="continue-in-new-tab" label="Continue in new tab" onPress={continueInNewTab} />
+      {restartHere !== undefined && (
+        <Button key="restart-here" label="Restart here" onPress={restartHere} />
       )}
       <Button key="not-now" plain dimColor role="dismiss" label="Not now" onPress={hideBand} />
     </Box>
