@@ -3,8 +3,6 @@ import { ATTENTION_COLOR, BLOCKED_COLOR, DONE_COLOR, GAP, type BandRow } from '.
 
 type AgentRun = RunningAgent & Partial<FinishedAgent>
 
-type TimeAxis = { startMs: number; endMs: number }
-
 // The agent colours are shared with the session-board page, which keeps its own copy of this table.
 const AGENT_COLORS: Record<string, string> = {
   coder: '#74CADA',
@@ -23,9 +21,9 @@ const OUTCOME_MARKS: Record<FinishedAgent['outcome'], { mark: string; word: stri
   stopped: { mark: '✗', word: 'stopped: ', color: ATTENTION_COLOR },
 }
 
-const LANE_CELLS = 24
-const MIN_LANE_MS = 60_000
-const MIN_COLUMNS_FOR_LANE = 80
+const BAR_CELLS = 16
+const MIN_FULL_BAR_MS = 60_000
+const MIN_COLUMNS_FOR_BAR = 80
 const MAX_ROWS_WITH_COMPLETED = 6
 const ELAPSED_COLUMNS = 5
 const ROW_INDENT = '  '
@@ -50,35 +48,38 @@ export function agentRows(entry: SessionEntry, nowMs: number, widthColumns: numb
   const listedAgents = areCompletedShown ? everyAgent : openAgents
   const hasSummary = foldedCount > 0 || listedAgents.length > rowsLeft
   const shownAgents = hasSummary ? listedAgents.slice(0, rowsLeft - 1) : listedAgents
-  const rows = timelineRows(shownAgents, everyAgent, nowMs, widthColumns)
+  const rows = agentBarRows(shownAgents, everyAgent, nowMs, widthColumns)
   if (!hasSummary) return rows
 
   return [...rows, summaryRow({ shownCount: shownAgents.length, hiddenCount: listedAgents.length - shownAgents.length, foldedCount })]
 }
 
-function timelineRows(shownAgents: AgentRun[], everyAgent: AgentRun[], nowMs: number, widthColumns: number): BandRow[] {
+function agentBarRows(shownAgents: AgentRun[], everyAgent: AgentRun[], nowMs: number, widthColumns: number): BandRow[] {
   const agentsByStart = everyAgent.toSorted((a, b) => a.startedAtMs - b.startedAtMs)
   const nameColumns = Math.max(0, ...shownAgents.map(agent => displayColumns(agent.agentType)))
-  const firstStartMs = Math.min(...shownAgents.map(agent => agent.startedAtMs))
-  const axis = { startMs: Math.min(firstStartMs, nowMs - MIN_LANE_MS), endMs: nowMs }
+  const fullBarMs = Math.max(MIN_FULL_BAR_MS, ...shownAgents.map(agent => runTimeMs(agent, nowMs)))
 
   return shownAgents.map(agent => {
     const color = agentColor(agent.agentType, indexAmongSameType(agentsByStart, agent))
-    const lane = widthColumns >= MIN_COLUMNS_FOR_LANE ? [...laneOnAxis(agent, axis, color), { text: GAP }] : []
+    const barShare = runTimeMs(agent, nowMs) / fullBarMs
+    const bar = widthColumns >= MIN_COLUMNS_FOR_BAR ? [{ text: `${runBar(agent, barShare)}${GAP}`, color }] : []
 
-    return [...agentHead(agent, nowMs, { nameColumns, color }), ...lane, ...agentWork(agent)]
+    return [...agentHead(agent, nowMs, { nameColumns, color }), ...bar, ...agentWork(agent)]
   })
 }
 
+function runTimeMs(agent: AgentRun, nowMs: number): number {
+  return (agent.finishedAtMs ?? nowMs) - agent.startedAtMs
+}
+
 function agentHead(agent: AgentRun, nowMs: number, { nameColumns, color }: { nameColumns: number; color: string }): BandRow {
-  const elapsedMs = (agent.finishedAtMs ?? nowMs) - agent.startedAtMs
   const ending = agent.outcome && OUTCOME_MARKS[agent.outcome]
   const namePadding = ' '.repeat(nameColumns - displayColumns(agent.agentType))
 
   return [
     ending ? { text: `${ending.mark} `, color: ending.color } : { text: ROW_INDENT },
     { text: `${agent.agentType}${namePadding}`, color },
-    { text: ` ${formatElapsed(elapsedMs).padStart(ELAPSED_COLUMNS)}`, isDim: true },
+    { text: ` ${formatElapsed(runTimeMs(agent, nowMs)).padStart(ELAPSED_COLUMNS)}`, isDim: true },
     { text: GAP },
   ]
 }
@@ -92,16 +93,12 @@ function agentWork(agent: AgentRun): BandRow {
   return [{ text: word, color }, description]
 }
 
-function laneOnAxis(agent: AgentRun, axis: TimeAxis, color: string): BandRow {
-  const cellMs = (axis.endMs - axis.startMs) / LANE_CELLS
-  const startCell = Math.min(LANE_CELLS - 1, Math.floor((agent.startedAtMs - axis.startMs) / cellMs))
-  const endCell = Math.max(startCell + 1, Math.round(((agent.finishedAtMs ?? axis.endMs) - axis.startMs) / cellMs))
+function runBar(agent: AgentRun, share: number): string {
+  const cells = Math.max(1, Math.round(share * BAR_CELLS))
+  const isRunning = agent.finishedAtMs === undefined
+  const bar = isRunning ? `${'━'.repeat(cells - 1)}▶` : '━'.repeat(cells)
 
-  return [
-    { text: '·'.repeat(startCell), isDim: true },
-    { text: '━'.repeat(endCell - startCell), color },
-    { text: '·'.repeat(LANE_CELLS - endCell), isDim: true },
-  ]
+  return bar.padEnd(BAR_CELLS)
 }
 
 function summaryRow({ shownCount, hiddenCount, foldedCount }: { shownCount: number; hiddenCount: number; foldedCount: number }): BandRow {

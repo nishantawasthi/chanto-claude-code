@@ -20,15 +20,17 @@ export type SessionEntry = {
   finishedAgents?: FinishedAgent[]
   finishedAtMs?: number
   blockedSinceMs?: number
+  startedAtMs?: number
+  currentStepSinceMs?: number
+  needsYou?: { ask: string; sinceMs: number }
   waitingOn?: { kind: WaitKind; sinceMs: number }
   lastTurn?: { endedAtMs: number; isAnswered: boolean }
   heartbeatAtMs: number
 }
 
-export type NeedsYouSession = { sessionName: string; sinceMs?: number } & (
-  | { kind: WaitKind | 'quiet' }
-  | { kind: 'blocked'; stepTitle: string }
-)
+export type OpenNeed = { sinceMs?: number } & ({ kind: WaitKind } | { kind: 'request'; ask: string })
+
+export type NeedsYouSession = { sessionName: string } & (OpenNeed | { kind: 'quiet'; sinceMs: number })
 
 declare module 'claude-code' {
   interface PluginState {

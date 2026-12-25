@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { agentColor } from './agent-rows'
 import { formatBand, type Band, type BandSize } from './band-layout'
-import { rowText } from './band-row'
+import { rowText, type BandRow } from './band-row'
 import type { NeedsYouSession } from './needs-you'
 import { displayColumns, type FinishedAgent, type ProgressStep, type RunningAgent, type SessionEntry } from '../progress/progress-model'
 
@@ -61,7 +61,7 @@ function bandLines(band: Band | undefined): string[] {
   return band?.rows.map(rowText) ?? []
 }
 
-test('a working session shows the task row, then its agents on one shared time axis', () => {
+test('a working session shows the task row, then its agents, each with a bar as long as its run', () => {
   const entry = sessionEntry({
     agents: [
       runningAgent('agent-1', 'ui-designer', 24 * MINUTE_MS),
@@ -72,10 +72,10 @@ test('a working session shows the task row, then its agents on one shared time a
 
   expect(bandLines(formatBand(entry, NOW_MS, WIDE, WORKING))).toEqual([
     `✻ Flow 7: CS and money after signing  ●━●─◉─○─○ 2/5  Mockups round 2${' '.repeat(45)}working`,
-    '  ui-designer         24m  ━━━━━━━━━━━━━━━━━━━━━━━━  Mockups, round 2',
-    '  claude-code-guide   48s  ·······················━  Meaning of used_percentage',
-    '✗ coder                6m  ············━━━━━━······  failed: Build the form',
-    '✓ coder                6m  ······━━━━━━············  Build the form',
+    '  ui-designer         24m  ━━━━━━━━━━━━━━━▶  Mockups, round 2',
+    '  claude-code-guide   48s  ▶                 Meaning of used_percentage',
+    '✗ coder                6m  ━━━━              failed: Build the form',
+    '✓ coder                6m  ━━━━              Build the form',
   ])
 })
 
@@ -106,23 +106,56 @@ test('an agent type outside the table takes a palette colour by the sum of its c
   expect(agentColor('general', 0)).toBe(palette[codeSum % 5])
 })
 
-test('a session whose turn is over says whose turn it is and for how long', () => {
-  const statusOf = (overrides: Partial<SessionEntry>) => {
-    const [taskRow] = formatBand(sessionEntry({ isBusy: false, ...overrides }), NOW_MS, WIDE, NOT_WORKING)?.rows ?? []
-    return taskRow?.at(-1)
-  }
+function taskRowOf(entry: SessionEntry, size: BandSize = WIDE): BandRow {
+  return formatBand(entry, NOW_MS, size, NOT_WORKING)?.rows[0] ?? []
+}
 
-  expect(statusOf({ lastTurn: { endedAtMs: NOW_MS - 4 * MINUTE_MS, isAnswered: true } })).toEqual({ text: 'Your turn 4m', color: AMBER, isBold: true })
-  expect(statusOf({ lastTurn: { endedAtMs: NOW_MS - 20 * SECOND_MS, isAnswered: true } })?.text).toBe('Your turn')
-  expect(statusOf({ lastTurn: { endedAtMs: NOW_MS - 4 * MINUTE_MS, isAnswered: false } })?.text).toBe('stopped 4m')
+test('a session whose turn is over is idle, or stopped after an interrupted turn, unless its agents still run', () => {
+  const statusOf = (overrides: Partial<SessionEntry>) => taskRowOf(sessionEntry({ isBusy: false, ...overrides })).at(-1)
+
+  expect(statusOf({ lastTurn: { endedAtMs: NOW_MS - 4 * MINUTE_MS, isAnswered: true } })).toEqual({ text: 'idle 4m', isDim: true })
+  expect(statusOf({ lastTurn: { endedAtMs: NOW_MS - 20 * SECOND_MS, isAnswered: true } })?.text).toBe('idle')
+  expect(statusOf({ lastTurn: { endedAtMs: NOW_MS - 4 * MINUTE_MS, isAnswered: false } })).toEqual({ text: 'stopped 4m', color: AMBER, isBold: true })
   expect(statusOf({ agents: [runningAgent('agent-1', 'coder', MINUTE_MS)] })?.text).toBe('working')
+})
+
+const FOUR_MINUTES_AGO_MS = NOW_MS - 4 * MINUTE_MS
+const OPEN_NEEDS: Record<string, Partial<SessionEntry>> = {
+  'an open prompt': { waitingOn: { kind: 'permission', sinceMs: FOUR_MINUTES_AGO_MS } },
+  'a reported request': { needsYou: { ask: 'pick a mockup', sinceMs: FOUR_MINUTES_AGO_MS } },
+  'a blocked step': { steps: BLOCKED_STEPS, blockedSinceMs: FOUR_MINUTES_AGO_MS },
+}
+
+for (const [needName, need] of Object.entries(OPEN_NEEDS)) {
+  test(`${needName} says needs you in red, also while agents run`, () => {
+    const entry = sessionEntry({ ...need, agents: [runningAgent('agent-1', 'coder', MINUTE_MS)] })
+
+    expect(taskRowOf(entry).at(-1)).toEqual({ text: 'needs you 4m', color: RED, isBold: true })
+  })
+}
+
+test('the time the session has been open ends the row, with a task or without, from 80 columns on', () => {
+  const openSince = { startedAtMs: NOW_MS - 174 * MINUTE_MS }
+  const narrow = { widthColumns: 79, maxRows: 6 }
+
+  expect(rowText(taskRowOf(sessionEntry(openSince)))).toMatch(/idle {2}open 2h54m$/)
+  expect(rowText(taskRowOf(sessionEntry({ ...openSince, task: undefined, steps: [] })))).toMatch(/^✻ No task yet .*idle {2}open 2h54m$/)
+  expect(rowText(taskRowOf(sessionEntry(openSince), narrow))).toMatch(/idle$/)
+  expect(rowText(taskRowOf(sessionEntry({ startedAtMs: NOW_MS - 20 * SECOND_MS })))).toMatch(/idle$/)
+})
+
+test('the current step says how long it has run, and a blocked one leaves its wait to the end of the row', () => {
+  const stepSince = { currentStepSinceMs: NOW_MS - 38 * MINUTE_MS }
+
+  expect(rowText(taskRowOf(sessionEntry(stepSince)))).toContain('  Mockups round 2 38m ')
+  expect(rowText(taskRowOf(sessionEntry({ ...stepSince, steps: BLOCKED_STEPS })))).not.toContain('38m')
 })
 
 test('a blocked step is named in red with the word blocked', () => {
   const [taskRow] = formatBand(sessionEntry({ task: 'Open work batch 12', steps: BLOCKED_STEPS }), NOW_MS, WIDE, NOT_WORKING)?.rows ?? []
   const redTexts = taskRow?.filter(segment => segment.color === RED).map(segment => segment.text)
 
-  expect(redTexts).toEqual(['■', 'blocked: Your call: round negative credits up or down'])
+  expect(redTexts).toEqual(['■', 'blocked: Your call: round negative credits up or down', 'needs you'])
 })
 
 test('a session that needs nothing of him has no Needs you line', () => {
@@ -140,8 +173,8 @@ test('the Needs you line says who waits, for what and for how long, last in the 
   expect(colorOf('homepage')).toBe(AMBER)
 })
 
-test('the Needs you line names the blocked step, cut when it is long', () => {
-  const needsYou: NeedsYouSession[] = [{ sessionName: 'stores', kind: 'blocked', stepTitle: 'Your call: round negative credits up or down' }]
+test('the Needs you line names what the session asks for, cut when it is long', () => {
+  const needsYou: NeedsYouSession[] = [{ sessionName: 'stores', kind: 'request', ask: 'Your call: round negative credits up or down' }]
 
   expect(bandLines(formatBand(sessionEntry(), NOW_MS, WIDE, { isWorking: true, needsYou })).at(-1)).toBe(
     '▲ Needs you  ■ stores: Your call: round negative credits up or…',
@@ -149,7 +182,7 @@ test('the Needs you line names the blocked step, cut when it is long', () => {
 })
 
 test('the Needs you line is amber when every session in it has gone quiet', () => {
-  const quietOnly: NeedsYouSession[] = [{ sessionName: 'homepage', kind: 'quiet' }]
+  const quietOnly: NeedsYouSession[] = [{ sessionName: 'homepage', kind: 'quiet', sinceMs: NOW_MS }]
   const needsYouRow = formatBand(sessionEntry(), NOW_MS, WIDE, { isWorking: true, needsYou: quietOnly })?.rows.at(-1)
 
   expect(needsYouRow?.[0]).toEqual({ text: '▲ Needs you', color: AMBER, isBold: true })
@@ -188,7 +221,7 @@ test('the band never takes more rows than the limit, keeping the task row and th
   expect(formatBand(entry, NOW_MS, { widthColumns: 120, maxRows: 0 }, WORKING)).toBeUndefined()
 })
 
-test('at narrow widths every row fits, the lane goes first, then the line of stations', () => {
+test('at narrow widths every row fits, the bar goes first, then the line of stations', () => {
   const entry = sessionEntry({ agents: [runningAgent('agent-1', 'ui-designer', 31 * MINUTE_MS)] })
   const band = (widthColumns: number) =>
     bandLines(formatBand(entry, NOW_MS, { widthColumns, maxRows: 4 }, { isWorking: true, needsYou: NEEDS_YOU }))
@@ -211,20 +244,13 @@ test('wide characters in the task count as two columns', () => {
   }
 })
 
-test('with no task open the band shows the Needs you line alone, or hides', () => {
-  const noTask = sessionEntry({ task: undefined })
-
-  for (const entry of [noTask, null]) {
-    expect(formatBand(entry, NOW_MS, WIDE, WORKING)).toBeUndefined()
-    expect(bandLines(formatBand(entry, NOW_MS, WIDE, { isWorking: true, needsYou: NEEDS_YOU }))).toEqual([expect.stringMatching(/^▲ Needs you/)])
-  }
+test('before the session has an entry the band shows the Needs you line alone, or hides', () => {
+  expect(formatBand(null, NOW_MS, WIDE, WORKING)).toBeUndefined()
+  expect(bandLines(formatBand(null, NOW_MS, WIDE, { isWorking: true, needsYou: NEEDS_YOU }))).toEqual([expect.stringMatching(/^▲ Needs you/)])
 })
 
-test('the band shows the finished task for a minute, then hides', () => {
-  const finished = sessionEntry({ steps: ALL_DONE_STEPS, finishedAtMs: NOW_MS })
+test('a finished task stays in the band as done', () => {
+  const finished = sessionEntry({ steps: ALL_DONE_STEPS, finishedAtMs: NOW_MS - 30 * MINUTE_MS })
 
-  expect(bandLines(formatBand(finished, NOW_MS + 30 * SECOND_MS, WIDE, NOT_WORKING))).toEqual([
-    '✻ Flow 7: CS and money after signing  ●━●━●━●━● 5/5  ✓ Done',
-  ])
-  expect(formatBand(finished, NOW_MS + 61 * SECOND_MS, WIDE, NOT_WORKING)).toBeUndefined()
+  expect(rowText(taskRowOf(finished))).toMatch(/^✻ Flow 7: CS and money after signing {2}●━●━●━●━● 5\/5 {2}✓ Done +idle$/)
 })

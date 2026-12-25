@@ -1,5 +1,5 @@
-import { findBlockedStep } from '../progress/progress-model'
-import type { NeedsYouSession, SessionEntry } from '../types'
+import { openRequestOf } from '../progress/progress-model'
+import type { NeedsYouSession, OpenNeed, SessionEntry } from '../types'
 
 export type { NeedsYouSession }
 
@@ -33,18 +33,21 @@ export function sessionsNeedingYou(
     .toSorted(quietLastThenLongestWait)
 }
 
+/** What a session that is still heard from waits on its user for. */
+export function openNeedOf(entry: SessionEntry): OpenNeed | undefined {
+  const request = openRequestOf(entry)
+
+  return entry.waitingOn ?? (request && { kind: 'request', ...request })
+}
+
 function needOf(entry: SessionEntry, nowMs: number): NeedsYouSession | undefined {
-  const { sessionName, waitingOn, heartbeatAtMs, blockedSinceMs } = entry
+  const { sessionName, heartbeatAtMs } = entry
+  if (groupOf(entry, nowMs) === 'stale') return { sessionName, kind: 'quiet', sinceMs: heartbeatAtMs }
+
   const isHeardFrom = nowMs - heartbeatAtMs <= STALE_AFTER_MS
-  if (waitingOn !== undefined && isHeardFrom) return { sessionName, ...waitingOn }
+  const need = isHeardFrom ? openNeedOf(entry) : undefined
 
-  const group = groupOf(entry, nowMs)
-  if (group === 'stale') return { sessionName, kind: 'quiet', sinceMs: heartbeatAtMs }
-
-  const blockedStep = findBlockedStep(entry.steps)
-  if (blockedStep === undefined) return undefined
-
-  return { sessionName, kind: 'blocked', stepTitle: blockedStep.title, sinceMs: blockedSinceMs }
+  return need && { sessionName, ...need }
 }
 
 function quietLastThenLongestWait(a: NeedsYouSession, b: NeedsYouSession): number {

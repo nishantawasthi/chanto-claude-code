@@ -2,7 +2,11 @@ import type { FinishedAgent, ProgressStep, RunningAgent, SessionEntry, StepState
 
 export type { FinishedAgent, ProgressStep, RunningAgent, SessionEntry, StepState }
 
-export type ProgressUpdate = { task: string; steps: ProgressStep[] }
+export type ProgressPlan = { task: string; steps: ProgressStep[] }
+
+export type OpenRequest = { ask: string; sinceMs?: number }
+
+export type ProgressUpdate = { plan?: ProgressPlan; ask?: string }
 
 export const STEP_MARKS: Record<StepState, string> = {
   waiting: '○',
@@ -36,24 +40,41 @@ const EAST_ASIAN_WIDE_CHARACTER =
   /[\u{1100}-\u{115f}\u{2e80}-\u{303e}\u{3041}-\u{33ff}\u{3400}-\u{4dbf}\u{4e00}-\u{9fff}\u{a000}-\u{a4cf}\u{ac00}-\u{d7a3}\u{f900}-\u{faff}\u{fe30}-\u{fe4f}\u{ff00}-\u{ff60}\u{ffe0}-\u{ffe6}\u{20000}-\u{3fffd}]/u
 const ZERO_WIDTH_CHARACTER = /[\u{200d}\u{fe0e}\u{fe0f}]/u
 
-export function applyProgressUpdate(
-  entry: SessionEntry,
-  update: ProgressUpdate,
-  nowMs: number,
-): SessionEntry {
-  const { finishedAtMs, blockedSinceMs, ...unfinishedEntry } = entry
-  const blockedStep = findBlockedStep(update.steps)
+/** An update without an ask withdraws the one sent before. */
+export function applyProgressUpdate(entry: SessionEntry, { plan, ask }: ProgressUpdate, nowMs: number): SessionEntry {
+  const { needsYou, ...entryWithoutRequest } = entry
+  const plannedEntry = plan === undefined ? entryWithoutRequest : applyPlan(entryWithoutRequest, plan, nowMs)
+  if (ask === undefined) return plannedEntry
+
+  return { ...plannedEntry, needsYou: { ask, sinceMs: needsYou?.ask === ask ? needsYou.sinceMs : nowMs } }
+}
+
+function applyPlan(entry: SessionEntry, { task, steps }: ProgressPlan, nowMs: number): SessionEntry {
+  const { finishedAtMs, blockedSinceMs, currentStepSinceMs, ...unfinishedEntry } = entry
+  const startedStep = findStartedStep(steps)
+  const isSameStartedStep = startedStep?.title === findStartedStep(entry.steps)?.title
+  const blockedStep = findBlockedStep(steps)
   const isSameBlockedStep = blockedStep?.title === findBlockedStep(entry.steps)?.title
-  const updatedEntry = {
+
+  return {
     ...unfinishedEntry,
-    task: update.task,
-    steps: update.steps,
+    task,
+    steps,
+    ...(startedStep && { currentStepSinceMs: isSameStartedStep ? (currentStepSinceMs ?? nowMs) : nowMs }),
     ...(blockedStep && { blockedSinceMs: isSameBlockedStep ? (blockedSinceMs ?? nowMs) : nowMs }),
+    ...(isEveryStepDone(steps) && { finishedAtMs: finishedAtMs ?? nowMs }),
   }
+}
 
-  if (!isEveryStepDone(update.steps)) return updatedEntry
+/** A blocked step counts as a request too, because a session on an older version reports nothing else. */
+export function openRequestOf({ needsYou, steps, blockedSinceMs }: SessionEntry): OpenRequest | undefined {
+  const blockedStep = findBlockedStep(steps)
 
-  return { ...updatedEntry, finishedAtMs: finishedAtMs ?? nowMs }
+  return needsYou ?? (blockedStep && { ask: blockedStep.title, sinceMs: blockedSinceMs })
+}
+
+export function closeRequest({ needsYou, blockedSinceMs, ...entry }: SessionEntry): SessionEntry {
+  return { ...entry, steps: entry.steps.map(step => (step.state === 'blocked' ? { ...step, state: 'active' } : step)) }
 }
 
 export function addRunningAgent(entry: SessionEntry, agent: RunningAgent): SessionEntry {
@@ -122,11 +143,14 @@ export function formatStepLines(entry: SessionEntry | null, nowMs: number, width
 }
 
 export function parseProgressUpdate(input: Readonly<Record<string, unknown>>): ProgressUpdate | undefined {
-  const { task, steps } = input
+  const { task, steps, needsYou } = input
+  const ask = typeof needsYou === 'string' && needsYou.trim() !== '' ? { ask: needsYou.trim() } : undefined
+  if (task === undefined && steps === undefined) return ask
+
   if (typeof task !== 'string' || task.trim() === '') return undefined
   if (!Array.isArray(steps) || !steps.every(isProgressStep)) return undefined
 
-  return { task, steps: steps.map(({ title, state }) => ({ title, state })) }
+  return { plan: { task, steps: steps.map(({ title, state }) => ({ title, state })) }, ...ask }
 }
 
 export function displayColumns(text: string): number {
@@ -149,9 +173,11 @@ function isProgressStep(candidate: unknown): candidate is ProgressStep {
 
 /** The first step being worked on, review or fixing or blocked included, else the first one waiting. */
 export function findCurrentStep(steps: ProgressStep[]): ProgressStep | undefined {
-  return (
-    steps.find(step => step.state !== 'done' && step.state !== 'waiting') ?? steps.find(step => step.state === 'waiting')
-  )
+  return findStartedStep(steps) ?? steps.find(step => step.state === 'waiting')
+}
+
+function findStartedStep(steps: ProgressStep[]): ProgressStep | undefined {
+  return steps.find(step => step.state !== 'done' && step.state !== 'waiting')
 }
 
 export function findBlockedStep(steps: ProgressStep[]): ProgressStep | undefined {

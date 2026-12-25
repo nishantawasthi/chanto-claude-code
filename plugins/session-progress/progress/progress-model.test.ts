@@ -3,6 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import {
   addRunningAgent,
   applyProgressUpdate,
+  closeRequest,
   displayColumns,
   dropOldAgents,
   finishRunningAgent,
@@ -51,8 +52,8 @@ test('elapsed time reads in seconds, minutes, then hours and minutes', () => {
 })
 
 test('a step reopened after all were done clears the finished time', () => {
-  const finished = applyProgressUpdate(sessionEntry(), { task: 'Task', steps: ALL_DONE_STEPS }, NOW_MS)
-  const reopened = applyProgressUpdate(finished, { task: 'Task', steps: REVIEW_STEPS }, NOW_MS)
+  const finished = applyProgressUpdate(sessionEntry(), { plan: { task: 'Task', steps: ALL_DONE_STEPS } }, NOW_MS)
+  const reopened = applyProgressUpdate(finished, { plan: { task: 'Task', steps: REVIEW_STEPS } }, NOW_MS)
 
   expect(finished.finishedAtMs).toBe(NOW_MS)
   expect(reopened.finishedAtMs).toBeUndefined()
@@ -60,10 +61,10 @@ test('a step reopened after all were done clears the finished time', () => {
 
 test('a blocked step keeps its start until another step blocks or none does', () => {
   const stepsBlockedOn = (title: string): ProgressStep[] => [{ title, state: 'blocked' }]
-  const blocked = applyProgressUpdate(sessionEntry(), { task: 'Task', steps: stepsBlockedOn('Pick a name') }, NOW_MS)
-  const sentAgain = applyProgressUpdate(blocked, { task: 'Task', steps: stepsBlockedOn('Pick a name') }, NOW_MS + MINUTE_MS)
-  const blockedElsewhere = applyProgressUpdate(sentAgain, { task: 'Task', steps: stepsBlockedOn('Pick a colour') }, NOW_MS + MINUTE_MS)
-  const unblocked = applyProgressUpdate(sentAgain, { task: 'Task', steps: REVIEW_STEPS }, NOW_MS + MINUTE_MS)
+  const blocked = applyProgressUpdate(sessionEntry(), { plan: { task: 'Task', steps: stepsBlockedOn('Pick a name') } }, NOW_MS)
+  const sentAgain = applyProgressUpdate(blocked, { plan: { task: 'Task', steps: stepsBlockedOn('Pick a name') } }, NOW_MS + MINUTE_MS)
+  const blockedElsewhere = applyProgressUpdate(sentAgain, { plan: { task: 'Task', steps: stepsBlockedOn('Pick a colour') } }, NOW_MS + MINUTE_MS)
+  const unblocked = applyProgressUpdate(sentAgain, { plan: { task: 'Task', steps: REVIEW_STEPS } }, NOW_MS + MINUTE_MS)
 
   expect(sentAgain.blockedSinceMs).toBe(NOW_MS)
   expect(blockedElsewhere.blockedSinceMs).toBe(NOW_MS + MINUTE_MS)
@@ -120,10 +121,56 @@ test('a progress update needs a task and steps with known states', () => {
   const steps = [{ title: 'Plan approved', state: 'done', extra: true }]
 
   expect(parseProgressUpdate({ task: 'Ship it', steps })).toEqual({
-    task: 'Ship it',
-    steps: [{ title: 'Plan approved', state: 'done' }],
+    plan: { task: 'Ship it', steps: [{ title: 'Plan approved', state: 'done' }] },
   })
   expect(parseProgressUpdate({ task: ' ', steps })).toBeUndefined()
   expect(parseProgressUpdate({ task: 'Ship it', steps: [{ title: 'Plan', state: 'finished' }] })).toBeUndefined()
   expect(parseProgressUpdate({ task: 'Ship it' })).toBeUndefined()
+})
+
+test('a progress update may say what the session needs, with a plan or alone, and a blank need is ignored', () => {
+  const plan = { task: 'Ship it', steps: [{ title: 'Plan approved', state: 'done' }] }
+
+  expect(parseProgressUpdate({ needsYou: ' pick a mockup ' })).toEqual({ ask: 'pick a mockup' })
+  expect(parseProgressUpdate({ ...plan, needsYou: 'pick a mockup' })).toEqual({ plan, ask: 'pick a mockup' })
+  expect(parseProgressUpdate({ ...plan, needsYou: ' ' })).toEqual({ plan })
+  expect(parseProgressUpdate({ needsYou: ' ' })).toBeUndefined()
+  expect(parseProgressUpdate({ needsYou: 5 })).toBeUndefined()
+})
+
+test('the current step keeps its start while it stays the started one, whatever its state', () => {
+  const updateAt = (entry: SessionEntry, steps: ProgressStep[], minutes: number) =>
+    applyProgressUpdate(entry, { plan: { task: 'Task', steps } }, NOW_MS + minutes * MINUTE_MS)
+  const building = updateAt(sessionEntry(), [{ title: 'Build', state: 'active' }], 0)
+  const fixing = updateAt(building, [{ title: 'Build', state: 'fixing' }], 5)
+  const shipping = updateAt(fixing, [{ title: 'Build', state: 'done' }, { title: 'Ship', state: 'active' }], 9)
+  const betweenSteps = updateAt(fixing, [{ title: 'Build', state: 'done' }, { title: 'Ship', state: 'waiting' }], 9)
+
+  expect(fixing.currentStepSinceMs).toBe(NOW_MS)
+  expect(shipping.currentStepSinceMs).toBe(NOW_MS + 9 * MINUTE_MS)
+  expect(betweenSteps.currentStepSinceMs).toBeUndefined()
+})
+
+test('a request sent again keeps its start, and an update without one withdraws it', () => {
+  const asked = applyProgressUpdate(sessionEntry(), { ask: 'pick a mockup' }, NOW_MS)
+  const askedAgain = applyProgressUpdate(asked, { ask: 'pick a mockup' }, NOW_MS + MINUTE_MS)
+  const askedElse = applyProgressUpdate(asked, { ask: 'approve the plan' }, NOW_MS + MINUTE_MS)
+  const withdrawn = applyProgressUpdate(asked, { plan: { task: 'Task', steps: REVIEW_STEPS } }, NOW_MS + MINUTE_MS)
+
+  expect(askedAgain.needsYou).toEqual({ ask: 'pick a mockup', sinceMs: NOW_MS })
+  expect(askedElse.needsYou).toEqual({ ask: 'approve the plan', sinceMs: NOW_MS + MINUTE_MS })
+  expect(withdrawn.needsYou).toBeUndefined()
+})
+
+test('an answer closes the request and turns a blocked step active again', () => {
+  const asking = sessionEntry({
+    steps: [{ title: 'Your call', state: 'blocked' }, { title: 'Build', state: 'waiting' }],
+    blockedSinceMs: NOW_MS,
+    needsYou: { ask: 'round up or down', sinceMs: NOW_MS },
+  })
+  const answered = closeRequest(asking)
+
+  expect(answered.needsYou).toBeUndefined()
+  expect(answered.blockedSinceMs).toBeUndefined()
+  expect(answered.steps).toEqual([{ title: 'Your call', state: 'active' }, { title: 'Build', state: 'waiting' }])
 })

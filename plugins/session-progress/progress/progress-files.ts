@@ -136,6 +136,14 @@ function isSessionWait(wait: unknown): boolean {
   return isRecord(wait) && (wait.kind === 'permission' || wait.kind === 'question') && typeof wait.sinceMs === 'number'
 }
 
+function isNumber(field: unknown): boolean {
+  return typeof field === 'number'
+}
+
+function isUserRequest(request: unknown): boolean {
+  return isRecord(request) && typeof request.ask === 'string' && isNumber(request.sinceMs)
+}
+
 function isAbsentOr(field: unknown, isValid: (field: unknown) => boolean): boolean {
   return field === undefined || isValid(field)
 }
@@ -153,7 +161,8 @@ function parseSessionEntry(text: string): SessionEntry | undefined {
       Array.isArray(candidate.agents) &&
       candidate.agents.every(isRunningAgent) &&
       isAbsentOr(candidate.waitingOn, isSessionWait) &&
-      isAbsentOr(candidate.blockedSinceMs, sinceMs => typeof sinceMs === 'number')
+      isAbsentOr(candidate.needsYou, isUserRequest) &&
+      [candidate.blockedSinceMs, candidate.startedAtMs, candidate.currentStepSinceMs].every(atMs => isAbsentOr(atMs, isNumber))
     return isSessionEntry ? (candidate as SessionEntry) : undefined
   } catch {
     return undefined
