@@ -3,14 +3,18 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { drawHandoffBand, PANEL_COLUMNS, PANEL_ROWS } from '../handoff/handoff-band'
 import { findHandoff } from '../handoff/handoff-block'
-import type { Handoff } from '../types'
+import { isWaitingShell, restartCommand } from '../handoff/restart-command'
+import type { Handoff, OfferedHandoff } from '../types'
 
-const REX_TIMEOUT_MS = 10_000
+type RestartTarget = { claudeProcessId: string; rexBlock: string }
 
-const pendingHandoff = atom({ plugin: 'agent-ready-docs', key: 'handoff' } as const, null, { shape: 'handoff-1' })
+const PROGRAM_TIMEOUT_MS = 10_000
+
+const pendingHandoff = atom({ plugin: 'agent-ready-docs', key: 'handoff' } as const, null, { shape: 'handoff-2' })
 
 async function offerHandoff($: EngineInterface, handoff: Handoff): Promise<void> {
-  await update($, pendingHandoff, () => handoff)
+  const canRestart = (await findRestartTarget($)) !== undefined
+  await update($, pendingHandoff, () => ({ ...handoff, canRestart }))
 }
 
 async function dropHandoff($: EngineInterface): Promise<void> {
@@ -30,9 +34,11 @@ async function pasteIntoClearedChat($: EngineInterface, handoff: Handoff): Promi
   await pasteHandoff($, handoff)
 }
 
-async function runRex($: EngineInterface, rexArguments: string[]): Promise<void> {
-  const { exitCode, stderr } = await $.process.run(['rex', ...rexArguments], { timeoutMs: REX_TIMEOUT_MS })
+async function runProgram($: EngineInterface, argv: string[]): Promise<string> {
+  const { exitCode, stdout, stderr } = await $.process.run(argv, { timeoutMs: PROGRAM_TIMEOUT_MS })
   if (exitCode !== 0) throw new Error(stderr.trim())
+
+  return stdout.trim()
 }
 
 async function isFolder($: EngineInterface, path: string): Promise<boolean> {
@@ -42,7 +48,33 @@ async function isFolder($: EngineInterface, path: string): Promise<boolean> {
   return kind === 'dir'
 }
 
-async function openRexTab($: EngineInterface, { prompt, folder }: Handoff): Promise<void> {
+async function findRestartTarget($: EngineInterface): Promise<RestartTarget | undefined> {
+  const rexBlock = await $.env.get('REX_BLOCK')
+  if (rexBlock === undefined) return undefined
+
+  try {
+    const { CLAUDE_PID: claudeProcessId } = await $.process.hookEnv()
+    if (claudeProcessId === undefined) return undefined
+
+    const shellProcessId = await runProgram($, ['ps', '-o', 'ppid=', '-p', claudeProcessId])
+    const shellCommandLine = await runProgram($, ['ps', '-o', 'args=', '-p', shellProcessId])
+
+    return isWaitingShell(shellCommandLine) ? { claudeProcessId, rexBlock } : undefined
+  } catch (error) {
+    $.ui.log(`Restart here is hidden, because the shell under Claude could not be read. ${error}`, { to: 'debug' })
+    return undefined
+  }
+}
+
+async function typeStartCommandAfterExit($: EngineInterface, { claudeProcessId, rexBlock }: RestartTarget, startCommand: string): Promise<void> {
+  const { CLAUDE_PLUGIN_ROOT: pluginRoot } = await $.process.hookEnv()
+  await runProgram($, ['node', `${pluginRoot}/restart/launch.ts`, claudeProcessId, rexBlock, startCommand])
+}
+
+async function prepareRestart($: EngineInterface, { prompt, folder }: Handoff): Promise<void> {
+  const target = await findRestartTarget($)
+  if (target === undefined) throw new Error('No shell is waiting under Claude.')
+
   const startFolder = folder ?? (await $.session.cwd())
   if (!(await isFolder($, startFolder))) throw new Error(`There is no folder ${startFolder}.`)
 
@@ -50,29 +82,28 @@ async function openRexTab($: EngineInterface, { prompt, folder }: Handoff): Prom
   await $.store.set(handoffKey, prompt)
 
   try {
-    const keyForNewTab = `AGENT_READY_DOCS_HANDOFF_KEY=${handoffKey}`
-    await runRex($, ['run', '--interactive', '--cwd', startFolder, '--env', keyForNewTab, '--', 'claude'])
+    await typeStartCommandAfterExit($, target, restartCommand({ folder: startFolder, handoffKey }))
   } catch (error) {
     await $.store.delete(handoffKey)
     throw error
   }
 }
 
-async function moveToNewRexTab($: EngineInterface, handoff: Handoff, currentBlock: string): Promise<void> {
+async function restartInSamePane($: EngineInterface, handoff: OfferedHandoff): Promise<void> {
   await dropHandoff($)
 
   try {
-    await openRexTab($, handoff)
+    await prepareRestart($, handoff)
   } catch (error) {
-    await offerHandoff($, handoff)
-    $.ui.toast(`Could not open a new tab, so this chat stays open. ${error}`)
+    await update($, pendingHandoff, () => handoff)
+    $.ui.toast(`Could not prepare the restart, so this chat stays open. ${error}`)
     return
   }
 
   try {
-    await runRex($, ['block', 'close', currentBlock])
+    await $.command.run({ command: 'exit' })
   } catch (error) {
-    $.ui.toast(`The new tab is open. Rex did not close this one, so close it yourself. ${error}`)
+    $.ui.toast(`Claude did not exit. Exit it yourself within a minute and the new session still starts. ${error}`)
   }
 }
 
@@ -106,14 +137,13 @@ export const register: Register = on => {
     const handoff = await read($, pendingHandoff)
     if (handoff === null || e.props.hasSurvey || e.props.isWorking) return next(e)
 
-    const rexBlock = await $.env.get('REX_BLOCK')
     const { maxRows, bodyColumns } = e.props
 
     return drawHandoffBand($.ui.resolve(e), {
       promptFirstLine: handoff.prompt.split('\n', 1).join(),
       hasRoomForPanel: e.surface === 'terminal' && maxRows >= PANEL_ROWS && bodyColumns >= PANEL_COLUMNS,
       continueHere: () => pasteIntoClearedChat($, handoff),
-      continueInNewTab: rexBlock === undefined ? undefined : () => moveToNewRexTab($, handoff, rexBlock),
+      restartHere: handoff.canRestart ? () => restartInSamePane($, handoff) : undefined,
       hideBand: () => dropHandoff($),
     })
   })

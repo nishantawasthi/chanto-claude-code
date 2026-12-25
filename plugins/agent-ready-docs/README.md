@@ -7,7 +7,7 @@ One docs layout for every repo, so people and Claude find each fact with one rea
 - `/agent-ready-docs:where-are-we` shows every line of work in the repo, with its pull request and next step.
 - `/agent-ready-docs:handoff` saves where the work stands and prints a prompt for a fresh session. Two buttons above the prompt box then carry it over:
   - **Continue here** clears this chat and pastes the prompt into it.
-  - **Continue in new tab** opens a new session with the prompt pasted in and closes this one. It shows only in the Rex terminal.
+  - **Restart here** exits Claude and starts it again in the same pane, in the folder the handoff names, with the prompt pasted in. It shows only in the Rex terminal, and only where you started Claude from a shell, because the pane would close otherwise.
 
   Both leave the prompt unsent, so you can read it and press Enter yourself. The buttons hide while Claude works, and they need a Claude Code version that runs mods.
 

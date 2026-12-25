@@ -19,6 +19,7 @@
   "include": [
     "hooks/check-docs.ts",
     "hooks/check-docs.test.mts",
-    "checks"
+    "checks",
+    "restart"
   ]
 }
