@@ -2,14 +2,16 @@
 
 Each rule in the skill, `tests.md` and `data.md` is checked by the hook, a linter or the type checker, or by nothing, and this file says which. The config is where a checked rule is enforced. A repo turns on a missing check in a commit of its own, in the first change that touches that config or breaks that rule, and lists the code the check flags in the open-work doc.
 
-Names are for oxlint 1.94 (the same names work in ESLint with its TypeScript, React and Vitest plugins) and ruff 0.17. A rule marked preview needs ruff's `preview = true`. The vitest rules need oxlint's `vitest` plugin, or `jest/` with the same names for Jest.
+Two configs in `configs/` beside this file hold every linter and type checker setting named here, ready to copy: `oxlintrc.json` (as `.oxlintrc.json`, with the `oxlint` and `oxlint-tsgolint` packages) and `ruff-and-mypy.toml` (into `pyproject.toml`). `strict` in each `tsconfig` and `knip` are set up apart from them. A new repo copies the whole file. An existing repo turns the rules on one by one, each with the code it flags fixed or listed in the open-work doc.
+
+Names are for oxlint 1.98 (the same names work in ESLint with its TypeScript, React and Vitest plugins) and ruff 0.17. A rule marked preview needs ruff's `preview = true`. The vitest rules need oxlint's `vitest` plugin, or `jest/` with the same names for Jest.
 
 ## Checked by a linter or the type checker
 
 | Rule | TypeScript and JavaScript | Python | The hook |
 |---|---|---|---|
 | Types are strict, set in the file | `"strict": true` in every `tsconfig`; TypeScript 7 turns it on by default, so the line only states it | `strict = true` under `[tool.mypy]` | |
-| No `any` | `typescript/no-explicit-any` | `ANN401` with `allow-star-arg-any = true`, because `**kwargs: Any` is the signature Django gives signal receivers; mypy `disallow_any_explicit = true` once the code has no other `Any` | |
+| No `any` | `typescript/no-explicit-any` | `ANN401` with `allow-star-arg-any = true`, because `**kwargs: Any` is the signature Django gives signal receivers; mypy `disallow_any_explicit = true`, which flags `**kwargs: Any` too, so an existing repo turns it on last | |
 | An ignore states its reason | `typescript/ban-ts-comment` with `"ts-expect-error": "allow-with-description"` | `PGH003` (an ignore names its error code) | |
 | No unchecked cast | `typescript/no-unsafe-type-assertion` (needs type-aware linting) | mypy `warn_redundant_casts` (in `strict`) | |
 | Nesting ceiling of two levels in a function | `eslint/max-depth` at 3 | `PLR1702` (preview), `C901` | |
@@ -67,4 +69,4 @@ These stay as prose, because no tool can tell a break from a fair use. Review ca
 | Indexes follow a measured query | only `EXPLAIN` on real volume can say |
 | Dates, money, codes and statuses have one form | each repo names its own formatter and types |
 
-When you add a rule to the skill that a tool can check, add its row here in the same change.
+When you add a rule to the skill that a tool can check, add its row here and its setting in `configs/` in the same change.
