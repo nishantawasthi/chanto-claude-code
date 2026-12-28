@@ -48,6 +48,7 @@ The hook checks these on every write, and `--scan` checks them on files already 
 | No real waiting in tests | a sleep, a timer wait or Playwright's `waitForTimeout` in a test file |
 | No query in a loop | a `.objects` query inside a loop or comprehension, and a `save()` or `delete()` there in a file that shows Django; keep a per-row `save()` that signals or a custom `save()` need, with a one-line comment saying why |
 | Count and check in the database | `len()` of a queryset, and `if X.objects.filter(...):` without `.exists()` |
+| One value, many cases | a new chain of `if` and `else if` or `elif` with three or more branches that all compare the same value with constants; a chain where one branch tests anything else passes, and so does a Python chain on bare names such as `SENT`, because `case SENT:` matches every value |
 
 ## Checked by nothing
 
@@ -59,7 +60,6 @@ These stay as prose, because no tool can tell a break from a fair use. Review ca
 | Booleans read as assertions | many imposed names, such as `disabled`, `open` and `checked`, are booleans |
 | No `Value` suffix, no `do`, `handle` or `process` prefix | React and the DOM impose `defaultValue`, `handleClick` and their kin |
 | One concept, one word | it needs to know that `fetchUser` and `getUser` mean the same |
-| A chain of `else if` on one value becomes a `switch` or a `match` | a chain may test different things, which is fair |
 | Guards name the reason that fired | it needs to know which reason fired |
 | One function, one job | the size checks catch only the far end |
 | Reuse before writing, one home per job | it needs to know what else the repo has |

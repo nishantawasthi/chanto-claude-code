@@ -232,7 +232,7 @@ Each kind of work has one way to be done in a repo: reading from the server, sav
 
 ## Checks over prose
 
-A rule that a linter, a type checker or the hook can check is turned on in the repo's config, and that check is the rule. `lint.md` beside this file lists the check for each rule here, per language, and says why the rest have none. A repo turns on a missing check in a commit of its own, in the first change that touches that config or breaks that rule, and lists the code the check flags in the open-work doc. When you add a rule a tool can check, add its check in the same change.
+A rule that a linter, a type checker or the hook can check is turned on in the repo's config, and that check is the rule. `lint.md` beside this file lists the check for each rule here, per language, and says why the rest have none. The configs in `configs/` are ready to copy. A repo turns on a missing check in a commit of its own, in the first change that touches that config or breaks that rule, and lists the code the check flags in the open-work doc. When you add a rule a tool can check, add its check in the same change.
 
 ## Tests and data
 
@@ -287,7 +287,7 @@ Migrations are generated. Leave them as Django wrote them; the hooks skip `migra
 
 In the main session, code writes are denied until this skill has been invoked with the Skill tool, and again after compaction. A subagent that received the brief at its start is activated by it. Any other subagent is asked once in its own scope.
 
-A PreToolUse hook denies writes with slop comments, any TODO or FIXME, a comment that excuses a shortcut, commented-out code, a comment past one line, a link to a spec, ticket or doc in a comment, docstrings past two lines of prose or with `Args:`, `Returns:` or JSDoc types, shape names in declarations, 12 statements with no blank line, an empty `catch` or `except` with no why comment, a `useEffect` outside a named hook or with a request in it, yes and no stored as text, a sleep or a numbered name in a test, and a Django query in a loop or a count by loading rows. It names the lines. A denial means fix the code: rename, add the paragraph break, extract, or delete the comment. Never reword or reshape to slip past the pattern.
+A PreToolUse hook denies writes with slop comments, any TODO or FIXME, a comment that excuses a shortcut, commented-out code, a comment past one line, a link to a spec, ticket or doc in a comment, docstrings past two lines of prose or with `Args:`, `Returns:` or JSDoc types, shape names in declarations, 12 statements with no blank line, an empty `catch` or `except` with no why comment, a `useEffect` outside a named hook or with a request in it, yes and no stored as text, a sleep or a numbered name in a test, a Django query in a loop or a count by loading rows, and a new chain of three or more `if` and `else if` branches on one value. It names the lines. A denial means fix the code: rename, add the paragraph break, extract, or delete the comment. Never reword or reshape to slip past the pattern.
 
 After 40 or more new code lines, the first stop is blocked once and asks for a scan: `node "${CLAUDE_PLUGIN_ROOT}/hooks/guard.ts" --scan <files>` runs the same checks as the write guard, plus the size limits: a function past 50 lines and a file past 500. Functions are measured in JS, TS and Python; other languages get only the file limit. Fix the lines it names, then stop. A size hit on code you did not make grow goes to the open-work doc instead.
 

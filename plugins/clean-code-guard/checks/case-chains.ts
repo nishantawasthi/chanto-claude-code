@@ -1,12 +1,13 @@
 import path from 'path';
 import { indentedBlockEndIndex, stripNonCode } from './source-text.ts';
 import { closingIndexOf, headerColonIndex, hitAt } from './code-spans.ts';
-import type { ParsedMarker, TextSpan } from './source-text.ts';
+import type { CommentMarker, TextSpan } from './source-text.ts';
 import type { CodeHit } from './code-spans.ts';
 
 type Branch = { start: number, condition: TextSpan, next: number };
 type BranchReader = (code: string, start: number) => Branch | null;
 type Source = { content: string, code: string };
+type CaseChain = { start: number, conditions: string[], reason: string };
 
 const MIN_CASES = 3;
 const CHECKED_EXTENSIONS = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts', '.vue', '.svelte', '.astro', '.py', '.pyi']);
@@ -141,8 +142,8 @@ function comparedValueOf(source: Source, chain: Branch[], valueOf: typeof script
   return comparedValues.size === 1 ? comparedValue : null;
 }
 
-/** Counts a chain only when every branch compares the same value, because only then does one `switch` or `match` replace it. */
-function findCaseChains(content: string, marker: ParsedMarker): CodeHit[] {
+/** Holds only chains where every branch compares the same value, because only then does one `switch` or `match` replace them. */
+function caseChainsOf(content: string, marker: CommentMarker): CaseChain[] {
   const source = { content, code: stripNonCode(content, marker) };
   const isPython = marker === '#';
   const chains = isPython ? branchChains(source.code, PYTHON_IF, readPythonBranch) : branchChains(source.code, SCRIPT_IF, readScriptBranch);
@@ -151,8 +152,22 @@ function findCaseChains(content: string, marker: ParsedMarker): CodeHit[] {
     const comparedValue = comparedValueOf(source, chain, isPython ? pythonValueOf : scriptValueOf);
     if (!comparedValue) return [];
 
-    return [hitAt(content, chain[0].condition.start, `${chain.length} branches on ${comparedValue}`)];
+    const conditions = chain.map(({ condition }) => content.slice(condition.start, condition.end).replace(/\s+/g, ''));
+    return [{ start: chain[0].condition.start, conditions, reason: `${chain.length} branches on ${comparedValue}` }];
   });
+}
+
+/** Skips each chain that shares a condition with one in `existingContent`, so an old chain may still be edited. */
+function findCaseChains(content: string, marker: CommentMarker, { existingContent = '' } = {}): CodeHit[] {
+  const oldChains = caseChainsOf(existingContent, marker);
+
+  const newChains = caseChainsOf(content, marker).filter(({ conditions }) => {
+    const oldIndex = oldChains.findIndex(oldChain => oldChain.conditions.some(condition => conditions.includes(condition)));
+    if (oldIndex >= 0) oldChains.splice(oldIndex, 1);
+    return oldIndex < 0;
+  });
+
+  return newChains.map(({ start, reason }) => hitAt(content, start, reason));
 }
 
 export { checksCaseChains, findCaseChains };

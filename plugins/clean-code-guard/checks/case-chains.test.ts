@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { checksCaseChains, findCaseChains } from './case-chains.ts';
+import { denialFor } from '../hooks/guard-denial.ts';
 
 const SCRIPT_MARKER = '//';
 const PYTHON_MARKER = '#';
@@ -43,6 +44,32 @@ for (const [shape, marker, content] of allowedChains) {
     assert.deepStrictEqual(findCaseChains(content, marker), []);
   });
 }
+
+const twoCases = "if (kind === 'a') {} else if (kind === 'b') {}";
+const threeCases = `${twoCases} else if (kind === 'c') {}`;
+
+const caseAdditions = [
+  ['last', `${threeCases} else if (kind === 'd') {}`],
+  ['first', `if (kind === 'd') {} else ${threeCases}`],
+];
+
+for (const [position, content] of caseAdditions) {
+  test(`allows a new ${position} case in a chain the file already had`, () => {
+    assert.deepStrictEqual(findCaseChains(content, SCRIPT_MARKER, { existingContent: threeCases }), []);
+  });
+}
+
+test('flags a chain that grows from two cases to three', () => {
+  assert.strictEqual(findCaseChains(threeCases, SCRIPT_MARKER, { existingContent: twoCases }).length, 1);
+});
+
+test('flags a copy of a chain the file already had', () => {
+  assert.strictEqual(findCaseChains(`${threeCases}\n${threeCases}`, SCRIPT_MARKER, { existingContent: threeCases }).length, 1);
+});
+
+test('the guard denies a new chain', () => {
+  assert.match(denialFor('kinds.ts', threeCases) ?? '', /\[case chains\][\s\S]*3 branches on kind/);
+});
 
 test('checks script and Python files only', () => {
   assert.deepStrictEqual(['a.ts', 'a.PY', 'a.go', 'a.md'].map(checksCaseChains), [true, true, false, false]);
