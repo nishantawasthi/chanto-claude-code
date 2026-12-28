@@ -82,6 +82,8 @@ New versions load in the next session.
 
 Cuts large Code Mode script results before Claude reads them, so one long log cannot fill the context window.
 
+![A demo project's failing test run prints 393,570 characters. Without context-guard, Claude reads about 30,000 of them, the start and the end, and misses the error in the middle. With context-guard it reads 7,526, and the outline names the error with its line number.](assets/context-guard-clip.gif)
+
 - A script result over 8,000 characters is cut before Claude reads it. When an agent runs the script, the limit is 4,000, because an agent reads its whole context again at every step.
 - The whole result is saved to a file first.
 - The cut result keeps its start and its end. A note between them names the file and outlines the cut lines: errors and test totals first, then headings, file paths and returned keys, each with its line number. A long line shows its start and its size, and a JSON result lists its keys with their sizes.
