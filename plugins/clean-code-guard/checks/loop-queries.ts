@@ -1,6 +1,6 @@
 import path from 'path';
 import { indentedBlockEndIndex, isTestFile, stripNonCode } from './source-text.ts';
-import { closingIndexOf, hitAt, isPreexisting, uniqueByLine } from './code-spans.ts';
+import { CLOSERS, OPENERS, closingIndexOf, headerColonIndex, hitAt, isPreexisting, uniqueByLine } from './code-spans.ts';
 import type { CodeHit } from './code-spans.ts';
 
 type CodeSpan = { start: number, end: number };
@@ -13,22 +13,9 @@ const DJANGO_SIGN = /^\s*(?:from|import)\s+(?:django|rest_framework)\b|\.objects
 const NON_ORM_RECEIVER = /\b(?:cache|requests|redis|storage|default_storage|session|plt|fig)\s*$/;
 const LEN_OF_QUERYSET = /\blen\s*\(\s*(?:\w+\.objects\b|\w+_queryset\s*\))/g;
 const QUERYSET_TRUTH_TEST = /^[ \t]*(?:el)?if\s+(?:not\s+)?\w+\.objects\.(?:filter|exclude|all)\s*\(/gm;
-const OPENERS = new Set(['(', '[', '{']);
-const CLOSERS = new Set([')', ']', '}']);
 
 function checksQueries(filePath: string): boolean {
   return path.extname(filePath).toLowerCase() === '.py' && !isTestFile(filePath);
-}
-
-function headerColonIndex(code: string, forIndex: number): number {
-  let depth = 0;
-
-  for (let index = forIndex; index < code.length; index++) {
-    if (OPENERS.has(code[index])) depth++;
-    if (CLOSERS.has(code[index])) depth--;
-    if (code[index] === ':' && depth === 0) return index;
-  }
-  return -1;
 }
 
 function forBodySpans(code: string): CodeSpan[] {

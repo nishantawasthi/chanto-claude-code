@@ -2,14 +2,16 @@
 
 Each rule in the skill, `tests.md` and `data.md` is checked by the hook, a linter or the type checker, or by nothing, and this file says which. The config is where a checked rule is enforced. A repo turns on a missing check in a commit of its own, in the first change that touches that config or breaks that rule, and lists the code the check flags in the open-work doc.
 
-Names are for oxlint 1.94 (the same names work in ESLint with its TypeScript, React and Vitest plugins) and ruff 0.17. A rule marked preview needs ruff's `preview = true`. The vitest rules need oxlint's `vitest` plugin, or `jest/` with the same names for Jest.
+Two configs in `configs/` beside this file hold every linter and type checker setting named here, ready to copy: `oxlintrc.json` (as `.oxlintrc.json`, with the `oxlint` and `oxlint-tsgolint` packages) and `ruff-and-mypy.toml` (into `pyproject.toml`). `strict` in each `tsconfig` and `knip` are set up apart from them. A new repo copies the whole file. An existing repo turns the rules on one by one, each with the code it flags fixed or listed in the open-work doc.
+
+Names are for oxlint 1.98 (the same names work in ESLint with its TypeScript, React and Vitest plugins) and ruff 0.17. A rule marked preview needs ruff's `preview = true`. The vitest rules need oxlint's `vitest` plugin, or `jest/` with the same names for Jest.
 
 ## Checked by a linter or the type checker
 
 | Rule | TypeScript and JavaScript | Python | The hook |
 |---|---|---|---|
 | Types are strict, set in the file | `"strict": true` in every `tsconfig`; TypeScript 7 turns it on by default, so the line only states it | `strict = true` under `[tool.mypy]` | |
-| No `any` | `typescript/no-explicit-any` | `ANN401` with `allow-star-arg-any = true`, because `**kwargs: Any` is the signature Django gives signal receivers; mypy `disallow_any_explicit = true` once the code has no other `Any` | |
+| No `any` | `typescript/no-explicit-any` | `ANN401` with `allow-star-arg-any = true`, because `**kwargs: Any` is the signature Django gives signal receivers; mypy `disallow_any_explicit = true`, which flags `**kwargs: Any` too, so an existing repo turns it on last | |
 | An ignore states its reason | `typescript/ban-ts-comment` with `"ts-expect-error": "allow-with-description"` | `PGH003` (an ignore names its error code) | |
 | No unchecked cast | `typescript/no-unsafe-type-assertion` (needs type-aware linting) | mypy `warn_redundant_casts` (in `strict`) | |
 | Nesting ceiling of two levels in a function | `eslint/max-depth` at 3 | `PLR1702` (preview), `C901` | |
@@ -18,7 +20,7 @@ Names are for oxlint 1.94 (the same names work in ESLint with its TypeScript, Re
 | Conditions read positively | `eslint/no-negated-condition` | `SIM201`, `SIM202`, `SIM208` | |
 | A function past 50 lines is split | `eslint/max-lines-per-function` at 50, skipping blank lines and comments | `PLR0915` (50 statements) | `--scan` |
 | A file past 500 lines is split | `eslint/max-lines` at 500, skipping blank lines and comments | | `--scan` |
-| Every case of a value is named | `.exhaustive()` of `ts-pattern` fails the typecheck on a missing case; `typescript/switch-exhaustiveness-check` for each `switch` (needs type-aware linting) | `assert_never` fails mypy on a missing case; mypy `enable_error_code = ["exhaustive-match"]` for a `match` without it | |
+| Every case of a value is named | `typescript/switch-exhaustiveness-check` for each `switch` (needs type-aware linting); where the repo has `ts-pattern`, its `.exhaustive()` fails the typecheck on a missing case | `assert_never` fails mypy on a missing case; mypy `enable_error_code = ["exhaustive-match"]` for a `match` without it | |
 | No nested ternary | `eslint/no-nested-ternary` | | |
 | No empty error handler without a why | `eslint/no-empty` | `S110`, `BLE001` | yes |
 | A literal that encodes a rule has a name | none: `no-magic-numbers` flags every number, mostly font weights, grid columns and spacing, which are not rules, so review checks it | `PLR2004`, which flags only numbers in comparisons; tests left out | |
@@ -46,6 +48,7 @@ The hook checks these on every write, and `--scan` checks them on files already 
 | No real waiting in tests | a sleep, a timer wait or Playwright's `waitForTimeout` in a test file |
 | No query in a loop | a `.objects` query inside a loop or comprehension, and a `save()` or `delete()` there in a file that shows Django; keep a per-row `save()` that signals or a custom `save()` need, with a one-line comment saying why |
 | Count and check in the database | `len()` of a queryset, and `if X.objects.filter(...):` without `.exists()` |
+| One value, many cases | a new chain of `if` and `else if` or `elif` with three or more branches that all compare the same value with constants; a chain where one branch tests anything else passes, and so does a Python chain on bare names such as `SENT`, because `case SENT:` matches every value |
 
 ## Checked by nothing
 
@@ -57,7 +60,6 @@ These stay as prose, because no tool can tell a break from a fair use. Review ca
 | Booleans read as assertions | many imposed names, such as `disabled`, `open` and `checked`, are booleans |
 | No `Value` suffix, no `do`, `handle` or `process` prefix | React and the DOM impose `defaultValue`, `handleClick` and their kin |
 | One concept, one word | it needs to know that `fetchUser` and `getUser` mean the same |
-| A chain of `else if` on one value becomes a `match` | a chain may test different things, which is fair |
 | Guards name the reason that fired | it needs to know which reason fired |
 | One function, one job | the size checks catch only the far end |
 | Reuse before writing, one home per job | it needs to know what else the repo has |
@@ -67,4 +69,4 @@ These stay as prose, because no tool can tell a break from a fair use. Review ca
 | Indexes follow a measured query | only `EXPLAIN` on real volume can say |
 | Dates, money, codes and statuses have one form | each repo names its own formatter and types |
 
-When you add a rule to the skill that a tool can check, add its row here in the same change.
+When you add a rule to the skill that a tool can check, add its row here and its setting in `configs/` in the same change.

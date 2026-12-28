@@ -1,0 +1,47 @@
+[tool.ruff.lint]
+preview = true
+explicit-preview-rules = true
+extend-select = [
+    "ANN401",
+    "ARG001",
+    "BLE001",
+    "C901",
+    "ERA001",
+    "F401",
+    "F841",
+    "FBT001",
+    "FBT002",
+    "FIX001",
+    "FIX002",
+    "FIX003",
+    "FIX004",
+    "PGH003",
+    "PLR0913",
+    "PLR0915",
+    "PLR1702",
+    "PLR2004",
+    "S110",
+    "SIM201",
+    "SIM202",
+    "SIM208",
+]
+
+[tool.ruff.lint.flake8-annotations]
+allow-star-arg-any = true
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 4
+max-nested-blocks = 3
+max-statements = 50
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["PLR2004"]
+"**/test_*.py" = ["PLR2004"]
+
+[tool.mypy]
+strict = true
+disallow_any_explicit = true
+enable_error_code = ["exhaustive-match"]
