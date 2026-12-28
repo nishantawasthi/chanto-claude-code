@@ -3,6 +3,8 @@ import { lineNumberAt } from './source-text.ts';
 type CodeHit = { line: number, text: string };
 
 const CLOSER_BY_OPENER: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
+const OPENERS = new Set(Object.keys(CLOSER_BY_OPENER));
+const CLOSERS = new Set(Object.values(CLOSER_BY_OPENER));
 
 /** Reads code whose strings and comments are blanked; -1 when the bracket at `openIndex` is never closed. */
 function closingIndexOf(code: string, openIndex: number): number {
@@ -14,6 +16,18 @@ function closingIndexOf(code: string, openIndex: number): number {
     if (code[index] === opener) depth++;
     if (code[index] === closer) depth--;
     if (depth === 0) return index;
+  }
+  return -1;
+}
+
+/** The colon that ends the Python statement header at `headerIndex`; -1 when there is none. */
+function headerColonIndex(code: string, headerIndex: number): number {
+  let depth = 0;
+
+  for (let index = headerIndex; index < code.length; index++) {
+    if (OPENERS.has(code[index])) depth++;
+    if (CLOSERS.has(code[index])) depth--;
+    if (code[index] === ':' && depth === 0) return index;
   }
   return -1;
 }
@@ -36,4 +50,4 @@ function uniqueByLine(hits: CodeHit[]): CodeHit[] {
 
 export type { CodeHit };
 
-export { closingIndexOf, hitAt, isPreexisting, uniqueByLine };
+export { CLOSERS, OPENERS, closingIndexOf, headerColonIndex, hitAt, isPreexisting, uniqueByLine };
