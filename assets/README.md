@@ -15,7 +15,7 @@ The images in this folder show each plugin at work in a demo project. The tapes 
 | `terminal-light.svg`, `terminal-dark.svg` | Hand-written SVG with CSS animation of a staged session, looping every 18 seconds |
 | `replies-*.svg`, `docs-*.svg`, `progress-*.svg`, `board-*.svg` | Hand-written SVG with CSS animation of a staged demo, each looping every 15 to 19 seconds. The board page has no light theme, so only the window frame changes in the light version |
 | `context-guard-light.svg`, `context-guard-dark.svg` | Hand-written SVG with CSS animation of a staged session that plays once and stops on its last frame |
-| `context-guard-clip.gif` | An HTML page captured frame by frame in Chrome and joined with ffmpeg. The test output and the cut result come from a real run of the plugin on a demo project, and the page shortens the result to fit |
+| `context-guard-clip-*.gif` | One HTML page with light and dark colours, captured frame by frame in Chrome and joined with ffmpeg. The test output and the cut result come from a real run of the plugin on a demo project, and the page shortens the result to fit |
 | `stats-*.svg` | Hand-written SVG cards of each plugin's numbers, taken from its code. Update a card when its plugin changes one of them. The numbers on the `context-guard` cards come from one user's log of 2026-12-18 to 2026-12-28 |
 
 ## The demo folder
