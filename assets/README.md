@@ -11,10 +11,11 @@ The images in this folder show each plugin at work in a demo project. The tapes 
 | `docs-layout.png` | `tapes/docs-layout.tape` |
 | `session-board.png` | A browser screenshot of the board with five made-up sessions |
 | `header-light.svg`, `header-dark.svg` | Hand-written SVG with CSS animation. The ちゃんと stroke paths come from KanjiVG, CC BY-SA 3.0, credited in the file and in the README |
+| `social-preview.svg`, `social-preview.png` | The image GitHub shows when someone shares a link to the repo. The PNG is a 1280x640 Chrome screenshot of the SVG, uploaded by hand in the repo settings. The strokes come from KanjiVG, as in the header |
 | `terminal-light.svg`, `terminal-dark.svg` | Hand-written SVG with CSS animation of a staged session, looping every 18 seconds |
 | `replies-*.svg`, `docs-*.svg`, `progress-*.svg`, `board-*.svg` | Hand-written SVG with CSS animation of a staged demo, each looping every 15 to 19 seconds. The board page has no light theme, so only the window frame changes in the light version |
 | `context-guard-light.svg`, `context-guard-dark.svg` | Hand-written SVG with CSS animation of a staged session that plays once and stops on its last frame |
-| `stats-*.svg` | Hand-written SVG cards of each plugin's numbers, taken from its code. Update a card when its plugin changes one of them |
+| `stats-*.svg` | Hand-written SVG cards of each plugin's numbers, taken from its code. Update a card when its plugin changes one of them. The numbers on the `context-guard` cards come from one user's log of 2026-12-18 to 2026-12-28 |
 
 ## The demo folder
 

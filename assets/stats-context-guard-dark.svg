@@ -1,11 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="124" viewBox="0 0 880 124" role="img" aria-labelledby="t">
-<title id="t">context-guard in numbers, over 7 days and 88 sessions: 23% of script output kept out of the context. About 14,000 tokens saved per session, an estimate at 4 characters a token. 526 long results cut in a week. 79,514 characters in the largest result kept out.</title>
+<title id="t">context-guard in numbers, from one user's log of 2026-12-18 to 2026-12-28, agents included: about 129 million characters kept out of the context, counting each result as at most 30,000 characters. 17,168 long results cut in 186 sessions. 1,221 read-backs, about 7 per 100 cuts. The largest result, a failing test run, was cut from 712,663 characters to 3,846.</title>
 <style>
 .box{fill:#151b23;stroke:#3d444d;stroke-width:1}
 .guide{fill:none;stroke:#3d444d;stroke-width:1;stroke-dasharray:3 4}
 .rule{fill:none;stroke:#79c0ff;stroke-width:1}
-.track{fill:#9198a1;fill-opacity:.32}
-.fill{fill:#79c0ff}
 .n{fill:#f0f6fc;stroke:#f0f6fc;stroke-width:0;stroke-linejoin:round;stroke-dasharray:240;font:700 32px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;letter-spacing:-.01em}
 .n.hero{font-size:60px;fill:#79c0ff;stroke:#79c0ff}
 .n .u{fill:#9198a1;stroke:#9198a1;font-weight:400;font-size:17px;letter-spacing:0}
@@ -18,13 +16,12 @@
 </style>
 <rect x=".5" y=".5" width="879" height="123" rx="10" class="box"/>
 <path d="M264,14V110" class="rule"/><path d="M469.3,14V110" class="guide"/><path d="M674.7,14V110" class="guide"/>
-<text id="n0" class="n hero" x="24" y="66"><tspan>23%</tspan></text>
-<rect x="164" y="47" width="76" height="8" rx="4" class="track"/><rect x="164" y="47" width="17.5" height="8" rx="4" class="fill"/>
-<text id="l0" class="l"><tspan x="24" y="92">of script output kept</tspan><tspan x="24" y="111">out of the context</tspan></text>
-<text id="n1" class="n" x="284.0" y="56"><tspan class="u">about</tspan><tspan dx="6">14,000</tspan></text>
-<text id="l1" class="l"><tspan x="284.0" y="86">tokens saved per session</tspan><tspan x="284.0" y="105" class="s">estimate, 4 characters a token</tspan></text>
-<text id="n2" class="n" x="489.3" y="56"><tspan>526</tspan></text>
-<text id="l2" class="l"><tspan x="489.3" y="86">long results cut</tspan><tspan x="489.3" y="105">in a week</tspan></text>
-<text id="n3" class="n" x="694.7" y="56"><tspan>79,514</tspan></text>
-<text id="l3" class="l"><tspan x="694.7" y="86">characters in the largest</tspan><tspan x="694.7" y="105">result kept out</tspan></text>
+<text id="n0" class="n hero" x="24" y="66"><tspan>129M</tspan></text>
+<text id="l0" class="l"><tspan x="24" y="92">characters kept out</tspan><tspan x="24" y="111" class="s">counting at most 30,000 a result</tspan></text>
+<text id="n1" class="n" x="284.0" y="56"><tspan>17,168</tspan></text>
+<text id="l1" class="l"><tspan x="284.0" y="86">long results cut</tspan><tspan x="284.0" y="105">in 186 sessions, 10 days</tspan></text>
+<text id="n2" class="n" x="489.3" y="56"><tspan class="u">about</tspan><tspan dx="6">7</tspan><tspan class="u" dx="6">per 100 cuts</tspan></text>
+<text id="l2" class="l"><tspan x="489.3" y="86">read back by Claude,</tspan><tspan x="489.3" y="105">1,221 times in all</tspan></text>
+<text id="n3" class="n" x="694.7" y="56"><tspan>712,663</tspan></text>
+<text id="l3" class="l"><tspan x="694.7" y="86">characters in the largest</tspan><tspan x="694.7" y="105">result, cut to 3,846</tspan></text>
 </svg>

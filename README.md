@@ -9,7 +9,7 @@
 
 | Plugin | What it does | Needs Node |
 |---|---|:---:|
-| [`context-guard`](#context-guard) | Cuts long script results before Claude reads them, so the context fills more slowly, and saves each one whole | yes |
+| [`context-guard`](#context-guard) | Cuts long script results before Claude reads them and saves each one whole | yes |
 | [`clean-code-guard`](#clean-code-guard) | Stops vague names, comments that narrate the code, walls of code and swallowed errors before Claude writes them | yes |
 | [`clear-replies`](#clear-replies) | Short replies that say how the work stands and what you do next, with buttons for a simpler or longer version | no |
 | [`agent-ready-docs`](#agent-ready-docs) | One docs layout for every repo, so people and agents find each fact in one read, and commands that show where work stands and hand it to a fresh session | yes |
@@ -90,8 +90,10 @@ Cuts large Code Mode script results before Claude reads them, so one long log ca
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/stats-context-guard-dark.svg">
-  <img alt="context-guard in numbers, over 7 days and 88 sessions: 23% of script output kept out of the context. About 14,000 tokens saved per session, an estimate at 4 characters a token. 526 long results cut in a week. 79,514 characters in the largest result kept out." src="assets/stats-context-guard-light.svg" width="880">
+  <img alt="context-guard in numbers, from one user's log of 2026-12-18 to 2026-12-28, agents included: about 129 million characters kept out of the context, counting each result as at most 30,000 characters. 17,168 long results cut in 186 sessions. 1,221 read-backs, about 7 per 100 cuts. The largest result, a failing test run, was cut from 712,663 characters to 3,846." src="assets/stats-context-guard-light.svg" width="880">
 </picture>
+
+The numbers come from one user's log, 2026-12-18 to 2026-12-28, agents included. Each result counts as at most 30,000 characters, because Claude Code cuts there itself.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/context-guard-dark.svg">
@@ -347,6 +349,6 @@ claude plugin marketplace remove chanto
 
 ## License
 
-MIT, in [LICENSE](LICENSE). The two header images come from KanjiVG stroke paths and are under CC BY-SA 3.0, as [NOTICE](NOTICE) says.
+MIT, in [LICENSE](LICENSE). The two header images and the link preview image come from KanjiVG stroke paths and are under CC BY-SA 3.0, as [NOTICE](NOTICE) says.
 
 <sub>Stroke order from <a href="https://kanjivg.tagaini.net">KanjiVG</a>, CC BY-SA 3.0.</sub>
