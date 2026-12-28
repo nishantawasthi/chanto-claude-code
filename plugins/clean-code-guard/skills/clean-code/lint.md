@@ -18,6 +18,7 @@ Names are for oxlint 1.94 (the same names work in ESLint with its TypeScript, Re
 | Conditions read positively | `eslint/no-negated-condition` | `SIM201`, `SIM202`, `SIM208` | |
 | A function past 50 lines is split | `eslint/max-lines-per-function` at 50, skipping blank lines and comments | `PLR0915` (50 statements) | `--scan` |
 | A file past 500 lines is split | `eslint/max-lines` at 500, skipping blank lines and comments | | `--scan` |
+| Every case of a value is named | `.exhaustive()` of `ts-pattern` fails the typecheck on a missing case; `typescript/switch-exhaustiveness-check` for each `switch` (needs type-aware linting) | `assert_never` fails mypy on a missing case; mypy `enable_error_code = ["exhaustive-match"]` for a `match` without it | |
 | No nested ternary | `eslint/no-nested-ternary` | | |
 | No empty error handler without a why | `eslint/no-empty` | `S110`, `BLE001` | yes |
 | A literal that encodes a rule has a name | none: `no-magic-numbers` flags every number, mostly font weights, grid columns and spacing, which are not rules, so review checks it | `PLR2004`, which flags only numbers in comparisons; tests left out | |
@@ -56,6 +57,7 @@ These stay as prose, because no tool can tell a break from a fair use. Review ca
 | Booleans read as assertions | many imposed names, such as `disabled`, `open` and `checked`, are booleans |
 | No `Value` suffix, no `do`, `handle` or `process` prefix | React and the DOM impose `defaultValue`, `handleClick` and their kin |
 | One concept, one word | it needs to know that `fetchUser` and `getUser` mean the same |
+| A chain of `else if` on one value becomes a `match` | a chain may test different things, which is fair |
 | Guards name the reason that fired | it needs to know which reason fired |
 | One function, one job | the size checks catch only the far end |
 | Reuse before writing, one home per job | it needs to know what else the repo has |

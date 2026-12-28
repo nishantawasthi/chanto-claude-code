@@ -75,6 +75,27 @@ No boolean parameter that selects behaviour. `renderInvoice(order, true, false)`
 
 Conditions read positively. Prefer `if (isEligible)` to `if (!isNotEligible)`; invert the name rather than stacking negations.
 
+## One value, many cases
+
+When code picks between three or more cases of one value, or of a few fields together, every case is named and the type checker reports a forgotten one. A chain of `if` and `else if` cannot do that, so a new status falls into the last `else` unseen.
+
+- **A case that only maps to a constant**, such as a label or a colour: a lookup, `Record<Status, string>` in TypeScript and a `dict` in Python.
+- **TypeScript:** `match` from `ts-pattern`, ended with `.exhaustive()`. It returns a value, so it also works inside JSX. Code that cannot take a package uses a `switch` that names every case.
+- **Python:** the built-in `match`, with `case _: assert_never(status)` last. The value needs an enum or `Literal` type, so turn a plain string into its enum first: `match MoveKind(move.kind)`.
+
+```ts
+const nextAction = match(order)
+  .with({ step: 'request' }, () => 'send')
+  .with({ step: 'reply', kind: 'transfer' }, () => 'record-fee')
+  .with({ step: 'reply' }, () => 'accept')
+  .with({ step: 'done' }, () => null)
+  .exhaustive()
+```
+
+A catch-all such as `.otherwise()`, `default` or a bare `case _` is only for a value with no closed list of cases, such as free text or a number.
+
+Guards stay early returns, and conditions about different things stay `if`. A choice between two cases is an `if` or one ternary.
+
 ## Code reads in paragraphs
 
 A function body is a sequence of paragraphs. A paragraph is 1 to 6 statements that together do one nameable thing. One blank line between paragraphs, none inside one.
